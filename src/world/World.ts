@@ -208,11 +208,19 @@ export interface Struct {
   ordered?: boolean
   /** ごはんやに ためてある たべものの 数 */
   stock?: number
+  /** 時代アップの 建てかえ中（残り秒・セーブしない） */
+  remodel?: number
 }
 /** ちゅうもん（発注）：ショップの品の id と、たのんだ箱庭 */
 export interface Order { id: string; stage: number }
 export const MAX_ORDERS = 8
-export interface TownRing { r: number; era: number; built: number; age: number; cx: number; cz: number; gate: number }
+export interface TownRing {
+  r: number; era: number; built: number; age: number; cx: number; cz: number; gate: number
+  /** 区切りごとの 時代（一気に 取りかえず 1〜2 区切りずつ 新時代へ） */
+  segEra?: number[]
+  /** 区切りごとの 傷み（0 きれい / 1 古び・ひび / 2 くずれて 通れる） */
+  segDmg?: number[]
+}
 /** むらの おまつり：中心・のこり時間・おどった数 */
 export interface Festival { x: number; z: number; t: number; dur: number; n: number; tick: number; fx: number; ring: number; rad: number }
 /** いちばに来る やどかり（行商）：in = 歩いてくる / sell = 売っている / out = 帰る */

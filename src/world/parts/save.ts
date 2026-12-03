@@ -110,14 +110,17 @@ export function load(this: World): boolean {
     const savedHouses = ((Array.isArray(d.houses) ? d.houses : []) as SavedHouse[]).filter((h) => h && typeof h.owner === 'string').slice(0, 40)
     this.houses = savedHouses.map((h) => ({ stage: h.stage, x: h.x, z: h.z, owner: null, ownerSp: isSpecies(h.ownerSp) ? h.ownerSp : 'mebu', mats: num(h.mats, 0, 12), hp: num(h.hp, 0, 100), mesh: null, shake: 0, level: houseLevel(h.mats), alerted: 0, era: Math.round(num(h.era, 1, 9, 3)), age: num(h.age, 0, 1e7, 0) }))
     // 城壁の 輪（ステージごと・数は 検査する）
+    const parseRing = (r: Record<string, unknown>): TownRing => ({
+      r: num(r.r as number, 2, 80, 10), era: Math.round(num(r.era as number, 1, 9, 2)), built: Math.round(num(r.built as number, 0, 400, 0)), age: num(r.age as number, 0, 1e7, 0),
+      cx: num(r.cx as number, -HALF, HALF, 0), cz: num(r.cz as number, -HALF, HALF, 0), gate: num(r.gate as number, -7, 7, 0),
+      ...(Array.isArray(r.segEra) ? { segEra: r.segEra.slice(0, 400).map((v) => Math.round(num(v as number, 1, 9, 2))) } : {}),
+      ...(Array.isArray(r.segDmg) ? { segDmg: r.segDmg.slice(0, 400).map((v) => Math.round(num(v as number, 0, 2, 0))) } : {}),
+    })
     this.townWalls = {}
     if (d.townWalls && typeof d.townWalls === 'object')
       for (const [k, v] of Object.entries(d.townWalls as Record<string, unknown>)) {
         if (!Number.isInteger(+k) || +k < 0 || +k >= STAGES.length || !Array.isArray(v)) continue
-        this.townWalls[+k] = (v as Record<string, number>[]).slice(0, 6).filter((r) => r && typeof r === 'object').map((r) => ({
-          r: num(r.r, 2, 80, 10), era: Math.round(num(r.era, 1, 9, 2)), built: Math.round(num(r.built, 0, 400, 0)), age: num(r.age, 0, 1e7, 0),
-          cx: num(r.cx, -HALF, HALF, 0), cz: num(r.cz, -HALF, HALF, 0), gate: num(r.gate, -7, 7, 0),
-        }))
+        this.townWalls[+k] = (v as Record<string, unknown>[]).slice(0, 6).filter((r) => r && typeof r === 'object').map(parseRing)
       }
     // 敵の 町
     const ringsOf = (src: unknown) => {
@@ -125,10 +128,7 @@ export function load(this: World): boolean {
       if (src && typeof src === 'object')
         for (const [k, v] of Object.entries(src as Record<string, unknown>)) {
           if (!Number.isInteger(+k) || +k < 0 || +k >= STAGES.length || !Array.isArray(v)) continue
-          out[+k] = (v as Record<string, number>[]).slice(0, 6).filter((r) => r && typeof r === 'object').map((r) => ({
-            r: num(r.r, 2, 80, 10), era: Math.round(num(r.era, 1, 9, 2)), built: Math.round(num(r.built, 0, 400, 0)), age: num(r.age, 0, 1e7, 0),
-            cx: num(r.cx, -HALF, HALF, 0), cz: num(r.cz, -HALF, HALF, 0), gate: num(r.gate, -7, 7, 0),
-          }))
+          out[+k] = (v as Record<string, unknown>[]).slice(0, 6).filter((r) => r && typeof r === 'object').map(parseRing)
         }
       return out
     }

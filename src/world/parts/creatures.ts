@@ -12,7 +12,7 @@ import { ITEM_SPEC, type ItemKind } from '../items'
 import { DINER_MAX } from './village'
 import { SEASON_INFO, type Season } from '../../missions'
 import type { World } from '../World'
-import { EXTRAS, HEAL_SKILLS, Team, State, Creature, Evo, Skill, SKILLS, Struct, Food, Role, ROLE_NAME, LIFESPAN, newLife, Item, DECO_SHEET, houseMaxHp, MAX_FRIENDS, MAX_KIDS, MAX_WILD_CALM, BOSSES, RARE_RATE, RARE_RATE_LUCKY, CREATURE_SCALE } from '../World'
+import { EXTRAS, HEAL_SKILLS, Team, State, Creature, Evo, Skill, SKILLS, Food, Role, ROLE_NAME, LIFESPAN, newLife, Item, DECO_SHEET, houseMaxHp, MAX_FRIENDS, MAX_KIDS, MAX_WILD_CALM, BOSSES, RARE_RATE, RARE_RATE_LUCKY, CREATURE_SCALE } from '../World'
 
 export function spawn(this: World, id: SpeciesId, team: Team, x: number, z: number, grow = 0, look?: { seed: number; rare: boolean }): Creature {
   const sp = SPECIES[id]
@@ -1219,8 +1219,8 @@ export function assignRoles(this: World) {
 }
 
 /** みはりの立つ場所（みはりとう・おしろ・いしのとりで・とうだいのそば） */
-export function guardPost(this: World, c: Creature) {
-  let best: Struct | null = null
+export function guardPost(this: World, c: Creature): { x: number; z: number } | null {
+  let best: { x: number; z: number } | null = null
   let bd = 99
   for (const b of this.structs) {
     if (b.stage !== this.stageIndex || !this.structDone(b) || (b.kind !== 'tower' && b.kind !== 'castle' && b.kind !== 'fort' && b.kind !== 'lighthouse')) continue
@@ -1228,6 +1228,22 @@ export function guardPost(this: World, c: Creature) {
     if (d < bd) {
       bd = d
       best = b
+    }
+  }
+  // 城壁の門の わき（門番）：いちばん 外の 輪に 門が できていれば 左右の 2 ポストも 見まわる
+  const rings = this.townWalls[this.stageIndex] ?? []
+  const outer = rings[rings.length - 1]
+  if (outer && outer.built >= 2) {
+    const gx = outer.cx + Math.cos(outer.gate) * (outer.r - 0.8)
+    const gz = outer.cz + Math.sin(outer.gate) * (outer.r - 0.8)
+    for (const side of [-1, 1]) {
+      const px = gx + Math.cos(outer.gate + Math.PI / 2) * side * 1.5
+      const pz = gz + Math.sin(outer.gate + Math.PI / 2) * side * 1.5
+      const d = Math.hypot(px - c.x, pz - c.z) * 0.85
+      if (d < bd) {
+        bd = d
+        best = { x: px, z: pz }
+      }
     }
   }
   return best
