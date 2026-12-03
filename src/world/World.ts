@@ -354,10 +354,10 @@ export function syncSeasonShop(season: Season) {
 }
 /** 季節ごとの天気の出やすさ（かけ算） */
 export const SEASON_WEATHER: Record<Season, Partial<Record<Weather, number>>> = {
-  spring: { rain: 1.3, snow: 0.2, ember: 0.5 },
-  summer: { sun: 1.3, rain: 1.2, snow: 0.05, ember: 1.4 },
-  autumn: { cloud: 1.3, snow: 0.5 },
-  winter: { snow: 5, sun: 0.8, rain: 0.6, ember: 0.3 },
+  spring: { rain: 1.2, snow: 0.2, ember: 0.5 },
+  summer: { sun: 1.3, rain: 1.1, snow: 0.05, ember: 1.2 },
+  autumn: { cloud: 1.2, snow: 0.4 },
+  winter: { snow: 2.2, sun: 0.9, rain: 0.5, ember: 0.3 },
 }
 /** かざりつきのたまご（季節ごとのもよう）。from は [から, かげ, ひかり, もよう, リボン] */
 export const DECO_COLORS: Record<Season, [string, string, string, string, string]> = {
@@ -414,13 +414,13 @@ export const WEATHER_MSG: Record<Weather, string> = {
 }
 /** ステージごとの天気の出やすさ（森・砂丘・入り江・雪原・雪山・火山・遺跡） */
 export const WEATHER_W: Partial<Record<Weather, number>>[] = [
-  { sun: 4, cloud: 2.5, rain: 2.5, snow: 0.4, ember: 0.6 },
-  { sun: 4.5, cloud: 2, ember: 3, rain: 0.5 },
-  { sun: 4.5, cloud: 2, rain: 3, ember: 0.5 },
-  { snow: 5, cloud: 2.5, sun: 2.5, ember: 0.3 },
-  { snow: 6, cloud: 3, sun: 1, ember: 0.6 },
-  { ember: 6, cloud: 2.5, sun: 2, rain: 0.2 }, // かざん
-  { cloud: 4, rain: 3, sun: 2.5, ember: 0.1 }, // いせき（くもり = きりが深い）
+  { sun: 9, cloud: 2.2, rain: 1.2, snow: 0.25, ember: 0.2 },
+  { sun: 9, cloud: 1.8, ember: 1.2, rain: 0.25 },
+  { sun: 9, cloud: 2, rain: 1.3, ember: 0.2 },
+  { sun: 5.5, cloud: 2.2, snow: 2.2, ember: 0.15 },
+  { sun: 4.5, cloud: 2.5, snow: 2.6, ember: 0.2 },
+  { sun: 5.5, cloud: 2.2, ember: 2.4, rain: 0.15 }, // かざん
+  { sun: 5.5, cloud: 3, rain: 1.4, ember: 0.1 }, // いせき（くもり = きりが深い）
 ]
 /** 天気ごとの「目標」（強さは World.wx が なめらかに近づく） */
 export const WX: Record<Weather, { rain: number; snow: number; ember: number; wind: number; cloud: number; grey: number; mist: number }> = {
@@ -864,7 +864,7 @@ export class World {
   resT = 0
   nightSpawnT = 0
   weather: Weather = 'sun'
-  weatherT = 50
+  weatherT = 260
   weatherDim = 1
   /** 雨・雪・火の粉・しぶき・もや（fxprops.ts） */
   wfx!: WeatherFx
@@ -1099,7 +1099,7 @@ export class World {
     this.calcVillage()
     this.villageSeen = this.vLv
     for (let k = 0; k < 5; k++) this.spawnResource()
-    this.setWeather(this.pickWeather(), true)
+    this.setWeather(this.worldMode || i === 0 ? 'sun' : this.pickWeather(), true)
     for (let k = 0; k < 3; k++) this.dropFood()
     let k = 0
     for (const c of this.creatures) {
