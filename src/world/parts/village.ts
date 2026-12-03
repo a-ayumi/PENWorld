@@ -1294,26 +1294,14 @@ export function updateTownEra(this: World, dt: number) {
   if (this.eraT > 0) return
   this.eraT = 20
   const here = this.stageIndex
-  const step = eraStep(this.vScore)
-  if (step >= 6 && !this.eraPath[here]) {
-    let mech = 0
-    let other = 0
-    for (const c of this.creatures) {
-      if (!this.ally(c)) continue
-      const f = familyOf(c.sp.id)
-      if (f === 'machine' || f === 'monster') mech++
-      else other++
-    }
-    this.eraPath[here] = mech >= other && mech > 0 ? 'steam' : 'white'
-    this.say(this.eraPath[here] === 'steam' ? 'まちに じょうきの きかいが うまれた！' : 'まちが しろく かがやきはじめた！')
-  }
   const era = this.townEra()
   if (this.stage.start && this.keepMesh?.userData.era !== era) {
     this.mountWalls()
     const st = this.stage.start
     this.burst(st.x, this.stage.heightAt(st.x, st.z) + 3, st.z, 'spark', 16, 3.5)
     this.mark(st.x, st.z, 3)
-    if (era > 1) this.say(`まちの まんなかが「${ERA_NAME[era]}」の すがたに なった！`)
+    const note = era === 6 ? ' まちが しろく かがやきはじめた！' : era === 7 ? ' じょうきの きかいが うまれた！' : era === 8 ? ' しぜんと きかいが まざりはじめた…' : era === 9 ? ' きかいの ちからが まちを つつむ！' : ''
+    if (era > 1) this.say(`まちの まんなかが「${ERA_NAME[era]}」の すがたに なった！${note}`)
   }
   const c = this.townCenter()
   // 建てかえは まんなかの 輪の 中だけ（時代が すすむほど 広く）

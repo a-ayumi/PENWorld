@@ -17,10 +17,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export type Era = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 /** 建物の 大きさ（2026-11-15：細かい 描きこみが 見えるように 1.5 倍）。区画の 間・当たり判定・タップの 高さも これを 掛ける */
 export const BUILD_SCALE = 1.5
-/** 町の 枝：white = 白い城へ / steam = じょうき → まざり → きかいへ */
+/** 町の 枝（後方互換のため型だけ残す。2026-12-03 に時代 1→9 の 1 本道へ統合） */
 export type EraPath = 'white' | 'steam'
-/** 町の 段（村の 点数で 上がる）→ 時代。6 段めから 枝で 分かれる */
-const STEP_SCORE = [0, 1, 3, 6, 10, 15, 21, 28]
+/** 町の 時代（1〜9）に 必要な 村の 点数：のじゅく → 丸太 → 木ぐみ → 石 → 城 → 白い城 → じょうき → まざり → きかい */
+const STEP_SCORE = [0, 1, 3, 5.5, 8.5, 12, 16, 20.5, 25]
 /** つぎの 段までの 進みぐあい（0〜1）。いちばん 上の 段なら null */
 export function eraStepScore(score: number): number | null {
   const k = STEP_SCORE.findIndex((v) => v > score)
@@ -33,10 +33,8 @@ export function eraStep(score: number) {
   for (let i = 0; i < STEP_SCORE.length; i++) if (score >= STEP_SCORE[i]) s = i + 1
   return s
 }
-export function eraOf(step: number, path: EraPath | undefined): Era {
-  if (step <= 5) return step as Era
-  if (path === 'white') return 6
-  return Math.min(9, step + 1) as Era
+export function eraOf(step: number, _path?: EraPath): Era {
+  return Math.min(9, Math.max(1, step)) as Era
 }
 /** 時代ごとの 建物の 色（いど・ふうしゃ・いちば など、形は 共通の 建物に つかう）。水の 色は ステージの まま */
 export const ERA_STYLE: Record<Era, { wall: string; stone: string; roof: string; accent: string }> = {
