@@ -817,6 +817,10 @@ export function mountStruct(this: World, b: Struct) {
     // 建設中：低く育っていく + 足場（杭・横木・資材の山・旗）
     model.scale.y = 0.3 + 0.7 * p
     inner.add(buildScaffold(b.kind, ctx, p, b.len || 3))
+  } else if (b.remodel && b.remodel > 0) {
+    // 時代アップの 建てかえ中：まわりに 足場を 立てて 改装の 経過を 見せる
+    model.scale.y = 0.78
+    inner.add(buildScaffold(b.kind, ctx, 0.75, b.len || 3))
   }
   // 名前つきの部品（旗・窓・雪の屋根・えんとつ・羽根など）を集めておく：毎フレーム探さない
   const parts = new Map<string, THREE.Object3D[]>()
@@ -965,12 +969,26 @@ export function updateStructs(this: World, dt: number) {
     if (b.stage !== this.stageIndex || !b.mesh) continue
     b.shake = Math.max(0, b.shake - dt)
     this.popAnim(b.mesh, dt)
-    // 時代の 形の 建物（みはりとう・おしろ・とりで）：町の 時代が すすむ・こわれると つくりなおす（ときどき 見る）
+    // 建てかえ中（足場が 立っている）：火花を 出しつつ 4.5 秒で 新しい 時代の 姿に 完成
+    if (b.remodel && b.remodel > 0) {
+      b.remodel -= dt
+      if (Math.random() < dt * 2.5) this.burst(b.x + (Math.random() - 0.5) * 1.2, this.stage.heightAt(b.x, b.z) + 1.2, b.z + (Math.random() - 0.5) * 1.2, 'spark', 2, 1.4)
+      if (b.remodel <= 0) {
+        b.remodel = 0
+        this.refreshStruct(b)
+        this.burst(b.x, this.stage.heightAt(b.x, b.z) + 1.5, b.z, 'spark', 10, 2.2)
+      }
+      continue
+    }
+    // 時代の 形の 建物：町の 時代が すすむ・こわれると 足場つきの 建てかえを 始める（ときどき 見る）
     if (STRUCT_SCALED(b.kind) && b.kind !== 'crate' && this.structDone(b) && Math.random() < dt * 0.2) {
       const hp = b.hp / Math.max(1, this.structMaxHp(b))
       const eraModel = b.kind === 'tower' || b.kind === 'castle' || b.kind === 'fort'
       const look = this.townEra() * 10 + (eraModel ? (hp < 0.25 ? 2 : hp < 0.55 ? 1 : 0) : 0)
-      if ((b.mesh.children[0]?.children[0]?.userData.look as number | undefined) !== look) {
+      const prev = b.mesh.children[0]?.children[0]?.userData.look as number | undefined
+      if (prev !== look) {
+        // 時代が 上がった 時は 足場つきで 4.5 秒 建てかえ（古びだけの 変化は すぐ 反映）
+        if (prev !== undefined && Math.floor(prev / 10) !== this.townEra()) b.remodel = 4.5
         this.refreshStruct(b)
         continue
       }
@@ -1436,33 +1454,40 @@ export function mountWalls(this: World) {
   const h = this.stage.heightAt
   for (const rings of [this.townWalls[this.stageIndex] ?? [], this.foeWalls[this.stageIndex] ?? [], ...(this.stage.tiles ? this.freed.map((f) => f.rings) : [])]) rings.forEach((ring, ri) => {
     const inner = ri < rings.length - 1
-    const wear: Wear = inner ? (ring.age > 2400 ? 2 : ring.age > 600 ? 1 : 0) : 0
-    const era = Math.min(9, Math.max(2, ring.era)) as Era
+    const baseWear: Wear = inner ? (ring.age > 2400 ? 2 : ring.age > 600 ? 1 : 0) : 0
+    const baseEra = Math.min(9, Math.max(2, ring.era)) as Era
     const segs = this.wallSegs(ring, inner).slice(0, ring.built)
     const raw = new THREE.Group()
+    let eraSum = 0
     segs.forEach((sg, k) => {
-      const seg = eraWall(era, ctx, wear === 2 && k % 3 ? 1 : wear, sg.len / BUILD_SCALE, sg.i * 7 + ri)
+      const se = Math.min(9, Math.max(2, ring.segEra?.[k] ?? baseEra)) as Era
+      eraSum += se
+      const sd = Math.min(2, Math.max(0, ring.segDmg?.[k] ?? 0)) as Wear
+      const wBase: Wear = baseWear === 2 && k % 3 ? 1 : baseWear
+      const wSeg = Math.max(wBase, sd) as Wear
+      const seg = eraWall(se, ctx, wSeg, sg.len / BUILD_SCALE, sg.i * 7 + ri)
       seg.scale.setScalar(BUILD_SCALE)
       seg.position.set(sg.x, h(sg.x, sg.z) - 0.05, sg.z)
       // 外がわ（-z）を 外へ むける
       seg.rotation.y = -sg.a - Math.PI / 2
       raw.add(seg)
       // くずれた 所は 通れる
-      if (!(wear === 2 && k % 3 === 0)) this.wallObs.push({ x: sg.x, z: sg.z, r: 0.55 * BUILD_SCALE * (era >= 4 ? 1 : 0.8), water: false })
+      if (wSeg < 2) this.wallObs.push({ x: sg.x, z: sg.z, r: 0.55 * BUILD_SCALE * (se >= 4 ? 1 : 0.8), water: false })
       // 区切り 6 つごとに 小さな 塔
-      if (sg.i % 6 === 0 && era >= 4) {
-        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, WALL_H[era] + 0.6, 10), this.lam(era === 6 ? '#f2f0e8' : era === 7 ? '#a05a44' : era === 9 ? '#4a6078' : '#9aa0aa'))
+      if (sg.i % 6 === 0 && se >= 4) {
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, WALL_H[se] + 0.6, 10), this.lam(se === 6 ? '#f2f0e8' : se === 7 ? '#a05a44' : se === 9 ? '#4a6078' : '#9aa0aa'))
         t.scale.setScalar(BUILD_SCALE)
-        t.position.set(sg.x, h(sg.x, sg.z) + ((WALL_H[era] + 0.6) / 2) * BUILD_SCALE * (wear === 2 ? 0.5 : 1) - 0.05, sg.z)
-        if (wear === 2) t.scale.y *= 0.5
+        t.position.set(sg.x, h(sg.x, sg.z) + ((WALL_H[se] + 0.6) / 2) * BUILD_SCALE * (wSeg === 2 ? 0.5 : 1) - 0.05, sg.z)
+        if (wSeg === 2) t.scale.y *= 0.5
         raw.add(t)
       }
     })
-    // 門（両わきが 建ったら）
+    // 門（両わきが 建ったら。時代は できている 区切りの 平均に 合わせる）
     if (ring.built >= 2) {
+      const gateEra = Math.min(9, Math.max(2, Math.round(eraSum / Math.max(1, segs.length)))) as Era
       const gx = ring.cx + Math.cos(ring.gate) * ring.r
       const gz = ring.cz + Math.sin(ring.gate) * ring.r
-      const gate = eraGate(era, ctx, wear, GATE_W / BUILD_SCALE, ri + 3)
+      const gate = eraGate(gateEra, ctx, baseWear, GATE_W / BUILD_SCALE, ri + 3)
       gate.scale.setScalar(BUILD_SCALE)
       gate.position.set(gx, h(gx, gz) - 0.05, gz)
       gate.rotation.y = -ring.gate - Math.PI / 2
@@ -1482,15 +1507,17 @@ export function mountWalls(this: World) {
   this.mountKeep()
 }
 
-/**
- * 城壁（計画 B4）：6 秒ごと。
- * - 時代 2 から、家が 3 けん 以上の 町を 住民が 囲む（門は マップの まんなかの 向き = 大通り）
- * - 外がわの 輪の 外に 家が 建つと、もっと 外に 新しい 輪を 引く。内がわの 古い輪は のこって 古び、4 か所 くずれて 通れる
- * - 区切りは なかまが いる時に 1 つずつ（門の わきから 外へ）。いちばん 外の 輪は 町の 時代に 合わせて 建てかわる
- */
+/** 城壁の 輪の 区切りごとの 時代・傷みの 配列を 用意する */
+function ensureWallMeta(ring: TownRing, n: number) {
+  if (!ring.segEra) ring.segEra = Array.from({ length: n }, () => ring.era)
+  while (ring.segEra.length < n) ring.segEra.push(ring.era)
+  if (!ring.segDmg) ring.segDmg = Array.from({ length: n }, () => 0)
+  while (ring.segDmg.length < n) ring.segDmg.push(0)
+}
+
 /**
  * 城壁の 輪を そだてる（味方・敵 共通）。ds = まんなかからの 建物の 遠さ / start = 中心の 建物の 半径 / workers = 働く 数。
- * 新しい 輪を 引く・時代を 合わせる・区切りを のばす。かわったら true
+ * 新しい 輪を 引く・区切りを のばす・敵は 1〜2 区切りずつ 新時代へ 建てかえ（味方は いしくが layWall で 順次 修理＆建てかえ）。
  */
 function growRings(w: World, rings: TownRing[], c: { x: number; z: number }, era: number, ds: number[], start: number, workers: number, say: boolean, auto = true) {
   ds.sort((a, b) => a - b)
@@ -1509,40 +1536,56 @@ function growRings(w: World, rings: TownRing[], c: { x: number; z: number }, era
   }
   const ring = rings[rings.length - 1]
   const segs = w.wallSegs(ring, false)
-  if (ring.era < era && ring.built >= segs.length) {
-    ring.era = era
-    changed = true
-    if (say) w.say('へいが あたらしい じだいの すがたに なった')
-  }
-  // 敵の 町は 勝手に のびる。味方の 町は いしくが しざいを はこんで つむ（layWall）
-  if (auto && ring.built < segs.length && workers > 0) {
-    ring.built = Math.min(segs.length, ring.built + (workers >= 4 ? 2 : 1))
-    const sg = segs[ring.built - 1]
-    if (sg) {
-      w.burst(sg.x, w.stage.heightAt(sg.x, sg.z) + 1, sg.z, 'spark', 5, 1.6)
-      if (say && ring.built % 6 === 1) w.mark(sg.x, sg.z, 1)
+  ensureWallMeta(ring, segs.length)
+  // 敵の 町は 勝手に のび、完成後は 1〜2 区切りずつ 修理・新時代へ 建てかえる（一気に 取り替えない）
+  if (auto && workers > 0) {
+    if (ring.built < segs.length) {
+      const add = workers >= 4 ? 2 : 1
+      for (let i = 0; i < add && ring.built < segs.length; i++) {
+        ring.segEra![ring.built] = era
+        ring.segDmg![ring.built] = 0
+        ring.built++
+      }
+      const sg = segs[ring.built - 1]
+      if (sg) {
+        w.burst(sg.x, w.stage.heightAt(sg.x, sg.z) + 1, sg.z, 'spark', 5, 1.6)
+        if (say && ring.built % 6 === 1) w.mark(sg.x, sg.z, 1)
+      }
+      if (say && ring.built === segs.length) w.say('へいが ぐるりと かこんだ！')
+      changed = true
+    } else {
+      let step = workers >= 4 ? 2 : 1
+      for (let k = 0; k < segs.length && step > 0; k++) {
+        if (ring.segDmg![k] > 0) {
+          ring.segDmg![k] = 0
+          changed = true
+          step--
+        } else if (ring.segEra![k] < era) {
+          ring.segEra![k] = era
+          changed = true
+          step--
+        }
+      }
+      if (ring.segEra!.every((e) => e >= era)) ring.era = era
     }
-    if (say && ring.built === segs.length) w.say('へいが ぐるりと かこんだ！')
-    changed = true
   }
   return changed
 }
 
-/** 内がわの 古い 輪の 古びの 段（描きなおしの 目印） */
-const ringWear = (r: TownRing) => (r.age > 2400 ? 2 : r.age > 600 ? 1 : 0)
+/** 輪の 見た目が変わったかの 目印（古び・区切りごとの 時代と 傷みの 合計） */
+const ringSig = (r: TownRing) => `${r.age > 2400 ? 2 : r.age > 600 ? 1 : 0}:${r.built}:${r.era}:${r.segEra?.reduce((a, b) => a + b, 0) ?? 0}:${r.segDmg?.reduce((a, b) => a + b, 0) ?? 0}`
 
 /**
  * 城壁（計画 B4）：6 秒ごと。
  * - 時代 2 から、家が 3 けん 以上の 町を 住民が 囲む（門は マップの まんなかの 向き = 大通り）
- * - 外がわの 輪の 外に 建物が 出ると、もっと 外に 新しい 輪。内がわの 古い輪は のこって 古び、4 か所 くずれて 通れる
- * - 区切りは なかまが いる時に 1 つずつ（門の わきから 外へ）。いちばん 外の 輪は 町の 時代に 合わせて 建てかわる
- * 敵の 町（`foeWalls`）も ここで いっしょに 年を とらせ、描きなおしを まとめる
+ * - 外がわの 輪の 外に 建物が 出ると、もっと 外に 新しい 輪。内がわの 古い輪は 古い時代のまま のこって 少しずつ 崩れる（年輪）
+ * - 外がわの 輪も 経年や 敵襲で ところどころ 傷み・崩れ、いしくが 資材を 運んで 修理や 新時代への 順次建てかえを する
  */
 export function updateTownWall(this: World, dt: number) {
   const here = this.stageIndex
   const rings = (this.townWalls[here] ??= [])
   const foeRings = (this.foeWalls[here] ??= [])
-  for (const rs of [rings, foeRings]) for (let i = 0; i < rs.length - 1; i++) rs[i].age += dt
+  for (const rs of [rings, foeRings]) for (let i = 0; i < rs.length; i++) rs[i].age += dt
   this.wallT -= dt
   if (this.wallT > 0 && !this.wallDirty) return
   if (this.wallT <= 0) this.wallT = 6
@@ -1560,7 +1603,31 @@ export function updateTownWall(this: World, dt: number) {
       ...this.structs.filter((b) => b.stage === here && b.kind !== 'wall' && b.kind !== 'crate' && b.kind !== 'bridge').map((b) => Math.hypot(b.x - c.x, b.z - c.z) + STRUCTS[b.kind].r),
     ]
     const workers = this.creatures.filter((k) => this.ally(k) && k.state !== 'dead' && k.state !== 'faint' && k.grow === 0).length
-    changed = growRings(this, rings, c, era, ds, this.stage.start ? 3.4 * BUILD_SCALE : 0, workers, true, false)
+    changed = growRings(this, rings, c, era, ds, this.stage.start ? 3.4 * BUILD_SCALE : 0, workers, true, false) || changed
+  }
+  // 経年と 敵襲による 城壁の 傷み・崩れ（区切りごとに 少しずつ。内側の 古い輪は 早く 傷み、外側の 輪も 敵襲や 経年で 傷む）
+  for (const [isAlly, rs] of [[true, rings], [false, foeRings]] as const) {
+    rs.forEach((ring, ri) => {
+      if (ring.built < 4) return
+      const inner = ri < rs.length - 1
+      const segs = this.wallSegs(ring, inner)
+      ensureWallMeta(ring, segs.length)
+      const raidHit = isAlly && this.army?.phase === 'on' && !inner && Math.random() < 0.25
+      const wearHit = inner ? ring.age > 360 && Math.random() < 0.08 : ring.age > 900 && Math.random() < 0.035
+      if (raidHit || wearHit) {
+        const k = Math.floor(Math.random() * Math.min(ring.built, segs.length))
+        const cur = ring.segDmg![k] ?? 0
+        if (cur < 2) {
+          ring.segDmg![k] = cur + 1
+          changed = true
+          if (raidHit && cur + 1 === 2) {
+            const sg = segs[k]
+            if (sg) this.burst(sg.x, this.stage.heightAt(sg.x, sg.z) + 1, sg.z, 'cube', 8, 2.5)
+            this.say('てきぐんに へいの いちぶが こわされた！')
+          }
+        }
+      }
+    })
   }
   // 敵の 町の へい
   const fs = this.stage.foeStart
@@ -1569,8 +1636,7 @@ export function updateTownWall(this: World, dt: number) {
     const fr = this.foeRooms[here] ?? 0
     if (fera >= 2 && fr >= 3) changed = growRings(this, foeRings, fs, fera, [keepRadius(fera, fr) + 0.6 * BUILD_SCALE], 3.4 * BUILD_SCALE, this.foeWorkers(), false) || changed
   }
-  // 内がわの 輪が 古びの 段を かえたら 描きなおす
-  const sig = [...rings.slice(0, -1), ...foeRings.slice(0, -1)].map(ringWear).join('')
+  const sig = [...rings, ...foeRings].map(ringSig).join('|')
   if (changed || !this.wallMesh || this.wallMesh.userData.sig !== sig) {
     this.mountWalls()
     if (this.wallMesh) this.wallMesh.userData.sig = sig
@@ -2174,7 +2240,8 @@ export function updateDecor(this: World, dt: number) {
     // みんなの 城（町の まんなか）：まわりに 小物・街灯・花
     ...(this.stage.start && this.keepMesh ? [{ x: this.stage.start.x, z: this.stage.start.z, r: keepRadius(this.townEra(), this.castleRooms()), house: true }] : []),
   ]
-  const key = here + '|' + (this.high ? 1 : 0) + '|' + SIZE + '|' + nodes.map((n) => n.x.toFixed(1) + ',' + n.z.toFixed(1) + ',' + n.r.toFixed(1)).join(';')
+  const families = [...new Set(this.creatures.filter((c) => this.ally(c) && c.state !== 'dead').map((c) => familyOf(c.sp.id)))].sort()
+  const key = here + '|' + (this.high ? 1 : 0) + '|' + SIZE + '|' + families.join(',') + '|' + nodes.map((n) => n.x.toFixed(1) + ',' + n.z.toFixed(1) + ',' + n.r.toFixed(1)).join(';')
   if (key === this.decorKey) return
   this.decorKey = key
   if (this.decor) {
@@ -2184,37 +2251,74 @@ export function updateDecor(this: World, dt: number) {
   }
   if (!nodes.length) return
   this.obstacles()
-  this.decor = buildDecor({ heightAt: this.stage.heightAt, nav: this.nav, nodes, high: this.high })
+  this.decor = buildDecor({ heightAt: this.stage.heightAt, nav: this.nav, nodes, high: this.high, families })
   this.scene.add(this.decor)
 }
 
-/** いしくの しごと：いちばん 外の へいの 輪が できかけなら それ（無ければ null） */
+/** 城壁の つぎに 手を入れる 区切り番号（未完成 → 破損修理 → 旧時代の 順次建てかえ） */
+function nextWallSeg(w: World, ring: TownRing, era: number): number {
+  const segs = w.wallSegs(ring, false)
+  if (ring.built < segs.length) return ring.built
+  ensureWallMeta(ring, segs.length)
+  for (let k = 0; k < segs.length; k++) if ((ring.segDmg![k] ?? 0) > 0) return k
+  for (let k = 0; k < segs.length; k++) if ((ring.segEra![k] ?? ring.era) < era) return k
+  return -1
+}
+
+/** いしくの しごと：いちばん 外の へいの 輪に 未完成・破損・旧時代の 区切りが あれば それ（無ければ null） */
 export function wallJob(this: World): TownRing | null {
   const rings = this.townWalls[this.stageIndex] ?? []
   const r = rings[rings.length - 1]
   if (!r) return null
-  return r.built < this.wallSegs(r, false).length ? r : null
+  return nextWallSeg(this, r, this.townEra()) >= 0 ? r : null
 }
 
-/** つぎに つむ 区切りの 内がわの 立ち位置 */
+/** つぎに つむ・なおす・建てかえる 区切りの 内がわの 立ち位置 */
 export function wallSpot(this: World, ring: TownRing): { x: number; z: number } | null {
-  const sg = this.wallSegs(ring, false)[ring.built]
+  const idx = nextWallSeg(this, ring, this.townEra())
+  if (idx < 0) return null
+  const sg = this.wallSegs(ring, false)[idx]
   if (!sg) return null
   const a = Math.atan2(sg.z - ring.cz, sg.x - ring.cx)
   return { x: sg.x - Math.cos(a) * 0.9, z: sg.z - Math.sin(a) * 0.9 }
 }
 
-/** いしくが はこんだ しざいで へいを n 区切り つむ */
+/** いしくが はこんだ しざいで へいを n 区切り つむ / なおす / 新時代へ 建てかえる */
 export function layWall(this: World, ring: TownRing, n: number) {
   const segs = this.wallSegs(ring, false)
-  if (ring.built >= segs.length) return
-  ring.built = Math.min(segs.length, ring.built + n)
-  const sg = segs[ring.built - 1]
-  if (sg) {
-    this.burst(sg.x, this.stage.heightAt(sg.x, sg.z) + 1, sg.z, 'spark', 5, 1.6)
-    if (ring.built % 6 === 1) this.mark(sg.x, sg.z, 1)
+  const era = this.townEra()
+  ensureWallMeta(ring, segs.length)
+  let lastSg: (typeof segs)[number] | null = null
+  let didRepair = false
+  let didUpgrade = false
+  for (let i = 0; i < n; i++) {
+    const idx = nextWallSeg(this, ring, era)
+    if (idx < 0) break
+    if (idx === ring.built && ring.built < segs.length) {
+      ring.segEra![idx] = era
+      ring.segDmg![idx] = 0
+      ring.built++
+      lastSg = segs[idx]
+      if (ring.built === segs.length) this.say('へいが ぐるりと かこんだ！')
+    } else if ((ring.segDmg![idx] ?? 0) > 0) {
+      ring.segDmg![idx] = 0
+      ring.segEra![idx] = Math.max(ring.segEra![idx] ?? ring.era, era)
+      lastSg = segs[idx]
+      didRepair = true
+    } else {
+      ring.segEra![idx] = era
+      lastSg = segs[idx]
+      didUpgrade = true
+    }
   }
-  if (ring.built === segs.length) this.say('へいが ぐるりと かこんだ！')
+  if (!lastSg) return
+  if (ring.built >= segs.length && ring.segEra!.every((e) => e >= era)) {
+    if (ring.era < era) this.say('へいが ぐるりと あたらしい じだいに かわった！')
+    ring.era = era
+  } else if (didRepair && Math.random() < 0.35) this.say('いしくが へいを なおした')
+  else if (didUpgrade && Math.random() < 0.25) this.say('へいを すこしずつ あたらしい じだいに つみなおしている')
+  this.burst(lastSg.x, this.stage.heightAt(lastSg.x, lastSg.z) + 1, lastSg.z, 'spark', 5, 1.6)
+  if (ring.built % 6 === 1) this.mark(lastSg.x, lastSg.z, 1)
   this.wallDirty = true
 }
 

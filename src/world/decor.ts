@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { psx } from './psx'
 import { rng } from './textures'
 import type { NavGrid } from './nav'
+import type { Family } from './families'
 
 /**
  * 村の かざり（計画 E3）：家と建物を むすぶ 飛び石の道・段差の石段・家のまわりの小物。
@@ -15,12 +16,18 @@ export interface DecorInput {
   nodes: DecorNode[]
   /** 画質「高」= 小物を ぜんぶ置く */
   high: boolean
+  /** 町に住む 仲間の 系統（区画ごとの 飾りを 混ぜる） */
+  families?: Family[]
 }
 
 const STONE = ['#cbb690', '#b9a680', '#a9a394', '#d6c6a4', '#bfae8c']
 const STEP = ['#b4b8a4', '#a4aa98', '#c0c2ae']
 
-let M: { stone: THREE.Material; wood: THREE.Material; dark: THREE.Material; band: THREE.Material; leaf: THREE.Material; glow: THREE.Material; fl: THREE.Material[] } | null = null
+let M: {
+  stone: THREE.Material; wood: THREE.Material; dark: THREE.Material; band: THREE.Material
+  leaf: THREE.Material; glow: THREE.Material; fl: THREE.Material[]
+  brass: THREE.Material; red: THREE.Material; fire: THREE.Material; water: THREE.Material; crystal: THREE.Material
+} | null = null
 const mats = () =>
   (M ??= {
     stone: psx(new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), { snow: true }),
@@ -30,6 +37,11 @@ const mats = () =>
     leaf: psx(new THREE.MeshLambertMaterial({ color: '#4c7a36', flatShading: true })),
     glow: psx(new THREE.MeshBasicMaterial({ color: '#ffd68a' })),
     fl: ['#e86a5a', '#ffd86a', '#cdb8ea', '#f4f0e8'].map((c) => psx(new THREE.MeshLambertMaterial({ color: c, flatShading: true }))),
+    brass: psx(new THREE.MeshLambertMaterial({ color: '#c9a44a', flatShading: true })),
+    red: psx(new THREE.MeshLambertMaterial({ color: '#d84a4a', flatShading: true })),
+    fire: psx(new THREE.MeshBasicMaterial({ color: '#ff9640' })),
+    water: psx(new THREE.MeshBasicMaterial({ color: '#4fb8e8' })),
+    crystal: psx(new THREE.MeshBasicMaterial({ color: '#b48cff' })),
   })
 
 const box = (w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0) => {
@@ -41,6 +53,36 @@ const cyl = (r0: number, r1: number, h: number, m: THREE.Material, x = 0, y = 0,
   const b = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m)
   b.position.set(x, y, z)
   return b
+}
+
+/** 住人の 系統ごとの 区画かざり 1 つ */
+function familyProp(fam: Family): THREE.Group {
+  const m = mats()
+  const g = new THREE.Group()
+  switch (fam) {
+    case 'machine': // 鉄柱と 真鍮の 歯車オブジェ
+      g.add(cyl(0.06, 0.08, 0.72, m.band, 0, 0.36, 0, 6), cyl(0.2, 0.2, 0.06, m.brass, 0, 0.66, 0.08, 8).rotateX(Math.PI / 2))
+      break
+    case 'dragon': // 石の かがり火鉢
+      g.add(cyl(0.2, 0.16, 0.34, m.band, 0, 0.17, 0, 6), new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.28, 5), m.fire).translateY(0.46))
+      break
+    case 'water': // 石の 水鉢
+      g.add(cyl(0.26, 0.22, 0.26, m.stone, 0, 0.13, 0, 8), cyl(0.2, 0.2, 0.03, m.water, 0, 0.26, 0, 8))
+      break
+    case 'cat': // 赤い 提灯ポール
+      g.add(cyl(0.035, 0.045, 0.96, m.dark, 0, 0.48, 0, 5), box(0.28, 0.04, 0.04, m.dark, 0.12, 0.92, 0), cyl(0.11, 0.11, 0.22, m.red, 0.22, 0.78, 0, 7))
+      break
+    case 'bird': // 木の 止まり木と 風見
+      g.add(cyl(0.04, 0.05, 0.98, m.wood, 0, 0.49, 0, 5), box(0.44, 0.04, 0.04, m.wood, 0, 0.84, 0), box(0.22, 0.12, 0.03, m.brass, 0.08, 0.96, 0))
+      break
+    case 'monster': // 光る 紫の 結晶柱
+      g.add(cyl(0.18, 0.22, 0.14, m.band, 0, 0.07, 0, 6), new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), m.crystal).translateY(0.38))
+      break
+    default: // dog / plain：木の 小さな ほこら・犬小屋風飾り
+      g.add(box(0.38, 0.28, 0.34, m.wood, 0, 0.14, 0), new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.22, 4), m.red).translateY(0.38).rotateY(Math.PI / 4), box(0.14, 0.16, 0.03, m.dark, 0, 0.1, 0.18))
+      break
+  }
+  return g
 }
 
 /** 小物 1 つ（原点 = 地面） */
@@ -202,6 +244,7 @@ export function buildDecor(inp: DecorInput): THREE.Group {
   const placed: { x: number; z: number }[] = []
   // 街灯の 場所（World が 夜の 光だまりに 使う）
   const lamps: { x: number; y: number; z: number }[] = []
+  const fams = inp.families?.length ? inp.families : []
   for (const n of nodes) {
     if (!n.house) continue
     const r = rng(Math.round(n.x * 97 + n.z * 57) + 11)
@@ -220,13 +263,15 @@ export function buildDecor(inp: DecorInput): THREE.Group {
       if (!nav.standable(x, z, false) || nearStone(x, z)) continue
       if (Math.abs(heightAt(x + 0.3, z) - heightAt(x - 0.3, z)) + Math.abs(heightAt(x, z + 0.3) - heightAt(x, z - 0.3)) > 0.25) continue
       if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < 0.6)) continue
-      const p = prop(kinds[done % kinds.length], r)
+      const k = kinds[done % kinds.length]
+      const useFam = fams.length > 0 && k !== 0 && done % 3 === 2
+      const p = useFam ? familyProp(fams[done % fams.length]) : prop(k, r)
       p.position.set(x, heightAt(x, z), z)
       // さくは 家に そわせる・ほかは 少し まわす
-      p.rotation.y = kinds[done % kinds.length] === 5 ? a + Math.PI / 2 : r() * 0.8 - 0.4
+      p.rotation.y = !useFam && k === 5 ? a + Math.PI / 2 : r() * 0.8 - 0.4
       group.add(p)
       placed.push({ x, z })
-      if (kinds[done % kinds.length] === 0) lamps.push({ x, y: heightAt(x, z) + 1.15, z })
+      if (!useFam && k === 0) lamps.push({ x, y: heightAt(x, z) + 1.15, z })
       done++
     }
   }
