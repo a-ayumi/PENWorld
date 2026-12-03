@@ -800,8 +800,9 @@ export function mountStruct(this: World, b: Struct) {
     model.scale.setScalar(b.kind === 'castle' ? 0.75 : 1.15)
     model.userData.look = this.townEra() * 10 + wear
   } else {
-    model = buildStructModel(b.kind, ctx, b.len || 3)
-    model.userData.look = this.townEra() * 10
+    const era = this.townEra()
+    model = buildStructModel(b.kind, ctx, b.len || 3, era)
+    model.userData.look = era * 10
   }
   b.q = p >= 1 ? 4 : Math.floor(p * 4)
   // できあがった 建物は 材質ごとに まとめて 描く 回数を へらす（動く 部品は のこす）

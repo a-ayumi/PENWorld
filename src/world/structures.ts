@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { BUILD_SCALE } from './eras'
+import { BUILD_SCALE, type Era } from './eras'
 
 /**
  * 家のほかの建物（はたけ・いど・みはりとう・ゆりかごごや・へい・おしろ・はし・ふんすい・ふうしゃ・とうだい・いちば・あそびば・いしのとりで）の定義と 3D モデル。
@@ -156,46 +156,209 @@ function flag(ctx: ModelCtx, x: number, y: number, z: number) {
   return g
 }
 
-export function buildStructModel(kind: StructKind, ctx: ModelCtx, len = 3): THREE.Group {
+export function buildStructModel(kind: StructKind, ctx: ModelCtx, len = 3, era: Era = 3): THREE.Group {
   const g = new THREE.Group()
   // 石は家より明るめにして、遠くからでも見分けやすくする
   const stone = ctx.lam('#' + new THREE.Color(ctx.style.stone).lerp(new THREE.Color('#ffffff'), 0.45).getHexString(), ctx.rock)
   const wood = ctx.lam(ctx.style.wall, ctx.bark)
   const dark = ctx.lam('#3d2a1e')
   const roof = ctx.lam(ctx.style.roof)
+  const iron = ctx.lam('#38404e')
+  const copper = ctx.lam('#b8763a')
+  const brass = ctx.lam('#c9a44a')
+  const gold = ctx.lam('#d9b84a')
+  const white = ctx.lam('#f2f0e8')
+  const brick = ctx.lam('#9e523e', ctx.rock)
+  const steel = ctx.lam('#4a6078')
+  const dsteel = ctx.lam('#2a3646')
+  const moss = ctx.lam('#4d7a46')
   switch (kind) {
     case 'diner': {
-      // ごはんや：木の 小屋に わらぶきの 屋根・手前に 大なべの かまど・外の テーブル・ぶらさがる 看板（おわんの 絵）
-      g.add(box(1.5, 0.08, 1.2, stone, 0, 0.04, 0))
-      g.add(box(1.2, 0.8, 0.8, wood, 0, 0.48, -0.15))
-      for (const x of [-0.6, 0.6]) for (const z of [-0.55, 0.25]) g.add(box(0.09, 0.86, 0.09, dark, x, 0.47, z))
-      g.add(box(1.26, 0.07, 0.07, dark, 0, 0.88, 0.25))
-      const rf = cone(1.05, 0.6, 4, roof, 0, 1.18, -0.15)
-      rf.rotation.y = Math.PI / 4
-      rf.scale.set(1, 1, 0.78)
-      g.add(rf)
-      g.add(snowCap(ctx, 1.05, 0.6, 1.18, 4, 0, -0.15, Math.PI / 4))
-      // 入口と まど（夜に 光る）
-      g.add(box(0.3, 0.5, 0.04, dark, -0.25, 0.33, 0.26))
-      g.add(lit(ctx, 0.26, 0.18, 0.04, 0.3, 0.6, 0.26))
-      // かまどと 大なべ（ゆげ = chimney）
-      g.add(box(0.46, 0.28, 0.4, stone, 0.38, 0.22, 0.5))
-      g.add(cyl(0.2, 0.15, 0.16, 8, ctx.lam('#3a3a40'), 0.38, 0.44, 0.5))
-      g.add(cyl(0.17, 0.17, 0.02, 8, ctx.basic('#ffb45a'), 0.38, 0.52, 0.5))
-      const steam = box(0.06, 0.06, 0.06, dark, 0.38, 0.56, 0.5)
-      steam.name = 'chimney'
-      g.add(steam)
-      // そとの テーブルと たる
-      g.add(cyl(0.22, 0.22, 0.05, 8, wood, -0.42, 0.34, 0.55))
-      g.add(cyl(0.05, 0.06, 0.32, 5, dark, -0.42, 0.16, 0.55))
-      g.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), ctx.basic('#ff8a5a')).translateX(-0.45).translateY(0.42).translateZ(0.55))
-      g.add(cyl(0.13, 0.13, 0.3, 7, wood, 0.72, 0.15, -0.5))
-      // 看板（うで木から さがる おわん）
-      g.add(box(0.5, 0.04, 0.04, dark, -0.78, 0.86, 0.25))
-      const sign = box(0.3, 0.24, 0.04, ctx.lam(ctx.style.accent), -0.92, 0.68, 0.25)
-      sign.name = 'flag'
-      g.add(sign)
-      g.add(cyl(0.08, 0.05, 0.05, 6, ctx.basic('#fff2d0'), -0.92, 0.68, 0.28).rotateX(Math.PI / 2))
+      // ごはんや：時代ごとに 丸太小屋 → 木組み食堂 → 石の酒場 → 白いテラス → れんが蒸気キッチン → まざり食堂 → きかいフードステーション
+      if (era <= 2) {
+        // 初期：素朴な丸太小屋・わら屋根・石かまど大鍋・切り株テーブル
+        g.add(box(1.46, 0.06, 1.16, stone, 0, 0.03, 0))
+        g.add(box(1.16, 0.72, 0.78, wood, 0, 0.42, -0.16))
+        for (const y of [0.22, 0.44, 0.66]) {
+          g.add(cyl(0.055, 0.055, 1.28, 6, dark, 0, y, 0.24).rotateZ(Math.PI / 2))
+          g.add(cyl(0.055, 0.055, 0.88, 6, dark, -0.59, y, -0.16).rotateX(Math.PI / 2))
+          g.add(cyl(0.055, 0.055, 0.88, 6, dark, 0.59, y, -0.16).rotateX(Math.PI / 2))
+        }
+        const rf = cone(1.04, 0.58, 4, ctx.lam('#c9a850'), 0, 1.08, -0.16)
+        rf.rotation.y = Math.PI / 4
+        rf.scale.set(1, 1, 0.78)
+        g.add(rf)
+        g.add(snowCap(ctx, 1.04, 0.58, 1.08, 4, 0, -0.16, Math.PI / 4))
+        g.add(box(0.28, 0.46, 0.04, dark, -0.22, 0.29, 0.24))
+        g.add(lit(ctx, 0.2, 0.16, 0.04, 0.28, 0.52, 0.24))
+        // 石かまど＋大鍋＋切り株テーブル
+        g.add(box(0.44, 0.24, 0.38, stone, 0.38, 0.18, 0.48))
+        g.add(cyl(0.19, 0.14, 0.15, 8, iron, 0.38, 0.38, 0.48))
+        g.add(cyl(0.16, 0.16, 0.02, 8, ctx.basic('#ffb45a'), 0.38, 0.46, 0.48))
+        const steam = box(0.06, 0.06, 0.06, dark, 0.38, 0.5, 0.48)
+        steam.name = 'chimney'
+        g.add(steam)
+        g.add(cyl(0.2, 0.24, 0.28, 7, wood, -0.4, 0.14, 0.52))
+        g.add(new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 4), ctx.basic('#ff8a5a')).translateX(-0.42).translateY(0.32).translateZ(0.52))
+      } else if (era === 3) {
+        // 木組みの食堂：しっくい壁＋柱梁＋かわら屋根＋暖簾＋かまど＋おわん看板
+        g.add(box(1.5, 0.08, 1.2, stone, 0, 0.04, 0))
+        g.add(box(1.2, 0.82, 0.82, ctx.lam('#eadcc4'), 0, 0.49, -0.15))
+        for (const x of [-0.6, 0, 0.6]) for (const z of [-0.56, 0.26]) g.add(box(0.08, 0.88, 0.08, dark, x, 0.48, z))
+        for (const y of [0.46, 0.89]) g.add(box(1.28, 0.07, 0.07, dark, 0, y, 0.26))
+        const rf = cone(1.08, 0.62, 4, roof, 0, 1.21, -0.15)
+        rf.rotation.y = Math.PI / 4
+        rf.scale.set(1, 1, 0.78)
+        g.add(rf)
+        g.add(snowCap(ctx, 1.08, 0.62, 1.21, 4, 0, -0.15, Math.PI / 4))
+        // ひさしと暖簾
+        g.add(box(0.52, 0.04, 0.28, roof, -0.24, 0.68, 0.36).rotateX(0.25))
+        for (let i = 0; i < 3; i++) g.add(box(0.11, 0.16, 0.02, ctx.lam(i % 2 ? '#f7f2e6' : ctx.style.roof), -0.36 + i * 0.12, 0.54, 0.44))
+        g.add(box(0.3, 0.5, 0.04, dark, -0.24, 0.33, 0.27))
+        g.add(lit(ctx, 0.26, 0.18, 0.04, 0.3, 0.6, 0.27))
+        g.add(box(0.46, 0.28, 0.4, stone, 0.38, 0.22, 0.5))
+        g.add(cyl(0.2, 0.15, 0.16, 8, iron, 0.38, 0.44, 0.5))
+        g.add(cyl(0.17, 0.17, 0.02, 8, ctx.basic('#ffb45a'), 0.38, 0.52, 0.5))
+        const steam = box(0.06, 0.06, 0.06, dark, 0.38, 0.56, 0.5)
+        steam.name = 'chimney'
+        g.add(steam)
+        g.add(cyl(0.22, 0.22, 0.05, 8, wood, -0.42, 0.34, 0.55))
+        g.add(cyl(0.05, 0.06, 0.32, 5, dark, -0.42, 0.16, 0.55))
+        g.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), ctx.basic('#ff8a5a')).translateX(-0.45).translateY(0.42).translateZ(0.55))
+        g.add(cyl(0.13, 0.13, 0.3, 7, wood, 0.72, 0.15, -0.5))
+        g.add(box(0.5, 0.04, 0.04, dark, -0.78, 0.86, 0.25))
+        const sign = box(0.3, 0.24, 0.04, ctx.lam(ctx.style.accent), -0.92, 0.68, 0.25)
+        sign.name = 'flag'
+        g.add(sign)
+        g.add(cyl(0.08, 0.05, 0.05, 6, ctx.basic('#fff2d0'), -0.92, 0.68, 0.28).rotateX(Math.PI / 2))
+      } else if (era <= 5) {
+        // 石の酒場・食堂：石積み2階風＋太い石煙突＋切妻屋根＋吊り看板＋樽と外テーブル
+        g.add(box(1.6, 0.12, 1.3, stone, 0, 0.06, 0))
+        g.add(box(1.3, 0.52, 0.88, stone, 0, 0.38, -0.12))
+        g.add(box(1.38, 0.54, 0.94, ctx.lam('#e4dac8'), 0, 0.91, -0.12))
+        for (const x of [-0.66, 0, 0.66]) g.add(box(0.07, 0.54, 0.07, dark, x, 0.91, 0.35))
+        g.add(box(1.42, 0.07, 0.07, dark, 0, 1.18, 0.35))
+        const rf = cone(1.18, 0.66, 4, roof, 0, 1.51, -0.12)
+        rf.rotation.y = Math.PI / 4
+        rf.scale.set(1.04, 1, 0.8)
+        g.add(rf)
+        g.add(snowCap(ctx, 1.18, 0.66, 1.51, 4, 0, -0.12, Math.PI / 4))
+        // 太い石煙突
+        const chim = box(0.24, 0.95, 0.24, stone, 0.54, 1.38, -0.44)
+        chim.name = 'chimney'
+        g.add(chim)
+        g.add(box(0.3, 0.07, 0.3, dark, 0.54, 1.86, -0.44))
+        // 入口と窓
+        g.add(box(0.34, 0.48, 0.05, dark, -0.24, 0.36, 0.33))
+        g.add(lit(ctx, 0.24, 0.18, 0.05, 0.32, 0.42, 0.33))
+        g.add(lit(ctx, 0.22, 0.2, 0.05, -0.32, 0.92, 0.36))
+        g.add(lit(ctx, 0.22, 0.2, 0.05, 0.32, 0.92, 0.36))
+        // 外テーブルと大樽
+        g.add(cyl(0.24, 0.24, 0.05, 8, wood, -0.44, 0.36, 0.6))
+        g.add(cyl(0.05, 0.06, 0.32, 6, dark, -0.44, 0.18, 0.6))
+        g.add(cyl(0.16, 0.15, 0.34, 8, wood, 0.44, 0.24, 0.54))
+        g.add(cyl(0.165, 0.165, 0.04, 8, iron, 0.44, 0.33, 0.54))
+        g.add(cyl(0.165, 0.165, 0.04, 8, iron, 0.44, 0.16, 0.54))
+        // 吊り看板とランタン
+        g.add(box(0.48, 0.04, 0.04, iron, -0.82, 1.12, 0.32))
+        const sign = box(0.3, 0.24, 0.04, ctx.lam(ctx.style.accent), -0.94, 0.94, 0.32)
+        sign.name = 'flag'
+        g.add(sign)
+        g.add(lit(ctx, 0.09, 0.11, 0.09, -0.68, 0.98, 0.36))
+      } else if (era === 6) {
+        // 白い城：白亜のテラスカフェ・青い屋根・金の縁取り・パラソル
+        g.add(box(1.66, 0.12, 1.36, white, 0, 0.06, 0))
+        g.add(box(1.36, 0.94, 0.88, white, 0, 0.59, -0.14))
+        g.add(box(1.42, 0.06, 0.94, gold, 0, 1.07, -0.14))
+        for (const x of [-0.66, -0.22, 0.22, 0.66]) g.add(cyl(0.055, 0.065, 0.94, 8, white, x, 0.59, 0.32))
+        const rf = cone(1.16, 0.64, 4, roof, 0, 1.4, -0.14)
+        rf.rotation.y = Math.PI / 4
+        rf.scale.set(1.04, 1, 0.8)
+        g.add(rf)
+        g.add(snowCap(ctx, 1.16, 0.64, 1.4, 4, 0, -0.14, Math.PI / 4))
+        g.add(cyl(0.04, 0.04, 0.22, 6, gold, 0, 1.78, -0.14))
+        const chim = cyl(0.1, 0.12, 0.62, 8, white, 0.52, 1.38, -0.4)
+        chim.name = 'chimney'
+        g.add(chim)
+        g.add(box(0.34, 0.54, 0.05, dark, 0, 0.39, 0.31))
+        g.add(lit(ctx, 0.2, 0.3, 0.05, -0.44, 0.62, 0.31, '#fff4d8'))
+        g.add(lit(ctx, 0.2, 0.3, 0.05, 0.44, 0.62, 0.31, '#fff4d8'))
+        // テラスパラソルと白テーブル
+        g.add(cyl(0.24, 0.24, 0.04, 8, white, -0.42, 0.34, 0.58))
+        g.add(cyl(0.035, 0.04, 0.92, 6, gold, -0.42, 0.52, 0.58))
+        g.add(cone(0.42, 0.2, 8, roof, -0.42, 1.02, 0.58))
+        g.add(flag(ctx, 0.72, 1.08, 0.32))
+      } else if (era === 7) {
+        // じょうき：れんがの蒸気キッチン・銅ボイラー釜・鉄煙突・歯車
+        g.add(box(1.62, 0.12, 1.32, iron, 0, 0.06, 0))
+        g.add(box(1.32, 0.96, 0.88, brick, 0, 0.6, -0.14))
+        for (const x of [-0.66, 0.66]) g.add(box(0.08, 1.0, 0.92, iron, x, 0.6, -0.14))
+        g.add(box(1.42, 0.12, 0.96, iron, 0, 1.12, -0.14))
+        g.add(box(1.26, 0.22, 0.76, roof, 0, 1.28, -0.14))
+        g.add(snowSlab(ctx, 1.3, 0.8, 0, 1.4, -0.14))
+        // 太い鉄煙突＋銅ボイラー＆パイプ
+        const chim = cyl(0.13, 0.16, 1.0, 8, iron, 0.5, 1.56, -0.36)
+        chim.name = 'chimney'
+        g.add(chim)
+        g.add(cyl(0.17, 0.17, 0.07, 8, copper, 0.5, 1.98, -0.36))
+        g.add(cyl(0.22, 0.22, 0.56, 8, copper, 0.44, 0.4, 0.5).rotateZ(Math.PI / 2))
+        g.add(cyl(0.04, 0.04, 0.65, 6, copper, 0.52, 0.72, 0.36))
+        g.add(cyl(0.04, 0.04, 0.42, 6, copper, 0.52, 1.04, 0.15).rotateX(Math.PI / 2))
+        // 歯車飾り（正面）
+        const gear = cyl(0.18, 0.18, 0.05, 8, brass, -0.42, 0.88, 0.33)
+        gear.rotation.x = Math.PI / 2
+        g.add(gear)
+        g.add(box(0.32, 0.5, 0.05, iron, -0.22, 0.37, 0.31))
+        g.add(lit(ctx, 0.28, 0.22, 0.05, 0.28, 0.7, 0.31, '#ffb347'))
+        g.add(lit(ctx, 0.11, 0.14, 0.11, -0.58, 0.72, 0.38, '#ffd27a'))
+        g.add(flag(ctx, -0.66, 1.18, 0.32))
+      } else if (era === 8) {
+        // まざり：石と木の食堂＋光る電光メニュー画面・ケーブル・アンテナ・ツタ
+        g.add(box(1.56, 0.1, 1.26, stone, 0, 0.05, 0))
+        g.add(box(1.26, 0.88, 0.86, ctx.lam('#8f9a8c', ctx.rock), 0, 0.54, -0.14))
+        const rf = cone(1.1, 0.56, 4, roof, 0, 1.26, -0.14)
+        rf.rotation.y = Math.PI / 4
+        rf.scale.set(1, 1, 0.8)
+        g.add(rf)
+        g.add(snowCap(ctx, 1.1, 0.56, 1.26, 4, 0, -0.14, Math.PI / 4))
+        // 光るメニュー画面＆自販機風ボックス
+        g.add(box(0.56, 0.34, 0.06, dsteel, -0.28, 0.86, 0.32))
+        g.add(box(0.48, 0.26, 0.07, ctx.basic('#7dffc0'), -0.28, 0.86, 0.33))
+        g.add(box(0.32, 0.52, 0.24, steel, 0.44, 0.36, 0.44))
+        g.add(box(0.22, 0.2, 0.25, ctx.basic('#5ef2ff'), 0.44, 0.44, 0.45))
+        // ツタ・苔・アンテナ・ダクト
+        g.add(box(0.24, 0.52, 0.08, moss, -0.64, 0.52, 0.24))
+        g.add(box(0.32, 0.14, 0.2, moss, 0.48, 1.0, 0.2))
+        g.add(cyl(0.025, 0.03, 0.65, 5, iron, -0.45, 1.56, -0.35))
+        g.add(box(0.34, 0.03, 0.03, iron, -0.45, 1.72, -0.35))
+        const chim = cyl(0.09, 0.11, 0.55, 6, iron, 0.46, 1.24, -0.38)
+        chim.name = 'chimney'
+        g.add(chim)
+        g.add(box(0.3, 0.48, 0.05, dark, -0.22, 0.34, 0.3))
+        g.add(lit(ctx, 0.24, 0.18, 0.05, 0.3, 0.68, 0.3, '#7dffc0'))
+      } else {
+        // きかい（時代 9）：鋼鉄フードステーション・シアン回路・ホロメニュー・配膳ドーム
+        g.add(box(1.66, 0.12, 1.36, dsteel, 0, 0.06, 0))
+        g.add(box(1.36, 0.92, 0.9, steel, 0, 0.58, -0.12))
+        g.add(box(1.44, 0.08, 0.98, dsteel, 0, 1.08, -0.12))
+        g.add(box(1.4, 0.04, 0.94, ctx.basic('#5ef2ff'), 0, 1.02, -0.12))
+        g.add(box(0.96, 0.22, 0.64, dsteel, 0, 1.22, -0.12))
+        g.add(snowSlab(ctx, 1.4, 0.94, 0, 1.14, -0.12))
+        // ホロ看板（flag でゆれる）
+        g.add(box(0.56, 0.04, 0.04, dsteel, 0, 1.38, 0.22))
+        const holo = box(0.66, 0.24, 0.03, ctx.basic('#5ef2ff'), 0, 1.54, 0.22)
+        holo.name = 'flag'
+        g.add(holo)
+        // 配膳ドーム＆排気ダクト
+        g.add(cyl(0.24, 0.28, 0.36, 8, dsteel, 0.42, 0.3, 0.52))
+        g.add(new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), ctx.basic('#7fe8ff')).translateX(0.42).translateY(0.5).translateZ(0.52))
+        const chim = cyl(0.11, 0.13, 0.5, 8, dsteel, -0.5, 1.44, -0.34)
+        chim.name = 'chimney'
+        g.add(chim)
+        g.add(box(0.36, 0.52, 0.05, dsteel, -0.24, 0.38, 0.34))
+        g.add(lit(ctx, 0.32, 0.2, 0.05, 0.3, 0.68, 0.34, '#5ef2ff'))
+        g.add(cyl(0.02, 0.03, 0.55, 5, dsteel, 0.54, 1.48, -0.34))
+      }
       break
     }
     case 'crate': {
@@ -347,38 +510,185 @@ export function buildStructModel(kind: StructKind, ctx: ModelCtx, len = 3): THRE
       break
     }
     case 'windmill': {
-      g.add(cyl(0.64, 0.72, 0.3, 8, stone, 0, 0.15, 0))
-      g.add(cyl(0.4, 0.56, 1.5, 8, wood, 0, 1.05, 0))
-      g.add(cyl(0.45, 0.47, 0.1, 8, ctx.lam(ctx.style.accent), 0, 1.0, 0))
-      g.add(box(0.3, 0.5, 0.06, dark, 0, 0.55, 0.55))
-      g.add(lit(ctx, 0.14, 0.18, 0.05, 0, 1.35, 0.46))
-      g.add(cone(0.52, 0.5, 8, roof, 0, 2.05, 0))
-      g.add(snowCap(ctx, 0.52, 0.5, 2.05, 8))
-      // 羽根の軸と羽根（World が 'blades' を回す）
-      const shaft = cyl(0.05, 0.05, 0.5, 6, dark, 0, 1.75, 0.45)
-      shaft.rotation.x = Math.PI / 2
-      g.add(shaft)
+      // ふうしゃ：時代ごとに 丸太やぐら → 木組み風車 → 石塔風車 → 白亜の尖塔風車 → れんが蒸気風車 → まざり風車 → 鋼鉄エネルギー風力タワー
       const blades = new THREE.Group()
       blades.name = 'blades'
-      blades.position.set(0, 1.75, 0.72)
-      const hub = cyl(0.09, 0.09, 0.14, 6, dark)
-      hub.rotation.x = Math.PI / 2
-      blades.add(hub)
-      for (let i = 0; i < 4; i++) {
-        const arm = new THREE.Group()
-        arm.rotation.z = (i * Math.PI) / 2
-        arm.add(box(0.06, 1.2, 0.04, wood, 0, 0.62, 0))
-        arm.add(box(0.3, 0.8, 0.025, ctx.lam(i % 2 ? '#f7f2e6' : ctx.style.accent), 0.17, 0.72, 0.03))
-        for (const y of [0.45, 0.72, 0.98]) arm.add(box(0.32, 0.03, 0.03, wood, 0.17, y, 0.03))
-        blades.add(arm)
+      let hubY = 1.75
+      let hubZ = 0.72
+      if (era <= 2) {
+        // 初期：丸太のやぐら＋小さな木小屋＋素朴な板羽根
+        for (const [sx, sz] of [[-0.44, -0.44], [0.44, -0.44], [-0.44, 0.44], [0.44, 0.44]]) {
+          const p = cyl(0.06, 0.08, 1.4, 6, dark, sx * 0.78, 0.68, sz * 0.78)
+          p.rotation.z = sx > 0 ? 0.14 : -0.14
+          p.rotation.x = sz > 0 ? -0.14 : 0.14
+          g.add(p)
+        }
+        g.add(box(0.86, 0.08, 0.86, wood, 0, 1.18, 0))
+        g.add(box(0.68, 0.68, 0.68, wood, 0, 1.56, 0))
+        const rf = cone(0.58, 0.44, 4, ctx.lam('#c9a850'), 0, 2.12, 0)
+        rf.rotation.y = Math.PI / 4
+        g.add(rf)
+        g.add(snowCap(ctx, 0.58, 0.44, 2.12, 4, 0, 0, Math.PI / 4))
+        g.add(lit(ctx, 0.14, 0.16, 0.05, 0, 1.5, 0.36))
+        hubY = 1.72
+        hubZ = 0.58
+        g.add(cyl(0.05, 0.05, 0.4, 6, dark, 0, hubY, 0.38).rotateX(Math.PI / 2))
+        blades.add(cyl(0.08, 0.08, 0.12, 6, dark).rotateX(Math.PI / 2))
+        for (let i = 0; i < 4; i++) {
+          const arm = new THREE.Group()
+          arm.rotation.z = (i * Math.PI) / 2
+          arm.add(box(0.055, 1.1, 0.04, dark, 0, 0.56, 0))
+          arm.add(box(0.26, 0.72, 0.025, wood, 0.15, 0.66, 0.02))
+          blades.add(arm)
+        }
+      } else if (era === 3) {
+        // 木組みの風車小屋
+        g.add(cyl(0.64, 0.72, 0.3, 8, stone, 0, 0.15, 0))
+        g.add(cyl(0.4, 0.56, 1.5, 8, wood, 0, 1.05, 0))
+        g.add(cyl(0.45, 0.47, 0.1, 8, ctx.lam(ctx.style.accent), 0, 1.0, 0))
+        g.add(box(0.3, 0.5, 0.06, dark, 0, 0.55, 0.55))
+        g.add(lit(ctx, 0.14, 0.18, 0.05, 0, 1.35, 0.46))
+        g.add(cone(0.52, 0.5, 8, roof, 0, 2.05, 0))
+        g.add(snowCap(ctx, 0.52, 0.5, 2.05, 8))
+        g.add(cyl(0.05, 0.05, 0.5, 6, dark, 0, hubY, 0.45).rotateX(Math.PI / 2))
+        blades.add(cyl(0.09, 0.09, 0.14, 6, dark).rotateX(Math.PI / 2))
+        for (let i = 0; i < 4; i++) {
+          const arm = new THREE.Group()
+          arm.rotation.z = (i * Math.PI) / 2
+          arm.add(box(0.06, 1.2, 0.04, wood, 0, 0.62, 0))
+          arm.add(box(0.3, 0.8, 0.025, ctx.lam(i % 2 ? '#f7f2e6' : ctx.style.accent), 0.17, 0.72, 0.03))
+          for (const y of [0.45, 0.72, 0.98]) arm.add(box(0.32, 0.03, 0.03, wood, 0.17, y, 0.03))
+          blades.add(arm)
+        }
+      } else if (era <= 5) {
+        // 石塔風車：厚い石塔＋石バルコニー＋大きな格子羽根＋旗
+        g.add(cyl(0.72, 0.82, 0.36, 8, stone, 0, 0.18, 0))
+        g.add(cyl(0.48, 0.64, 1.65, 8, stone, 0, 1.18, 0))
+        g.add(cyl(0.68, 0.6, 0.1, 8, dark, 0, 1.08, 0))
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2
+          g.add(box(0.05, 0.2, 0.05, dark, Math.cos(a) * 0.64, 1.22, Math.sin(a) * 0.64))
+        }
+        g.add(box(0.32, 0.52, 0.06, dark, 0, 0.6, 0.62))
+        g.add(lit(ctx, 0.15, 0.22, 0.05, 0, 1.5, 0.52))
+        g.add(cone(0.58, 0.58, 8, roof, 0, 2.28, 0))
+        g.add(snowCap(ctx, 0.58, 0.58, 2.28, 8))
+        g.add(flag(ctx, 0, 2.58, 0))
+        hubY = 1.92
+        hubZ = 0.78
+        g.add(cyl(0.06, 0.06, 0.54, 6, iron, 0, hubY, 0.5).rotateX(Math.PI / 2))
+        blades.add(cyl(0.11, 0.11, 0.16, 8, iron).rotateX(Math.PI / 2))
+        for (let i = 0; i < 4; i++) {
+          const arm = new THREE.Group()
+          arm.rotation.z = (i * Math.PI) / 2
+          arm.add(box(0.07, 1.32, 0.05, dark, 0, 0.68, 0))
+          arm.add(box(0.34, 0.88, 0.025, ctx.lam('#f4efe2'), 0.19, 0.78, 0.03))
+          for (const y of [0.46, 0.76, 1.06]) arm.add(box(0.36, 0.03, 0.03, dark, 0.19, y, 0.03))
+          blades.add(arm)
+        }
+      } else if (era === 6) {
+        // 白い城：白亜の八角尖塔＋青い屋根＋金のリング＋6 枚羽根
+        g.add(cyl(0.7, 0.78, 0.34, 8, white, 0, 0.17, 0))
+        g.add(cyl(0.44, 0.6, 1.72, 8, white, 0, 1.2, 0))
+        g.add(cyl(0.56, 0.56, 0.07, 8, gold, 0, 1.1, 0))
+        g.add(cyl(0.47, 0.47, 0.07, 8, gold, 0, 2.02, 0))
+        g.add(box(0.3, 0.54, 0.06, dark, 0, 0.6, 0.58))
+        g.add(lit(ctx, 0.14, 0.28, 0.05, 0, 1.5, 0.49, '#fff4d8'))
+        g.add(cone(0.54, 0.72, 8, roof, 0, 2.42, 0))
+        g.add(snowCap(ctx, 0.54, 0.72, 2.42, 8))
+        g.add(cyl(0.035, 0.04, 0.28, 6, gold, 0, 2.86, 0))
+        hubY = 1.94
+        hubZ = 0.74
+        g.add(cyl(0.055, 0.055, 0.52, 8, gold, 0, hubY, 0.48).rotateX(Math.PI / 2))
+        blades.add(cyl(0.11, 0.11, 0.16, 8, gold).rotateX(Math.PI / 2))
+        for (let i = 0; i < 6; i++) {
+          const arm = new THREE.Group()
+          arm.rotation.z = (i * Math.PI) / 3
+          arm.add(box(0.05, 1.28, 0.04, gold, 0, 0.65, 0))
+          arm.add(box(0.24, 0.84, 0.025, i % 2 ? white : roof, 0.14, 0.76, 0.025))
+          blades.add(arm)
+        }
+      } else if (era === 7) {
+        // じょうき：れんが風車工場＋銅ボイラー＋鉄煙突＋6 枚真鍮タービン羽根
+        g.add(cyl(0.72, 0.8, 0.34, 8, iron, 0, 0.17, 0))
+        g.add(cyl(0.48, 0.62, 1.66, 8, brick, 0, 1.17, 0))
+        for (const y of [0.8, 1.48, 2.0]) g.add(cyl(0.58 - y * 0.05, 0.6 - y * 0.05, 0.07, 8, iron, 0, y, 0))
+        g.add(cyl(0.54, 0.54, 0.22, 8, iron, 0, 2.12, 0))
+        g.add(cone(0.56, 0.36, 8, roof, 0, 2.4, 0))
+        g.add(snowCap(ctx, 0.56, 0.36, 2.4, 8))
+        // 銅ボイラー＆鉄煙突
+        g.add(cyl(0.22, 0.22, 0.74, 8, copper, -0.68, 0.7, -0.15))
+        g.add(cyl(0.045, 0.045, 0.46, 6, copper, -0.45, 1.0, -0.15).rotateZ(Math.PI / 2))
+        const chim = cyl(0.1, 0.13, 0.9, 8, iron, 0.46, 2.24, -0.34)
+        chim.name = 'chimney'
+        g.add(chim)
+        g.add(box(0.32, 0.5, 0.06, iron, 0, 0.58, 0.6))
+        g.add(lit(ctx, 0.18, 0.2, 0.05, 0, 1.48, 0.52, '#ffb347'))
+        hubY = 1.9
+        hubZ = 0.76
+        g.add(cyl(0.07, 0.07, 0.54, 8, copper, 0, hubY, 0.5).rotateX(Math.PI / 2))
+        blades.add(cyl(0.14, 0.14, 0.16, 8, brass).rotateX(Math.PI / 2))
+        for (let i = 0; i < 6; i++) {
+          const arm = new THREE.Group()
+          arm.rotation.z = (i * Math.PI) / 3
+          arm.add(box(0.06, 1.24, 0.04, iron, 0, 0.63, 0))
+          arm.add(box(0.26, 0.78, 0.03, i % 2 ? copper : brass, 0.15, 0.74, 0.025))
+          blades.add(arm)
+        }
+      } else if (era === 8) {
+        // まざり：石塔にソーラー風パネル・ケーブル・苔・光るハブの羽根
+        g.add(cyl(0.68, 0.76, 0.32, 8, stone, 0, 0.16, 0))
+        g.add(cyl(0.44, 0.58, 1.62, 8, ctx.lam('#8f9a8c', ctx.rock), 0, 1.13, 0))
+        g.add(box(0.28, 0.7, 0.14, moss, -0.5, 0.7, 0.2))
+        g.add(box(0.46, 0.05, 0.34, steel, 0.56, 0.56, 0.34).rotateX(0.45))
+        g.add(box(0.4, 0.06, 0.28, ctx.basic('#5ef2ff'), 0.56, 0.58, 0.34).rotateX(0.45))
+        g.add(cone(0.52, 0.44, 8, roof, 0, 2.16, 0))
+        g.add(snowCap(ctx, 0.52, 0.44, 2.16, 8))
+        g.add(cyl(0.025, 0.03, 0.6, 5, iron, 0, 2.62, 0))
+        g.add(lit(ctx, 0.16, 0.2, 0.05, 0, 1.4, 0.48, '#7dffc0'))
+        hubY = 1.84
+        hubZ = 0.72
+        g.add(cyl(0.06, 0.06, 0.5, 6, iron, 0, hubY, 0.46).rotateX(Math.PI / 2))
+        blades.add(cyl(0.12, 0.12, 0.14, 8, ctx.basic('#7dffc0')).rotateX(Math.PI / 2))
+        for (let i = 0; i < 4; i++) {
+          const arm = new THREE.Group()
+          arm.rotation.z = (i * Math.PI) / 2
+          arm.add(box(0.06, 1.24, 0.04, iron, 0, 0.63, 0))
+          arm.add(box(0.28, 0.82, 0.025, i % 2 ? steel : ctx.lam('#7dffc0'), 0.16, 0.74, 0.03))
+          blades.add(arm)
+        }
+      } else {
+        // きかい（時代 9）：鋼鉄エネルギー風力タワー・シアン発光コア・3 枚ブレード
+        g.add(cyl(0.68, 0.78, 0.28, 8, dsteel, 0, 0.14, 0))
+        g.add(cyl(0.26, 0.44, 1.92, 8, steel, 0, 1.22, 0))
+        for (const y of [0.7, 1.25, 1.8]) g.add(cyl(0.4 - y * 0.07, 0.42 - y * 0.07, 0.05, 8, ctx.basic('#5ef2ff'), 0, y, 0))
+        g.add(box(0.38, 0.34, 0.68, dsteel, 0, 2.26, 0.06))
+        g.add(lit(ctx, 0.14, 0.14, 0.14, 0, 2.5, 0.04, '#5ef2ff'))
+        g.add(snowSlab(ctx, 0.4, 0.68, 0, 2.45, 0.06))
+        hubY = 2.26
+        hubZ = 0.46
+        blades.add(cyl(0.13, 0.13, 0.16, 8, ctx.basic('#5ef2ff')).rotateX(Math.PI / 2))
+        for (let i = 0; i < 3; i++) {
+          const arm = new THREE.Group()
+          arm.rotation.z = (i * Math.PI * 2) / 3
+          arm.add(box(0.14, 1.38, 0.035, white, 0, 0.72, 0))
+          arm.add(box(0.04, 1.1, 0.045, ctx.basic('#5ef2ff'), 0, 0.68, 0))
+          blades.add(arm)
+        }
       }
+      blades.position.set(0, hubY, hubZ)
       g.add(blades)
-      // 小麦のふくろ
-      for (const [x, z, s] of [[0.62, 0.55, 1], [0.8, 0.4, 0.8]] as const) {
-        const sack = new THREE.Mesh(new THREE.SphereGeometry(0.15 * s, 6, 5), ctx.lam('#e8d9a8'))
-        sack.scale.y = 1.2
-        sack.position.set(x, 0.14 * s + 0.02, z)
-        g.add(sack)
+      // 麦袋 / 資材（時代 1〜6 は小麦袋、7〜9 はタンク/コンテナ）
+      if (era <= 6) {
+        for (const [x, z, s] of [[0.62, 0.55, 1], [0.8, 0.4, 0.8]] as const) {
+          const sack = new THREE.Mesh(new THREE.SphereGeometry(0.15 * s, 6, 5), ctx.lam('#e8d9a8'))
+          sack.scale.y = 1.2
+          sack.position.set(x, 0.14 * s + 0.02, z)
+          g.add(sack)
+        }
+      } else {
+        g.add(box(0.32, 0.28, 0.28, era === 7 ? copper : dsteel, 0.68, 0.16, 0.48))
+        g.add(box(0.24, 0.05, 0.24, era === 7 ? brass : ctx.basic('#5ef2ff'), 0.68, 0.31, 0.48))
       }
       break
     }
@@ -419,45 +729,212 @@ export function buildStructModel(kind: StructKind, ctx: ModelCtx, len = 3): THRE
       break
     }
     case 'market': {
+      // いちば：時代ごとに 丸太の露店 → 木組みの市場 → 石畳アーケード → 白大理石バザール → 鉄骨蒸気アーケード → まざり電光市場 → 鋼鉄トレードハブ
       const plank = ctx.lam(mix(ctx.style.wall, '#000000', 0.15), ctx.bark)
-      g.add(box(2.7, 0.06, 1.7, plank, 0, 0.03, 0))
-      const stall = (x: number, awn: string, goods: string[]) => {
-        g.add(box(0.95, 0.5, 0.5, wood, x, 0.31, 0.2))
-        g.add(box(1.02, 0.05, 0.58, plank, x, 0.58, 0.2))
-        for (const sx of [-0.47, 0.47]) {
-          g.add(box(0.05, 1.12, 0.05, wood, x + sx, 0.6, 0.5))
-          g.add(box(0.05, 1.3, 0.05, wood, x + sx, 0.69, -0.2))
-        }
-        // しまもようのひさし（手前が低い）
-        for (let i = 0; i < 5; i++) {
-          const m = box(0.22, 0.04, 0.9, ctx.lam(i % 2 ? '#f7f2e6' : awn), x - 0.44 + i * 0.22, 1.2, 0.14)
-          m.rotation.x = 0.3
-          g.add(m)
-        }
-        g.add(snowSlab(ctx, 1.12, 0.9, x, 1.24, 0.14, 0.3))
-        // 売り物
+      const goodsA = ['#ff7a4a', '#7fd05a', '#ffd23f', '#ff8fb1', '#ff7a4a']
+      const goodsB = ['#9fd8ff', '#ffe9a8', '#c9a8ff', '#7fd05a', '#ffe9a8']
+      const putGoods = (x: number, y: number, z: number, goods: string[]) => {
         goods.forEach((col, i) => {
-          const px = x - 0.38 + i * 0.19
-          if (i % 2) g.add(box(0.12, 0.12, 0.12, ctx.basic(col), px, 0.67, 0.22))
-          else g.add(new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 5), ctx.basic(col)).translateX(px).translateY(0.67).translateZ(0.22))
+          const px = x - 0.36 + i * 0.18
+          if (i % 2) g.add(box(0.11, 0.11, 0.11, ctx.basic(col), px, y, z))
+          else g.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), ctx.basic(col)).translateX(px).translateY(y).translateZ(z))
         })
-        g.add(lit(ctx, 0.1, 0.1, 0.1, x + 0.47, 1.02, 0.56))
       }
-      stall(-0.72, ctx.style.roof, ['#ff7a4a', '#7fd05a', '#ffd23f', '#ff8fb1', '#ff7a4a'])
-      stall(0.72, ctx.style.accent === '#ffffff' ? '#ffb4c8' : ctx.style.accent, ['#9fd8ff', '#ffe9a8', '#c9a8ff', '#7fd05a', '#ffe9a8'])
-      // まん中：かまどとたる、看板
-      g.add(box(0.42, 0.34, 0.3, stone, 0, 0.23, -0.55))
-      g.add(cyl(0.1, 0.09, 0.1, 6, dark, -0.08, 0.45, -0.55))
-      const chim = box(0.12, 0.5, 0.12, stone, 0.1, 0.65, -0.6)
-      chim.name = 'chimney'
-      g.add(chim)
-      g.add(cyl(0.14, 0.14, 0.34, 8, wood, 0, 0.23, 0.52))
-      g.add(box(0.26, 0.26, 0.26, wood, 0.26, 0.19, 0.62))
-      g.add(box(0.04, 1.3, 0.04, dark, 0, 0.68, -0.28))
-      g.add(box(0.5, 0.28, 0.04, ctx.lam(ctx.style.accent), 0, 1.3, -0.26))
-      const coin = cyl(0.09, 0.09, 0.05, 8, ctx.basic('#ffd23f'), 0, 1.3, -0.22)
-      coin.rotation.x = Math.PI / 2
-      g.add(coin)
+      if (era <= 2) {
+        // 初期：地面に素朴な丸太の露店 2 軒＋わら/布ひさし＋石かまど
+        const stall = (x: number, awn: string, goods: string[]) => {
+          g.add(box(0.92, 0.44, 0.48, wood, x, 0.22, 0.2))
+          for (const sx of [-0.44, 0.44]) {
+            g.add(cyl(0.035, 0.045, 1.05, 5, dark, x + sx, 0.52, 0.44))
+            g.add(cyl(0.035, 0.045, 1.22, 5, dark, x + sx, 0.61, -0.18))
+          }
+          const rf = box(1.06, 0.05, 0.86, ctx.lam(awn), x, 1.12, 0.14)
+          rf.rotation.x = 0.28
+          g.add(rf)
+          g.add(snowSlab(ctx, 1.08, 0.86, x, 1.16, 0.14, 0.28))
+          putGoods(x, 0.52, 0.2, goods)
+          g.add(lit(ctx, 0.09, 0.09, 0.09, x + 0.44, 0.94, 0.48))
+        }
+        stall(-0.7, '#c9a850', goodsA)
+        stall(0.7, '#b58d52', goodsB)
+        g.add(box(0.4, 0.24, 0.3, stone, 0, 0.12, -0.52))
+        const chim = box(0.1, 0.3, 0.1, stone, 0.06, 0.38, -0.55)
+        chim.name = 'chimney'
+        g.add(chim)
+        g.add(cyl(0.13, 0.14, 0.3, 7, wood, 0, 0.15, 0.48))
+      } else if (era === 3) {
+        // 木組みの市場：板床・しまひさし・かまど・コイン看板
+        g.add(box(2.7, 0.06, 1.7, plank, 0, 0.03, 0))
+        const stall = (x: number, awn: string, goods: string[]) => {
+          g.add(box(0.95, 0.5, 0.5, wood, x, 0.31, 0.2))
+          g.add(box(1.02, 0.05, 0.58, plank, x, 0.58, 0.2))
+          for (const sx of [-0.47, 0.47]) {
+            g.add(box(0.05, 1.12, 0.05, wood, x + sx, 0.6, 0.5))
+            g.add(box(0.05, 1.3, 0.05, wood, x + sx, 0.69, -0.2))
+          }
+          for (let i = 0; i < 5; i++) {
+            const m = box(0.22, 0.04, 0.9, ctx.lam(i % 2 ? '#f7f2e6' : awn), x - 0.44 + i * 0.22, 1.2, 0.14)
+            m.rotation.x = 0.3
+            g.add(m)
+          }
+          g.add(snowSlab(ctx, 1.12, 0.9, x, 1.24, 0.14, 0.3))
+          putGoods(x, 0.67, 0.22, goods)
+          g.add(lit(ctx, 0.1, 0.1, 0.1, x + 0.47, 1.02, 0.56))
+        }
+        stall(-0.72, ctx.style.roof, goodsA)
+        stall(0.72, ctx.style.accent === '#ffffff' ? '#ffb4c8' : ctx.style.accent, goodsB)
+        g.add(box(0.42, 0.34, 0.3, stone, 0, 0.23, -0.55))
+        g.add(cyl(0.1, 0.09, 0.1, 6, dark, -0.08, 0.45, -0.55))
+        const chim = box(0.12, 0.5, 0.12, stone, 0.1, 0.65, -0.6)
+        chim.name = 'chimney'
+        g.add(chim)
+        g.add(cyl(0.14, 0.14, 0.34, 8, wood, 0, 0.23, 0.52))
+        g.add(box(0.26, 0.26, 0.26, wood, 0.26, 0.19, 0.62))
+        g.add(box(0.04, 1.3, 0.04, dark, 0, 0.68, -0.28))
+        g.add(box(0.5, 0.28, 0.04, ctx.lam(ctx.style.accent), 0, 1.3, -0.26))
+        g.add(cyl(0.09, 0.09, 0.05, 8, ctx.basic('#ffd23f'), 0, 1.3, -0.22).rotateX(Math.PI / 2))
+      } else if (era <= 5) {
+        // 石畳の広場市場：石畳＋石柱アーケード＋中央の石時計柱＆紋章旗
+        g.add(box(2.8, 0.1, 1.8, stone, 0, 0.05, 0))
+        const stall = (x: number, awn: string, goods: string[]) => {
+          g.add(box(0.98, 0.52, 0.52, stone, x, 0.36, 0.2))
+          g.add(box(1.06, 0.06, 0.6, wood, x, 0.64, 0.2))
+          for (const sx of [-0.48, 0.48]) {
+            g.add(box(0.09, 1.24, 0.09, stone, x + sx, 0.72, 0.48))
+            g.add(box(0.09, 1.38, 0.09, stone, x + sx, 0.79, -0.22))
+          }
+          g.add(box(1.08, 0.08, 0.09, stone, x, 1.32, 0.48))
+          for (let i = 0; i < 5; i++) {
+            const m = box(0.23, 0.05, 0.94, ctx.lam(i % 2 ? '#f4efe2' : awn), x - 0.46 + i * 0.23, 1.38, 0.13)
+            m.rotation.x = 0.22
+            g.add(m)
+          }
+          g.add(snowSlab(ctx, 1.15, 0.94, x, 1.43, 0.13, 0.22))
+          putGoods(x, 0.74, 0.22, goods)
+          g.add(lit(ctx, 0.1, 0.12, 0.1, x + 0.48, 1.16, 0.56))
+        }
+        stall(-0.76, ctx.style.roof, goodsA)
+        stall(0.76, ctx.style.accent, goodsB)
+        // 中央の石柱＋時計＋旗＋かまど
+        g.add(box(0.32, 1.5, 0.32, stone, 0, 0.85, -0.34))
+        g.add(cone(0.28, 0.32, 4, roof, 0, 1.76, -0.34).rotateY(Math.PI / 4))
+        g.add(cyl(0.11, 0.11, 0.04, 8, ctx.basic('#fff2d0'), 0, 1.34, -0.17).rotateX(Math.PI / 2))
+        g.add(flag(ctx, 0, 1.92, -0.34))
+        const chim = box(0.14, 0.48, 0.14, stone, 0, 0.56, -0.68)
+        chim.name = 'chimney'
+        g.add(chim)
+        g.add(cyl(0.15, 0.15, 0.34, 8, wood, 0, 0.27, 0.54))
+      } else if (era === 6) {
+        // 白い城：白大理石バザール・青金アーチ・中央の装飾柱
+        g.add(box(2.84, 0.1, 1.84, white, 0, 0.05, 0))
+        g.add(box(2.88, 0.04, 1.88, gold, 0, 0.11, 0))
+        const stall = (x: number, awn: string, goods: string[]) => {
+          g.add(box(0.98, 0.52, 0.52, white, x, 0.38, 0.2))
+          g.add(box(1.04, 0.05, 0.58, gold, x, 0.66, 0.2))
+          for (const sx of [-0.46, 0.46]) {
+            g.add(cyl(0.055, 0.065, 1.24, 8, white, x + sx, 0.74, 0.48))
+            g.add(cyl(0.055, 0.065, 1.34, 8, white, x + sx, 0.79, -0.22))
+          }
+          g.add(box(1.06, 0.06, 0.08, gold, x, 1.36, 0.48))
+          const rf = box(1.12, 0.06, 0.94, ctx.lam(awn), x, 1.42, 0.13)
+          rf.rotation.x = 0.2
+          g.add(rf)
+          g.add(snowSlab(ctx, 1.12, 0.94, x, 1.46, 0.13, 0.2))
+          putGoods(x, 0.75, 0.22, goods)
+          g.add(lit(ctx, 0.1, 0.12, 0.1, x + 0.46, 1.2, 0.54, '#fff4d8'))
+        }
+        stall(-0.76, ctx.style.roof, goodsA)
+        stall(0.76, '#5c8be0', goodsB)
+        g.add(cyl(0.14, 0.18, 1.54, 8, white, 0, 0.89, -0.32))
+        g.add(cone(0.24, 0.36, 8, roof, 0, 1.84, -0.32))
+        g.add(cyl(0.04, 0.04, 0.2, 6, gold, 0, 2.08, -0.32))
+        g.add(flag(ctx, 0, 2.12, -0.32))
+        const chim = cyl(0.07, 0.09, 0.36, 6, white, 0, 0.44, -0.68)
+        chim.name = 'chimney'
+        g.add(chim)
+      } else if (era === 7) {
+        // じょうき：鉄骨アーケード市場・れんが台・銅パイプ・歯車時計塔・蒸気かまど
+        g.add(box(2.8, 0.1, 1.8, iron, 0, 0.05, 0))
+        const stall = (x: number, goods: string[]) => {
+          g.add(box(0.98, 0.52, 0.52, brick, x, 0.36, 0.2))
+          g.add(box(1.04, 0.05, 0.58, copper, x, 0.64, 0.2))
+          for (const sx of [-0.48, 0.48]) {
+            g.add(box(0.06, 1.26, 0.06, iron, x + sx, 0.73, 0.48))
+            g.add(box(0.06, 1.38, 0.06, iron, x + sx, 0.79, -0.22))
+          }
+          const rf = box(1.12, 0.06, 0.92, iron, x, 1.38, 0.13)
+          rf.rotation.x = 0.22
+          g.add(rf)
+          g.add(box(1.12, 0.03, 0.06, copper, x, 1.3, 0.56))
+          g.add(snowSlab(ctx, 1.12, 0.92, x, 1.42, 0.13, 0.22))
+          putGoods(x, 0.73, 0.22, goods)
+          g.add(lit(ctx, 0.11, 0.13, 0.11, x + 0.48, 1.18, 0.56, '#ffb347'))
+        }
+        stall(-0.76, goodsA)
+        stall(0.76, goodsB)
+        // 中央の時計＆歯車タワー＋蒸気煙突
+        g.add(box(0.32, 1.56, 0.32, brick, 0, 0.88, -0.34))
+        g.add(box(0.38, 0.1, 0.38, iron, 0, 1.66, -0.34))
+        g.add(cyl(0.14, 0.14, 0.04, 8, brass, 0, 1.38, -0.16).rotateX(Math.PI / 2))
+        g.add(cyl(0.1, 0.1, 0.05, 8, ctx.basic('#ffe9a8'), 0, 1.38, -0.15).rotateX(Math.PI / 2))
+        const chim = cyl(0.09, 0.11, 0.68, 8, iron, 0.22, 1.56, -0.42)
+        chim.name = 'chimney'
+        g.add(chim)
+        g.add(cyl(0.035, 0.035, 1.5, 6, copper, 0, 1.32, -0.22).rotateZ(Math.PI / 2))
+      } else if (era === 8) {
+        // まざり：石と木の露店＋頭上ケーブル・光る電光看板・苔
+        g.add(box(2.74, 0.08, 1.74, stone, 0, 0.04, 0))
+        const stall = (x: number, awn: string, goods: string[]) => {
+          g.add(box(0.96, 0.5, 0.5, ctx.lam('#8f9a8c', ctx.rock), x, 0.33, 0.2))
+          for (const sx of [-0.46, 0.46]) {
+            g.add(box(0.06, 1.2, 0.06, iron, x + sx, 0.68, 0.48))
+            g.add(box(0.06, 1.32, 0.06, iron, x + sx, 0.74, -0.22))
+          }
+          const rf = box(1.1, 0.05, 0.9, ctx.lam(awn), x, 1.3, 0.13)
+          rf.rotation.x = 0.24
+          g.add(rf)
+          g.add(snowSlab(ctx, 1.1, 0.9, x, 1.34, 0.13, 0.24))
+          putGoods(x, 0.66, 0.22, goods)
+          g.add(lit(ctx, 0.1, 0.1, 0.1, x + 0.46, 1.1, 0.54, '#7dffc0'))
+        }
+        stall(-0.74, ctx.style.roof, goodsA)
+        stall(0.74, '#4a6078', goodsB)
+        // 頭上電光看板＆ケーブル＆苔
+        g.add(box(0.72, 0.34, 0.07, dsteel, 0, 1.56, -0.24))
+        g.add(box(0.62, 0.24, 0.08, ctx.basic('#7dffc0'), 0, 1.56, -0.23))
+        g.add(cyl(0.025, 0.025, 1.55, 5, dsteel, 0, 1.38, -0.22).rotateZ(Math.PI / 2))
+        g.add(cyl(0.025, 0.03, 0.6, 5, iron, 0.32, 1.9, -0.24))
+        g.add(box(0.28, 0.22, 0.12, moss, -1.24, 0.22, 0.4))
+        const chim = cyl(0.08, 0.1, 0.46, 6, iron, 0, 0.5, -0.62)
+        chim.name = 'chimney'
+        g.add(chim)
+      } else {
+        // きかい（時代 9）：鋼鉄トレードハブ・発光ゲート・ホロディスプレイ 2 基・中央データタワー
+        g.add(box(2.86, 0.1, 1.84, dsteel, 0, 0.05, 0))
+        g.add(box(2.8, 0.03, 1.78, ctx.basic('#5ef2ff'), 0, 0.11, 0))
+        const pod = (x: number, goods: string[]) => {
+          g.add(box(0.98, 0.5, 0.54, steel, x, 0.36, 0.2))
+          g.add(box(1.02, 0.04, 0.58, dsteel, x, 0.63, 0.2))
+          for (const sx of [-0.46, 0.46]) g.add(box(0.07, 1.3, 0.07, dsteel, x + sx, 0.76, -0.2))
+          g.add(box(1.08, 0.07, 0.86, dsteel, x, 1.38, 0.14))
+          g.add(box(1.02, 0.03, 0.06, ctx.basic('#5ef2ff'), x, 1.33, 0.56))
+          g.add(snowSlab(ctx, 1.08, 0.86, x, 1.43, 0.14))
+          putGoods(x, 0.72, 0.22, goods)
+          g.add(lit(ctx, 0.14, 0.1, 0.06, x, 1.24, 0.52, '#5ef2ff'))
+        }
+        pod(-0.76, goodsA)
+        pod(0.76, goodsB)
+        // 中央データタワー＆ホロ看板
+        g.add(box(0.32, 1.66, 0.32, dsteel, 0, 0.94, -0.34))
+        g.add(box(0.36, 0.05, 0.36, ctx.basic('#5ef2ff'), 0, 1.3, -0.34))
+        g.add(box(0.36, 0.05, 0.36, ctx.basic('#5ef2ff'), 0, 1.62, -0.34))
+        const holo = box(0.7, 0.22, 0.03, ctx.basic('#5ef2ff'), 0, 1.94, -0.26)
+        holo.name = 'flag'
+        g.add(holo)
+        const chim = cyl(0.08, 0.1, 0.46, 8, dsteel, 0, 0.5, -0.66)
+        chim.name = 'chimney'
+        g.add(chim)
+      }
       break
     }
     case 'playground': {
