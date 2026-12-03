@@ -3557,7 +3557,7 @@ export interface MonsterView {
   facing: 1 | -1
   play(name: string): void
   update(dt: number): void
-  setHeight(h: number): void
+  setHeight(h: number, sx?: number, sy?: number): void
   setSpecies(id: SpeciesId, height: number, variant?: number): void
   /** 進化の演出：白いシルエットにする（setSpecies で元にもどる）。3D モデルでは使わない */
   silhouette?(id: SpeciesId, height: number): void

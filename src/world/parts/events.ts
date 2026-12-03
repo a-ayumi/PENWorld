@@ -749,9 +749,10 @@ export function regionId(this: World, x = this.look.x, z = this.look.z): number 
 
 export function pickWeather(this: World): Weather {
   const w = WEATHER_W[this.regionId()] ?? WEATHER_W[0]
-  const list = (Object.keys(w) as Weather[]).filter((k) => k !== this.weather || Math.random() < 0.3)
   const sw = SEASON_WEATHER[this.season]
-  const wt = (k: Weather) => (w[k] ?? 0) * (sw[k] ?? 1)
+  // 雨・雪・ひのこは 続けて 同じに ならないように（晴れは そのまま 続いてよい）
+  const list = (Object.keys(w) as Weather[]).filter((k) => k === 'sun' || k === 'cloud' || k !== this.weather)
+  const wt = (k: Weather) => (w[k] ?? 0) * (sw[k] ?? 1) * (k === this.weather && k === 'cloud' ? 0.4 : 1)
   const total = list.reduce((a, k) => a + wt(k), 0)
   let r = Math.random() * total
   for (const k of list) {
@@ -774,7 +775,8 @@ export function setWeather(this: World, w: Weather, quiet = false) {
     if (!quiet) this.after(2.5, () => this.say('にじが かかった！'))
   }
   this.weather = w
-  this.weatherT = 60 + Math.random() * 90
+  // はれは 4〜7 分、くもりは 3〜5 分、雨・雪・ひのこは 2〜3.5 分ほど ゆっくり 移り変わる
+  this.weatherT = w === 'sun' ? 240 + Math.random() * 180 : w === 'cloud' ? 180 + Math.random() * 120 : 120 + Math.random() * 90
   // ステージを切りかえた時は、粒と空を すぐ今の天気に合わせる（ワープの画面のゆがみでかくれる）
   if (quiet) {
     const T = WX[w]
@@ -798,17 +800,14 @@ export function setQuality(this: World, q: 'high' | 'low') {
 }
 
 export function updateWeather(this: World, dt: number) {
-  // 大きな世界：べつの 地方を 見はじめたら 名前を 出して、まもなく その 地方らしい 天気に
+  // 大きな世界：べつの 地方を 見はじめたら 名前の バナーを 出す（カメラ移動だけで 天気は 切りかえない）
   if (this.stage.region) {
     const rg = this.stage.region(this.look.x, this.look.z)
     if (rg.name !== this.regionName) {
       const first = !this.regionName
       this.regionName = rg.name
       this.bannerText = { name: rg.name, sub: rg.sub }
-      if (!first) {
-        this.banner = 3.5
-        this.weatherT = Math.min(this.weatherT, 3 + Math.random() * 4)
-      }
+      if (!first) this.banner = 3.5
     }
   }
   this.weatherT -= dt
@@ -864,7 +863,7 @@ export function updateWeather(this: World, dt: number) {
   if (wx.rain > 0.65) {
     this.boltT -= dt
     if (this.boltT <= 0) {
-      this.boltT = 7 + Math.random() * 14
+      this.boltT = 12 + Math.random() * 18
       // 見ている所の 少し奥の 高い所へ（生き物には あたらない・音と光だけ）
       let bx = this.look.x
       let bz = this.look.z

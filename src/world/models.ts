@@ -758,14 +758,17 @@ export class MonsterModel {
   setSpecies(id: SpeciesId, height: number) {
     this.dispose()
     this.sprite.clear()
+    this.sprite.scale.set(1, 1, 1)
     this.id = id
     this.height = height
     this.build()
   }
 
-  setHeight(h: number) {
+  setHeight(h: number, sx = 1, sy = 1) {
     this.height = h
-    this.rig.root.scale.setScalar(h * SCALE)
+    const s = h * SCALE
+    this.sprite.scale.set(1, 1, 1)
+    this.rig.root.scale.set(s * sx, s * sy, s * sx)
   }
 
   play(name: string) {

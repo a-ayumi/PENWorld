@@ -397,16 +397,19 @@ export function waterSurface(o: WaterOpt) {
 
 // ---------- 雨・雪・火の粉・しぶき・もや ----------
 
-const BOX = 9
+const BOX = 12
+const SPAN = 32
+const HALF_SPAN = SPAN / 2
 const WHITE = new THREE.Color('#ffffff')
-const N_DROP = 1300
-const N_FLAKE = 1100
-const N_SPARK = 700
+const N_DROP = 260
+const N_FLAKE = 220
+const N_SPARK = 140
 
 /**
  * 天気の粒子と、地面のもや。World が 1 つ持ち、毎フレーム `update()` する。
  * 各粒子は強さ（0〜1）に応じて **数が増える・減る**（seed < 強さ のものだけ描く）ので、
  * 天気が変わる時はなめらかに入れかわる。
+ * 粒の位置はワールド座標に固定し、カメラの周囲（SPAN × BOX）へ折り返して描くため、カメラを動かしてもついてこない。
  */
 export class WeatherFx {
   readonly group = new THREE.Group()
@@ -417,21 +420,29 @@ export class WeatherFx {
   private mist: THREE.Mesh
   private mistMat: THREE.ShaderMaterial
   private high = true
-  private k = { rain: { value: 0 }, snow: { value: 0 }, ember: { value: 0 }, splash: { value: 0 }, mist: { value: 0 }, mistColor: { value: new THREE.Color('#ffffff') } }
+  private k = {
+    rain: { value: 0 },
+    snow: { value: 0 },
+    ember: { value: 0 },
+    splash: { value: 0 },
+    mist: { value: 0 },
+    mistColor: { value: new THREE.Color('#ffffff') },
+    center: { value: new THREE.Vector3() },
+  }
   private splashN = 0
 
   constructor() {
     const r = Math.random
-    const shared = { uTime: fxU.uTime, uWind: fxU.uWind, uWindDir: fxU.uWindDir, uSnap: snapUniform }
+    const shared = { uTime: fxU.uTime, uWind: fxU.uWind, uWindDir: fxU.uWindDir, uDrift: fxU.uDrift, uSnap: snapUniform, uCenter: this.k.center }
 
-    // 雨：長めの線（頭が明るく、しっぽが消える）。風で斜めになる
+    // 雨：細めの線（頭が明るく、しっぽが消える）。風で斜めになり、ワールド座標のまま降る
     const rp = new Float32Array(N_DROP * 6)
     const rs = new Float32Array(N_DROP * 2)
     const re = new Float32Array(N_DROP * 2)
     for (let i = 0; i < N_DROP; i++) {
-      const x = (r() - 0.5) * 26
+      const x = (r() - 0.5) * SPAN
       const y = r() * BOX
-      const z = (r() - 0.5) * 26
+      const z = (r() - 0.5) * SPAN
       const s = r()
       for (let e = 0; e < 2; e++) {
         rp.set([x, y, z], (i * 2 + e) * 3)
@@ -451,29 +462,30 @@ export class WeatherFx {
         uniforms: { ...shared, uI: this.k.rain },
         vertexShader: /* glsl */ `
           ${SNAP_GLSL}
-          uniform float uTime; uniform float uWind; uniform vec2 uWindDir; uniform float uI;
+          uniform float uTime; uniform float uWind; uniform vec2 uWindDir; uniform float uI; uniform vec3 uCenter;
           attribute float seed; attribute float aEnd; varying float vA;
           void main() {
-            vec3 p = position;
             float speed = 13.0 + seed * 4.0;
-            p.y = mod(p.y - uTime * speed - seed * ${BOX}.0, ${BOX}.0);
             vec2 slant = uWindDir * (0.1 + uWind * 0.22);
-            p.xz += slant * p.y;
-            float len = 0.6 + seed * 0.45;
-            p += vec3(slant.x, 1.0, slant.y) * len * aEnd;
+            float wy = mod(position.y - uTime * speed - seed * ${BOX}.0 - uCenter.y, ${BOX}.0) + uCenter.y;
+            vec2 wxz = position.xz - slant * wy;
+            wxz = mod(wxz - uCenter.xz + ${HALF_SPAN}.0, ${SPAN}.0) - ${HALF_SPAN}.0 + uCenter.xz;
+            vec3 p = vec3(wxz.x, wy, wxz.y);
+            float len = 0.45 + seed * 0.3;
+            p += vec3(-slant.x, 1.0, -slant.y) * len * aEnd;
             vA = (1.0 - aEnd * 0.85) * step(seed, uI);
             vec4 mv = modelViewMatrix * vec4(p, 1.0);
             gl_Position = vA > 0.0 ? psxSnap(projectionMatrix * mv) : vec4(2.0, 2.0, 2.0, 1.0);
           }`,
-        fragmentShader: /* glsl */ `varying float vA; void main() { gl_FragColor = vec4(0.78, 0.88, 1.0, vA * 0.8); }`,
+        fragmentShader: /* glsl */ `varying float vA; void main() { gl_FragColor = vec4(0.78, 0.88, 1.0, vA * 0.62); }`,
       }),
     )
 
-    // 雪：大きさがばらばら（小・中・大）。風でゆっくり流れる
+    // 雪：大きさがばらばら（小・中・大）。風でゆっくり流れ、ワールド座標のまま舞う
     const sp = new Float32Array(N_FLAKE * 3)
     const ss = new Float32Array(N_FLAKE)
     for (let i = 0; i < N_FLAKE; i++) {
-      sp.set([(r() - 0.5) * 26, r() * BOX, (r() - 0.5) * 26], i * 3)
+      sp.set([(r() - 0.5) * SPAN, r() * BOX, (r() - 0.5) * SPAN], i * 3)
       ss[i] = r()
     }
     const sg = new THREE.BufferGeometry()
@@ -487,37 +499,38 @@ export class WeatherFx {
         uniforms: { ...shared, uI: this.k.snow },
         vertexShader: /* glsl */ `
           ${SNAP_GLSL}
-          uniform float uTime; uniform float uWind; uniform vec2 uWindDir; uniform float uI;
+          uniform float uTime; uniform float uWind; uniform vec2 uDrift; uniform float uI; uniform vec3 uCenter;
           attribute float seed; varying float vA; varying float vBig;
           void main() {
-            vec3 p = position;
             float big = floor(fract(seed * 91.7) * 3.0);
             float fall = 0.7 + (2.0 - big) * 0.25 + fract(seed * 13.1) * 0.3;
-            p.y = mod(p.y - uTime * fall - seed * ${BOX}.0, ${BOX}.0);
-            p.xz += uWindDir * (p.y * (0.1 + uWind * 0.55) + sin(uTime * 0.5) * uWind);
-            p.x += sin(uTime * 0.8 + seed * 40.0) * 0.45;
-            p.z += cos(uTime * 0.6 + seed * 30.0) * 0.35;
-            vA = step(seed, uI) * smoothstep(0.0, 0.8, p.y);
+            float wy = mod(position.y - uTime * fall - seed * ${BOX}.0 - uCenter.y, ${BOX}.0) + uCenter.y;
+            float h = wy - uCenter.y;
+            vec2 wxz = position.xz + uDrift * (1.1 + uWind * 1.2)
+              + vec2(sin(uTime * 0.8 + seed * 40.0) * 0.45, cos(uTime * 0.6 + seed * 30.0) * 0.35);
+            wxz = mod(wxz - uCenter.xz + ${HALF_SPAN}.0, ${SPAN}.0) - ${HALF_SPAN}.0 + uCenter.xz;
+            vec3 p = vec3(wxz.x, wy, wxz.y);
+            vA = step(seed, uI) * smoothstep(0.0, 0.8, h) * smoothstep(${BOX}.0, ${BOX - 1}.0, h);
             vBig = big;
             vec4 mv = modelViewMatrix * vec4(p, 1.0);
             gl_Position = vA > 0.0 ? psxSnap(projectionMatrix * mv) : vec4(2.0, 2.0, 2.0, 1.0);
-            gl_PointSize = 2.5 + big * 1.8;
+            gl_PointSize = 1.8 + big * 1.1;
           }`,
         fragmentShader: /* glsl */ `
           varying float vA; varying float vBig;
           void main() {
             vec2 q = gl_PointCoord - 0.5;
             if (vBig > 0.5 && length(q) > 0.5) discard;
-            gl_FragColor = vec4(1.0, 1.0, 1.0, 0.95 * vA);
+            gl_FragColor = vec4(1.0, 1.0, 1.0, 0.85 * vA);
           }`,
       }),
     )
 
-    // 火の粉：上へ舞い、のぼるほど赤く暗く消える。風でなびく
+    // 火の粉：上へ舞い、のぼるほど赤く暗く消える。風でなびき、ワールド座標のまま昇る
     const fp = new Float32Array(N_SPARK * 3)
     const fs = new Float32Array(N_SPARK)
     for (let i = 0; i < N_SPARK; i++) {
-      fp.set([(r() - 0.5) * 26, r() * BOX, (r() - 0.5) * 26], i * 3)
+      fp.set([(r() - 0.5) * SPAN, r() * BOX, (r() - 0.5) * SPAN], i * 3)
       fs[i] = r()
     }
     const fg = new THREE.BufferGeometry()
@@ -532,22 +545,22 @@ export class WeatherFx {
         uniforms: { ...shared, uI: this.k.ember },
         vertexShader: /* glsl */ `
           ${SNAP_GLSL}
-          uniform float uTime; uniform float uWind; uniform vec2 uWindDir; uniform float uI;
+          uniform float uTime; uniform float uWind; uniform vec2 uDrift; uniform float uI; uniform vec3 uCenter;
           attribute float seed; varying float vA; varying float vH; varying float vF;
           void main() {
-            vec3 p = position;
             float rise = 0.9 + fract(seed * 17.3) * 1.5;
-            float h = mod(p.y + uTime * rise + seed * ${BOX}.0, ${BOX}.0);
-            p.y = h;
-            p.xz += uWindDir * h * (0.15 + uWind * 0.5);
-            p.x += sin(uTime * 1.4 + seed * 50.0 + h * 0.8) * (0.3 + h * 0.08);
-            p.z += cos(uTime * 1.1 + seed * 31.0 + h * 0.6) * 0.3;
+            float wy = mod(position.y + uTime * rise + seed * ${BOX}.0 - uCenter.y, ${BOX}.0) + uCenter.y;
+            float h = wy - uCenter.y;
+            vec2 wxz = position.xz + uDrift * (1.3 + uWind * 1.4)
+              + vec2(sin(uTime * 1.4 + seed * 50.0 + h * 0.8) * (0.3 + h * 0.08), cos(uTime * 1.1 + seed * 31.0 + h * 0.6) * 0.3);
+            wxz = mod(wxz - uCenter.xz + ${HALF_SPAN}.0, ${SPAN}.0) - ${HALF_SPAN}.0 + uCenter.xz;
+            vec3 p = vec3(wxz.x, wy, wxz.y);
             vH = h / ${BOX}.0;
             vF = 0.6 + 0.4 * sin(uTime * 9.0 + seed * 60.0);
             vA = step(seed, uI) * (1.0 - smoothstep(0.55, 1.0, vH)) * smoothstep(0.0, 0.5, h);
             vec4 mv = modelViewMatrix * vec4(p, 1.0);
             gl_Position = vA > 0.0 ? psxSnap(projectionMatrix * mv) : vec4(2.0, 2.0, 2.0, 1.0);
-            gl_PointSize = 3.0 + fract(seed * 7.7) * 4.0 * (1.0 - vH * 0.4);
+            gl_PointSize = 2.0 + fract(seed * 7.7) * 2.5 * (1.0 - vH * 0.4);
           }`,
         fragmentShader: /* glsl */ `
           varying float vA; varying float vH; varying float vF;
@@ -577,7 +590,7 @@ export class WeatherFx {
             bool live = ph < 0.25 && fract(seed * 53.7) < uI;
             vec4 mv = modelViewMatrix * vec4(position, 1.0);
             gl_Position = live ? psxSnap(projectionMatrix * mv) : vec4(2.0, 2.0, 2.0, 1.0);
-            gl_PointSize = live ? 10.0 : 0.0;
+            gl_PointSize = live ? 8.0 : 0.0;
           }`,
         fragmentShader: /* glsl */ `
           varying float vP;
@@ -592,7 +605,7 @@ export class WeatherFx {
               hit += step(length(q - vec2(s * vP * 2.2, -h)), 0.75);
             }
             if (hit < 0.5) discard;
-            gl_FragColor = vec4(0.85, 0.94, 1.0, 0.9 * fade);
+            gl_FragColor = vec4(0.85, 0.94, 1.0, 0.65 * fade);
           }`,
       }),
     )
@@ -629,7 +642,7 @@ export class WeatherFx {
 
   /** 地面の高さを調べて、しぶきの場所をばらまく（ステージを作ったあとに呼ぶ）。water = 水場の円 */
   setGround(heightAt: (x: number, z: number) => number, size: number, water: { x: number; z: number; r: number }[]) {
-    const n = Math.round(260 * (size / 20) ** 2)
+    const n = Math.round(80 * (size / 20) ** 2)
     const pos = new Float32Array(n * 3)
     const seed = new Float32Array(n)
     const half = size / 2 - 1
@@ -678,8 +691,8 @@ export class WeatherFx {
     this.snow.visible = s.snow > 0.01
     this.spark.visible = s.ember > 0.01
     this.splash.visible = s.rain > 0.05 && this.splashN > 0
-    // 雨・雪・火の粉の箱は見ている場所についていく
-    for (const o of [this.rain, this.snow, this.spark]) o.position.set(center.x, ground - 1, center.z)
+    // 雨・雪・火の粉はワールド座標のまま（表示範囲だけ uCenter の周囲へ折り返す）
+    this.k.center.value.set(center.x, ground - 1, center.z)
     // もや（高画質のみ）
     this.mist.visible = this.high && s.mist > 0.03
     if (this.mist.visible) this.mist.position.set(0, 0.55, 0)
