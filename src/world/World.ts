@@ -442,7 +442,7 @@ export const MAX_FRIENDS = 10
 export const MAX_KIDS = 2
 export const MAX_WILD_CALM = 3
 /** モンスターの大きさの倍率（建物と見くらべて ちょうど良いように。種族の height × これ） */
-export const CREATURE_SCALE = 0.85
+export const CREATURE_SCALE = 0.62
 /** 敵軍のボス（たおすと実績） */
 export const BOSSES = new WeakSet<object>()
 /** 色ちがいの出やすさ（ふつう 3% / ふしぎなたまご 8%） */

@@ -726,8 +726,8 @@ const BUILD: Partial<Record<SpeciesId, (k: Kit) => Omit<Rig, "root" | "mats">>> 
 }
 
 export const hasModel = (id: SpeciesId) => id in BUILD
-/** いつも 3D で 出す 種族（キャラを 3D に する ためし：いぬの 1 本道） */
-export const ALWAYS_3D = new Set<string>(['wanko', 'kibaru', 'garufu', 'rouga', 'mimiko', 'tsumeru', 'torahime', 'nekomata', 'gabuko', 'oniko', 'ogaran', 'yamatan'])
+/** いつも 3D で 出す 種族（2026-12-03：既定を全員 2D ドット絵に戻す。きせかえ「ポリゴン（3D）」選択時のみ 3D） */
+export const ALWAYS_3D = new Set<string>()
 
 export class MonsterModel {
   /** World から位置・表示を操作するためのルート（SpriteAnim と同じ名前） */
