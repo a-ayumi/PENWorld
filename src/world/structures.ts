@@ -371,34 +371,155 @@ export function buildStructModel(kind: StructKind, ctx: ModelCtx, len = 3, era: 
       break
     }
     case 'farm': {
-      g.add(box(1.9, 0.1, 1.5, ctx.lam('#5a3d28'), 0, 0.05, 0))
-      for (const z of [-0.45, 0, 0.45]) {
-        g.add(box(1.6, 0.06, 0.16, ctx.lam('#3f2a1b'), 0, 0.12, z))
-        for (let i = 0; i < 5; i++) {
-          const leaf = cone(0.1, 0.3, 5, ctx.lam(i % 2 ? '#5cc25a' : '#7fd05a'), -0.65 + i * 0.32, 0.27, z)
-          g.add(leaf)
-          if (i % 2) g.add(box(0.07, 0.07, 0.07, ctx.basic('#ff7a4a'), -0.65 + i * 0.32, 0.12, z + 0.08))
+      // はたけ：丸太畑 → 木枠畑 → 石段畑 → 白亜庭園 → れんが温室 → まざりLED畑 → 水耕栽培ユニット
+      const crops = (y0: number, glow = false) => {
+        for (const z of [-0.45, 0, 0.45]) {
+          g.add(box(1.6, 0.06, 0.16, era === 9 ? dsteel : ctx.lam('#3f2a1b'), 0, y0, z))
+          for (let i = 0; i < 5; i++) {
+            g.add(cone(0.1, 0.3, 5, ctx.lam(i % 2 ? '#5cc25a' : '#7fd05a'), -0.65 + i * 0.32, y0 + 0.15, z))
+            if (i % 2) g.add(box(0.07, 0.07, 0.07, ctx.basic(glow ? '#7dffc0' : '#ff7a4a'), -0.65 + i * 0.32, y0, z + 0.08))
+          }
         }
       }
-      for (const [x, z] of [[-0.95, -0.75], [0.95, -0.75], [-0.95, 0.75], [0.95, 0.75]]) g.add(cyl(0.04, 0.05, 0.4, 5, wood, x, 0.2, z))
-      // かかし
-      g.add(cyl(0.03, 0.03, 0.7, 4, wood, 0.8, 0.45, 0))
-      g.add(box(0.5, 0.05, 0.05, wood, 0.8, 0.6, 0))
-      g.add(box(0.16, 0.16, 0.16, ctx.lam('#e8d9a8'), 0.8, 0.86, 0))
+      if (era <= 2) {
+        g.add(box(1.9, 0.1, 1.5, ctx.lam('#5a3d28'), 0, 0.05, 0))
+        crops(0.12)
+        for (const [x, z] of [[-0.95, -0.75], [0.95, -0.75], [-0.95, 0.75], [0.95, 0.75]]) g.add(cyl(0.04, 0.05, 0.38, 5, dark, x, 0.19, z))
+        g.add(cyl(0.03, 0.03, 0.7, 4, wood, 0.8, 0.45, 0))
+        g.add(box(0.5, 0.05, 0.05, wood, 0.8, 0.6, 0))
+        g.add(box(0.16, 0.16, 0.16, ctx.lam('#e8d9a8'), 0.8, 0.86, 0))
+      } else if (era <= 5) {
+        const rim = era >= 4 ? stone : wood
+        g.add(box(1.96, 0.12, 1.56, ctx.lam('#5a3d28'), 0, 0.06, 0))
+        for (const z of [-0.78, 0.78]) g.add(box(2.04, 0.18, 0.1, rim, 0, 0.1, z))
+        for (const x of [-0.98, 0.98]) g.add(box(0.1, 0.18, 1.56, rim, x, 0.1, 0))
+        crops(0.14)
+        // かかし＋水桶（時代 4〜5 は石の水槽＋小さな屋根棚）
+        g.add(cyl(0.03, 0.03, 0.72, 4, wood, 0.82, 0.46, 0))
+        g.add(box(0.52, 0.05, 0.05, wood, 0.82, 0.62, 0))
+        g.add(box(0.16, 0.16, 0.16, ctx.lam('#e8d9a8'), 0.82, 0.88, 0))
+        g.add(cone(0.15, 0.14, 4, roof, 0.82, 1.02, 0).rotateY(Math.PI / 4))
+        if (era >= 4) {
+          g.add(box(0.38, 0.24, 0.38, stone, -0.82, 0.2, -0.6))
+          g.add(box(0.28, 0.03, 0.28, ctx.basic(ctx.style.water), -0.82, 0.33, -0.6))
+        }
+      } else if (era === 6) {
+        // 白い城：白大理石の花壇庭園＋金アーチ
+        g.add(box(1.98, 0.12, 1.58, ctx.lam('#5a3d28'), 0, 0.06, 0))
+        for (const z of [-0.79, 0.79]) g.add(box(2.08, 0.2, 0.1, white, 0, 0.1, z))
+        for (const x of [-0.99, 0.99]) g.add(box(0.1, 0.2, 1.58, white, x, 0.1, 0))
+        for (const [x, z] of [[-0.99, -0.79], [0.99, -0.79], [-0.99, 0.79], [0.99, 0.79]]) g.add(box(0.14, 0.28, 0.14, gold, x, 0.14, z))
+        crops(0.14)
+        for (const x of [-0.45, 0.45]) g.add(cyl(0.035, 0.04, 0.86, 6, gold, x, 0.52, -0.74))
+        g.add(box(0.96, 0.05, 0.05, gold, 0, 0.96, -0.74))
+      } else if (era === 7) {
+        // じょうき：鉄骨温室フレーム＋れんが枠＋銅散水パイプ
+        g.add(box(1.98, 0.12, 1.58, ctx.lam('#5a3d28'), 0, 0.06, 0))
+        for (const z of [-0.79, 0.79]) g.add(box(2.06, 0.22, 0.1, brick, 0, 0.11, z))
+        for (const x of [-0.99, 0.99]) g.add(box(0.1, 0.22, 1.58, brick, x, 0.11, 0))
+        crops(0.14)
+        for (const x of [-0.92, 0, 0.92]) {
+          for (const z of [-0.72, 0.72]) g.add(box(0.045, 0.86, 0.045, iron, x, 0.55, z))
+          g.add(box(0.045, 0.045, 1.48, iron, x, 0.98, 0))
+        }
+        g.add(cyl(0.03, 0.03, 1.88, 6, copper, 0, 0.92, 0).rotateZ(Math.PI / 2))
+        g.add(cyl(0.14, 0.14, 0.44, 8, copper, -0.84, 0.44, -0.58))
+      } else if (era === 8) {
+        // まざり：石枠＋育成LEDバー＋苔
+        g.add(box(1.96, 0.12, 1.56, ctx.lam('#5a3d28'), 0, 0.06, 0))
+        for (const z of [-0.78, 0.78]) g.add(box(2.04, 0.18, 0.1, stone, 0, 0.1, z))
+        for (const x of [-0.98, 0.98]) g.add(box(0.1, 0.18, 1.56, stone, x, 0.1, 0))
+        crops(0.14, true)
+        for (const x of [-0.9, 0.9]) g.add(box(0.05, 0.86, 0.05, iron, x, 0.52, -0.68))
+        g.add(box(1.86, 0.06, 0.08, dsteel, 0, 0.94, -0.68))
+        g.add(box(1.72, 0.04, 0.04, ctx.basic('#7dffc0'), 0, 0.9, -0.68))
+        g.add(box(0.32, 0.18, 0.18, moss, -0.88, 0.2, 0.68))
+      } else {
+        // きかい（時代 9）：鋼鉄水耕栽培ユニット・シアン水槽・育成ライトバー
+        g.add(box(2.04, 0.18, 1.64, dsteel, 0, 0.09, 0))
+        g.add(box(1.88, 0.04, 1.48, ctx.basic('#38b8e0'), 0, 0.19, 0))
+        crops(0.22, true)
+        for (const [x, z] of [[-0.94, -0.74], [0.94, -0.74], [-0.94, 0.74], [0.94, 0.74]]) g.add(box(0.06, 0.9, 0.06, steel, x, 0.54, z))
+        for (const z of [-0.45, 0.45]) {
+          g.add(box(1.92, 0.05, 0.07, dsteel, 0, 0.98, z))
+          g.add(box(1.76, 0.03, 0.04, ctx.basic('#5ef2ff'), 0, 0.95, z))
+        }
+        g.add(box(0.24, 0.48, 0.18, steel, 0.86, 0.42, 0.68))
+        g.add(lit(ctx, 0.16, 0.14, 0.04, 0.86, 0.5, 0.78, '#5ef2ff'))
+      }
       break
     }
     case 'well': {
-      g.add(cyl(0.42, 0.46, 0.4, 10, stone, 0, 0.2, 0))
-      const water = new THREE.Mesh(new THREE.CircleGeometry(0.34, 10).rotateX(-Math.PI / 2), ctx.basic(ctx.style.water))
-      water.position.y = 0.36
-      g.add(water)
-      for (const x of [-0.4, 0.4]) g.add(box(0.07, 0.85, 0.07, wood, x, 0.8, 0))
-      g.add(box(0.95, 0.07, 0.07, wood, 0, 1.2, 0))
-      const rf = cone(0.62, 0.34, 4, roof, 0, 1.4, 0)
-      rf.rotation.y = Math.PI / 4
-      g.add(rf)
-      g.add(snowCap(ctx, 0.62, 0.34, 1.4, 4, 0, 0, Math.PI / 4))
-      g.add(cyl(0.09, 0.07, 0.14, 6, wood, 0, 0.88, 0))
+      // いど：丸石＋わら → 木組み → 石造り切妻 → 白亜ガゼボ → れんが蒸気ポンプ → まざり電動井戸 → 鋼鉄給水コア
+      const waterMesh = (r: number, y: number, col = ctx.style.water) => {
+        const w = new THREE.Mesh(new THREE.CircleGeometry(r, 10).rotateX(-Math.PI / 2), ctx.basic(col))
+        w.position.y = y
+        g.add(w)
+      }
+      if (era <= 3) {
+        g.add(cyl(0.42, 0.46, 0.4, 10, stone, 0, 0.2, 0))
+        waterMesh(0.34, 0.36)
+        for (const x of [-0.4, 0.4]) g.add(box(0.07, 0.85, 0.07, era <= 2 ? dark : wood, x, 0.8, 0))
+        g.add(box(0.95, 0.07, 0.07, wood, 0, 1.2, 0))
+        const rf = cone(0.62, 0.34, 4, era <= 2 ? ctx.lam('#c9a850') : roof, 0, 1.4, 0)
+        rf.rotation.y = Math.PI / 4
+        g.add(rf)
+        g.add(snowCap(ctx, 0.62, 0.34, 1.4, 4, 0, 0, Math.PI / 4))
+        g.add(cyl(0.09, 0.07, 0.14, 6, wood, 0, 0.88, 0))
+      } else if (era <= 5) {
+        g.add(cyl(0.56, 0.62, 0.12, 8, stone, 0, 0.06, 0))
+        g.add(cyl(0.44, 0.48, 0.44, 8, stone, 0, 0.34, 0))
+        waterMesh(0.35, 0.52)
+        for (const x of [-0.44, 0.44]) g.add(box(0.1, 0.92, 0.1, stone, x, 0.94, 0))
+        g.add(box(1.04, 0.08, 0.1, dark, 0, 1.38, 0))
+        const rf = cone(0.68, 0.42, 4, roof, 0, 1.62, 0)
+        rf.rotation.y = Math.PI / 4
+        g.add(rf)
+        g.add(snowCap(ctx, 0.68, 0.42, 1.62, 4, 0, 0, Math.PI / 4))
+        g.add(lit(ctx, 0.09, 0.11, 0.09, 0.44, 1.22, 0.12))
+      } else if (era === 6) {
+        // 白亜ガゼボ井戸
+        g.add(cyl(0.56, 0.62, 0.12, 10, white, 0, 0.06, 0))
+        g.add(cyl(0.44, 0.46, 0.42, 10, white, 0, 0.33, 0))
+        g.add(cyl(0.47, 0.47, 0.05, 10, gold, 0, 0.54, 0))
+        waterMesh(0.36, 0.52)
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + Math.PI / 4
+          g.add(cyl(0.04, 0.05, 0.9, 6, white, Math.cos(a) * 0.44, 0.94, Math.sin(a) * 0.44))
+        }
+        g.add(cone(0.64, 0.46, 8, roof, 0, 1.6, 0))
+        g.add(snowCap(ctx, 0.64, 0.46, 1.6, 8))
+        g.add(cyl(0.03, 0.03, 0.18, 6, gold, 0, 1.9, 0))
+      } else if (era === 7) {
+        // じょうき：れんが台＋蒸気ポンプ塔＋銅パイプ＋歯車
+        g.add(cyl(0.56, 0.6, 0.14, 8, iron, 0, 0.07, 0))
+        g.add(cyl(0.44, 0.48, 0.44, 8, brick, 0, 0.34, 0))
+        waterMesh(0.35, 0.52)
+        g.add(cyl(0.16, 0.2, 0.96, 8, copper, -0.34, 0.96, -0.14))
+        g.add(cyl(0.045, 0.045, 0.46, 6, copper, -0.06, 1.18, -0.14).rotateZ(Math.PI / 2))
+        g.add(cyl(0.14, 0.14, 0.05, 8, brass, -0.34, 0.88, 0.08).rotateX(Math.PI / 2))
+        const chim = cyl(0.07, 0.09, 0.46, 6, iron, -0.34, 1.56, -0.14)
+        chim.name = 'chimney'
+        g.add(chim)
+        g.add(lit(ctx, 0.1, 0.12, 0.1, 0.36, 0.72, 0.22, '#ffb347'))
+      } else if (era === 8) {
+        // まざり：石井戸＋電動ポンプボックス＋光る水位計＋苔
+        g.add(cyl(0.46, 0.5, 0.44, 10, stone, 0, 0.22, 0))
+        waterMesh(0.36, 0.4)
+        g.add(box(0.28, 0.42, 0.24, steel, 0.46, 0.32, 0))
+        g.add(box(0.06, 0.26, 0.06, ctx.basic('#7dffc0'), 0.46, 0.34, 0.13))
+        g.add(cyl(0.03, 0.03, 0.54, 6, iron, 0.22, 0.62, 0).rotateZ(Math.PI / 2))
+        g.add(box(0.24, 0.2, 0.14, moss, -0.44, 0.22, 0.2))
+        g.add(lit(ctx, 0.1, 0.1, 0.1, 0.46, 0.6, 0, '#7dffc0'))
+      } else {
+        // きかい（時代 9）：鋼鉄給水コア・シアン発光タンク
+        g.add(cyl(0.56, 0.62, 0.14, 8, dsteel, 0, 0.07, 0))
+        g.add(cyl(0.38, 0.42, 0.86, 8, steel, 0, 0.56, 0))
+        g.add(cyl(0.41, 0.41, 0.26, 8, ctx.basic('#5ef2ff'), 0, 0.58, 0))
+        g.add(cyl(0.46, 0.42, 0.12, 8, dsteel, 0, 1.04, 0))
+        g.add(lit(ctx, 0.14, 0.14, 0.14, 0, 1.2, 0, '#5ef2ff'))
+        g.add(snowSlab(ctx, 0.72, 0.72, 0, 1.12, 0))
+      }
       break
     }
     case 'tower': {
@@ -416,15 +537,66 @@ export function buildStructModel(kind: StructKind, ctx: ModelCtx, len = 3, era: 
       break
     }
     case 'cradle': {
-      g.add(cyl(0.65, 0.72, 0.55, 10, ctx.lam('#f6d6e0'), 0, 0.275, 0))
-      g.add(cone(0.9, 0.6, 10, ctx.lam(mix(ctx.style.accent, '#ff9ecb', 0.6)), 0, 0.85, 0))
-      g.add(snowCap(ctx, 0.9, 0.6, 0.85, 10))
-      g.add(box(0.28, 0.4, 0.05, dark, 0, 0.22, 0.7))
-      const egg = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), ctx.lam('#fff3d6'))
-      egg.scale.set(1, 1.3, 1)
-      egg.position.set(0, 1.28, 0)
-      g.add(egg)
-      for (let i = 0; i < 3; i++) g.add(box(0.06, 0.06, 0.06, ctx.basic('#7fd1ff'), -0.08 + i * 0.08, 1.22 + i * 0.05, 0.15))
+      // ゆりかごごや：丸太わら小屋 → かわいい保育小屋 → 石造り保育舎 → 白亜ドーム → れんがふ化器 → まざり保育室 → 鋼鉄バイオふ化ポッド
+      const topEgg = (y: number, col = '#fff3d6', dot = '#7fd1ff') => {
+        const egg = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), era === 9 ? ctx.basic('#e8fbff') : ctx.lam(col))
+        egg.scale.set(1, 1.3, 1)
+        egg.position.set(0, y, 0)
+        g.add(egg)
+        for (let i = 0; i < 3; i++) g.add(box(0.055, 0.055, 0.055, ctx.basic(dot), -0.075 + i * 0.075, y - 0.06 + i * 0.05, 0.15))
+      }
+      if (era <= 2) {
+        g.add(cyl(0.62, 0.68, 0.5, 8, wood, 0, 0.25, 0))
+        g.add(cone(0.86, 0.56, 8, ctx.lam('#c9a850'), 0, 0.78, 0))
+        g.add(snowCap(ctx, 0.86, 0.56, 0.78, 8))
+        g.add(box(0.26, 0.36, 0.05, dark, 0, 0.2, 0.65))
+        topEgg(1.2)
+      } else if (era <= 5) {
+        const body = era >= 4 ? stone : ctx.lam('#f6d6e0')
+        g.add(cyl(0.66, 0.74, 0.58, 10, body, 0, 0.29, 0))
+        if (era >= 4) g.add(cyl(0.7, 0.7, 0.08, 10, ctx.lam('#f6d6e0'), 0, 0.58, 0))
+        g.add(cone(0.92, 0.62, 10, ctx.lam(mix(ctx.style.accent, '#ff9ecb', 0.6)), 0, 0.9, 0))
+        g.add(snowCap(ctx, 0.92, 0.62, 0.9, 10))
+        g.add(box(0.28, 0.4, 0.05, dark, 0, 0.22, 0.72))
+        g.add(lit(ctx, 0.16, 0.16, 0.05, 0.42, 0.36, 0.56))
+        topEgg(1.34)
+      } else if (era === 6) {
+        g.add(cyl(0.68, 0.74, 0.56, 10, white, 0, 0.28, 0))
+        g.add(cyl(0.72, 0.72, 0.06, 10, gold, 0, 0.58, 0))
+        g.add(cone(0.88, 0.64, 10, roof, 0, 0.92, 0))
+        g.add(snowCap(ctx, 0.88, 0.64, 0.92, 10))
+        g.add(box(0.28, 0.42, 0.05, dark, 0, 0.22, 0.72))
+        g.add(lit(ctx, 0.16, 0.2, 0.05, 0.42, 0.36, 0.56, '#fff4d8'))
+        topEgg(1.38, '#fff7e0', '#ffd23f')
+      } else if (era === 7) {
+        // れんがのあったかふ化器＋銅パイプ＋煙突
+        g.add(cyl(0.66, 0.74, 0.58, 8, brick, 0, 0.29, 0))
+        g.add(cyl(0.72, 0.72, 0.08, 8, iron, 0, 0.6, 0))
+        g.add(cone(0.84, 0.52, 8, copper, 0, 0.88, 0))
+        g.add(snowCap(ctx, 0.84, 0.52, 0.88, 8))
+        const chim = cyl(0.08, 0.1, 0.55, 6, iron, 0.48, 0.96, -0.3)
+        chim.name = 'chimney'
+        g.add(chim)
+        g.add(cyl(0.035, 0.035, 0.54, 6, copper, -0.68, 0.42, 0))
+        g.add(lit(ctx, 0.2, 0.2, 0.05, 0, 0.34, 0.7, '#ffb347'))
+        topEgg(1.28, '#fff2d0', '#ffb347')
+      } else if (era === 8) {
+        g.add(cyl(0.66, 0.72, 0.56, 10, ctx.lam('#8f9a8c', ctx.rock), 0, 0.28, 0))
+        g.add(cone(0.88, 0.56, 10, roof, 0, 0.84, 0))
+        g.add(snowCap(ctx, 0.88, 0.56, 0.84, 10))
+        g.add(box(0.32, 0.22, 0.06, dsteel, 0.44, 0.36, 0.52))
+        g.add(box(0.24, 0.16, 0.07, ctx.basic('#7dffc0'), 0.44, 0.36, 0.53))
+        g.add(box(0.22, 0.3, 0.12, moss, -0.64, 0.24, 0.2))
+        topEgg(1.28, '#e8ffe8', '#7dffc0')
+      } else {
+        // きかい（時代 9）：バイオふ化ポッド
+        g.add(cyl(0.7, 0.76, 0.22, 8, dsteel, 0, 0.11, 0))
+        g.add(cyl(0.56, 0.62, 0.64, 8, steel, 0, 0.54, 0))
+        g.add(cyl(0.58, 0.58, 0.1, 8, ctx.basic('#5ef2ff'), 0, 0.56, 0))
+        g.add(cyl(0.62, 0.56, 0.14, 8, dsteel, 0, 0.92, 0))
+        g.add(lit(ctx, 0.22, 0.18, 0.05, 0, 0.36, 0.6, '#5ef2ff'))
+        topEgg(1.24, '#e8fbff', '#5ef2ff')
+      }
       break
     }
     case 'wall': {
@@ -464,35 +636,48 @@ export function buildStructModel(kind: StructKind, ctx: ModelCtx, len = 3, era: 
       break
     }
     case 'fountain': {
-      const water = ctx.style.water
-      g.add(cyl(1.02, 1.1, 0.3, 14, stone, 0, 0.15, 0))
+      // ふんすい：素朴な湧き水池 → 石の2段噴水 → 白大理石3段噴水 → れんが＆銅の蒸気噴水 → 苔＋光る噴水 → 鋼鉄エネルギー噴水
+      const water = era === 9 ? '#5ef2ff' : era === 8 ? '#68e8c8' : ctx.style.water
+      const basinMat = era <= 2 ? stone : era === 6 ? white : era === 7 ? brick : era === 9 ? dsteel : stone
+      const trimMat = era === 6 ? gold : era === 7 ? copper : era === 9 ? steel : era <= 2 ? wood : stone
+      const postMat = era === 6 ? gold : era >= 7 ? iron : dark
+      const bulbCol = era === 6 ? '#fff4d8' : era === 7 ? '#ffb347' : era === 8 ? '#7dffc0' : era === 9 ? '#5ef2ff' : ctx.style.accent
+      g.add(cyl(1.02, 1.1, 0.3, 14, basinMat, 0, 0.15, 0))
+      if (era >= 6) g.add(cyl(1.06, 1.06, 0.05, 14, era === 9 ? ctx.basic('#5ef2ff') : trimMat, 0, 0.31, 0))
       const w1 = new THREE.Mesh(new THREE.CircleGeometry(0.88, 14).rotateX(-Math.PI / 2), ctx.basic(water))
       w1.position.y = 0.305
       w1.name = 'water'
       g.add(w1)
-      // ふちの飾り石と、ランプ柱
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2
-        const m = box(0.24, 0.12, 0.2, stone, Math.cos(a) * 1.02, 0.34, Math.sin(a) * 1.02)
+        const m = box(0.24, 0.12, 0.2, trimMat, Math.cos(a) * 1.02, 0.34, Math.sin(a) * 1.02)
         m.rotation.y = -a
         g.add(m)
       }
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * Math.PI * 2 + Math.PI / 4
-        g.add(cyl(0.035, 0.05, 0.75, 5, dark, Math.cos(a) * 1.28, 0.37, Math.sin(a) * 1.28))
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), ctx.basic(ctx.style.accent))
-        bulb.position.set(Math.cos(a) * 1.28, 0.8, Math.sin(a) * 1.28)
+        g.add(cyl(0.035, 0.05, era >= 6 ? 0.85 : 0.75, 5, postMat, Math.cos(a) * 1.28, 0.4, Math.sin(a) * 1.28))
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), ctx.basic(bulbCol))
+        bulb.position.set(Math.cos(a) * 1.28, era >= 6 ? 0.88 : 0.8, Math.sin(a) * 1.28)
         bulb.name = 'lit'
         g.add(bulb)
       }
-      g.add(cyl(0.2, 0.3, 0.5, 8, stone, 0, 0.5, 0))
-      g.add(cyl(0.58, 0.24, 0.16, 12, stone, 0, 0.82, 0))
+      g.add(cyl(0.2, 0.3, 0.5, 8, trimMat, 0, 0.5, 0))
+      g.add(cyl(0.58, 0.24, 0.16, 12, basinMat, 0, 0.82, 0))
       const w2 = new THREE.Mesh(new THREE.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2), ctx.basic(water))
       w2.position.y = 0.91
       w2.name = 'water'
       g.add(w2)
-      g.add(cyl(0.07, 0.09, 0.4, 6, stone, 0, 1.08, 0))
-      // 水のカーテン（上の皿 → 下の池）と、ふきあげ
+      g.add(cyl(0.07, 0.09, era >= 6 ? 0.5 : 0.4, 6, trimMat, 0, 1.12, 0))
+      if (era === 6) g.add(cyl(0.3, 0.14, 0.1, 10, gold, 0, 1.22, 0))
+      if (era === 7) {
+        g.add(cyl(0.22, 0.22, 0.06, 8, brass, 0, 1.15, 0))
+        const chim = cyl(0.06, 0.08, 0.3, 6, copper, 0, 1.38, 0)
+        chim.name = 'chimney'
+        g.add(chim)
+      }
+      if (era === 8) g.add(box(0.32, 0.18, 0.18, moss, -0.92, 0.26, 0.42))
+      if (era === 9) g.add(cyl(0.36, 0.36, 0.05, 10, ctx.basic('#5ef2ff'), 0, 1.18, 0))
       const cur = new THREE.Mesh(
         new THREE.CylinderGeometry(0.56, 0.68, 0.5, 12, 1, true),
         new THREE.MeshBasicMaterial({ color: water, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }),
@@ -502,7 +687,7 @@ export function buildStructModel(kind: StructKind, ctx: ModelCtx, len = 3, era: 
       g.add(cur)
       const jetMat = new THREE.MeshBasicMaterial({ color: mix(water, '#ffffff', 0.45), transparent: true, opacity: 0.85 })
       for (const [x, z, h] of [[0, 0, 0.6], [0.14, 0, 0.4], [-0.14, 0.04, 0.4], [0, -0.14, 0.36]] as const) {
-        const j = cyl(0.03, 0.05, h, 5, jetMat, x, 1.28 + h / 2, z)
+        const j = cyl(0.03, 0.05, h, 5, jetMat, x, 1.32 + h / 2, z)
         j.name = 'jet'
         j.userData.h = h
         g.add(j)
@@ -693,35 +878,101 @@ export function buildStructModel(kind: StructKind, ctx: ModelCtx, len = 3, era: 
       break
     }
     case 'lighthouse': {
-      const white = ctx.lam('#f2eee4')
-      g.add(cyl(0.66, 0.74, 0.3, 8, stone, 0, 0.15, 0))
-      g.add(cyl(0.5, 0.6, 0.85, 8, white, 0, 0.72, 0))
-      g.add(cyl(0.43, 0.5, 0.8, 8, roof, 0, 1.55, 0))
-      g.add(cyl(0.37, 0.43, 0.8, 8, white, 0, 2.35, 0))
-      g.add(cyl(0.55, 0.42, 0.14, 8, stone, 0, 2.82, 0))
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2
-        g.add(box(0.04, 0.22, 0.04, dark, Math.cos(a) * 0.52, 3.0, Math.sin(a) * 0.52))
+      // とうだい：丸太かがり火やぐら → しま模様の石灯台 → 白亜と金の尖塔灯台 → れんが蒸気灯台 → パラボラまざり灯台 → 鋼鉄レーザービーコン
+      const beamCol = era === 9 ? '#5ef2ff' : era === 8 ? '#7dffc0' : '#fff2a8'
+      let lampY = 3.15
+      if (era <= 2) {
+        // 初期：丸太やぐら＋かがり火台
+        for (const [sx, sz] of [[-0.46, -0.46], [0.46, -0.46], [-0.46, 0.46], [0.46, 0.46]]) {
+          const p = cyl(0.06, 0.09, 2.5, 6, dark, sx * 0.72, 1.25, sz * 0.72)
+          p.rotation.z = sx > 0 ? 0.1 : -0.1
+          p.rotation.x = sz > 0 ? -0.1 : 0.1
+          g.add(p)
+        }
+        g.add(box(0.86, 0.1, 0.86, wood, 0, 2.48, 0))
+        g.add(cyl(0.32, 0.24, 0.22, 8, iron, 0, 2.64, 0))
+        const fire = cone(0.28, 0.42, 7, ctx.basic('#ffb347'), 0, 2.94, 0)
+        fire.name = 'lit'
+        g.add(fire)
+        lampY = 2.94
+      } else if (era <= 5) {
+        const w = ctx.lam('#f2eee4')
+        g.add(cyl(0.66, 0.74, 0.3, 8, stone, 0, 0.15, 0))
+        g.add(cyl(0.5, 0.6, 0.85, 8, w, 0, 0.72, 0))
+        g.add(cyl(0.43, 0.5, 0.8, 8, roof, 0, 1.55, 0))
+        g.add(cyl(0.37, 0.43, 0.8, 8, w, 0, 2.35, 0))
+        g.add(cyl(0.55, 0.42, 0.14, 8, stone, 0, 2.82, 0))
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2
+          g.add(box(0.04, 0.22, 0.04, dark, Math.cos(a) * 0.52, 3.0, Math.sin(a) * 0.52))
+        }
+        g.add(box(0.26, 0.4, 0.06, dark, 0, 0.5, 0.6))
+        g.add(lit(ctx, 0.1, 0.16, 0.05, 0, 1.55, 0.46))
+        g.add(lit(ctx, 0.09, 0.14, 0.05, 0, 2.35, 0.4))
+        const lamp = cyl(0.27, 0.27, 0.46, 8, ctx.basic('#ffe9a0'), 0, 3.15, 0)
+        lamp.name = 'lit'
+        g.add(lamp)
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + Math.PI / 4
+          g.add(box(0.05, 0.5, 0.05, dark, Math.cos(a) * 0.28, 3.15, Math.sin(a) * 0.28))
+        }
+        g.add(cone(0.4, 0.4, 8, roof, 0, 3.6, 0))
+        g.add(snowCap(ctx, 0.4, 0.4, 3.6, 8))
+      } else if (era === 6) {
+        // 白い城：白亜と金の尖塔灯台
+        g.add(cyl(0.68, 0.76, 0.34, 8, white, 0, 0.17, 0))
+        g.add(cyl(0.4, 0.56, 2.46, 8, white, 0, 1.56, 0))
+        for (const y of [1.1, 2.0, 2.8]) g.add(cyl(0.56 - y * 0.04, 0.56 - y * 0.04, 0.07, 8, gold, 0, y, 0))
+        g.add(box(0.26, 0.46, 0.06, dark, 0, 0.56, 0.56))
+        g.add(lit(ctx, 0.1, 0.22, 0.05, 0, 1.55, 0.47, '#fff4d8'))
+        const lamp = cyl(0.28, 0.28, 0.48, 8, ctx.basic('#fff4d8'), 0, 3.12, 0)
+        lamp.name = 'lit'
+        g.add(lamp)
+        g.add(cone(0.42, 0.58, 8, roof, 0, 3.66, 0))
+        g.add(snowCap(ctx, 0.42, 0.58, 3.66, 8))
+        g.add(cyl(0.035, 0.04, 0.28, 6, gold, 0, 4.06, 0))
+      } else if (era === 7) {
+        // じょうき：れんが＆鉄骨の蒸気灯台＋銅パイプ
+        g.add(cyl(0.68, 0.76, 0.32, 8, iron, 0, 0.16, 0))
+        g.add(cyl(0.44, 0.58, 2.42, 8, brick, 0, 1.52, 0))
+        for (const y of [1.0, 1.85, 2.74]) g.add(cyl(0.56 - y * 0.04, 0.56 - y * 0.04, 0.08, 8, iron, 0, y, 0))
+        g.add(cyl(0.05, 0.05, 2.3, 6, copper, -0.52, 1.48, 0))
+        g.add(lit(ctx, 0.12, 0.18, 0.05, 0, 1.5, 0.5, '#ffb347'))
+        const lamp = cyl(0.3, 0.3, 0.48, 8, ctx.basic('#ffd27a'), 0, 3.08, 0)
+        lamp.name = 'lit'
+        g.add(lamp)
+        g.add(cone(0.42, 0.36, 8, copper, 0, 3.5, 0))
+        g.add(snowCap(ctx, 0.42, 0.36, 3.5, 8))
+      } else if (era === 8) {
+        // まざり：石灯台＋パラボラアンテナ＋苔＋緑光
+        g.add(cyl(0.66, 0.74, 0.3, 8, stone, 0, 0.15, 0))
+        g.add(cyl(0.4, 0.56, 2.42, 8, ctx.lam('#8f9a8c', ctx.rock), 0, 1.5, 0))
+        g.add(box(0.28, 0.9, 0.14, moss, -0.5, 0.9, 0.2))
+        g.add(cyl(0.34, 0.1, 0.14, 8, steel, 0.52, 2.2, 0.2).rotateZ(-0.9))
+        g.add(lit(ctx, 0.12, 0.18, 0.05, 0, 1.5, 0.48, '#7dffc0'))
+        const lamp = cyl(0.28, 0.28, 0.46, 8, ctx.basic('#7dffc0'), 0, 3.08, 0)
+        lamp.name = 'lit'
+        g.add(lamp)
+        g.add(cone(0.4, 0.38, 8, roof, 0, 3.5, 0))
+        g.add(snowCap(ctx, 0.4, 0.38, 3.5, 8))
+        g.add(cyl(0.025, 0.03, 0.65, 5, iron, 0, 3.92, 0))
+      } else {
+        // きかい（時代 9）：鋼鉄レーザービーコンタワー
+        g.add(cyl(0.68, 0.78, 0.28, 8, dsteel, 0, 0.14, 0))
+        g.add(cyl(0.28, 0.48, 2.55, 8, steel, 0, 1.55, 0))
+        for (const y of [0.9, 1.6, 2.3]) g.add(cyl(0.48 - y * 0.06, 0.48 - y * 0.06, 0.06, 8, ctx.basic('#5ef2ff'), 0, y, 0))
+        g.add(cyl(0.44, 0.36, 0.14, 8, dsteel, 0, 2.86, 0))
+        const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), ctx.basic('#5ef2ff'))
+        lamp.position.y = 3.24
+        lamp.name = 'lit'
+        g.add(lamp)
+        lampY = 3.24
       }
-      g.add(box(0.26, 0.4, 0.06, dark, 0, 0.5, 0.6))
-      g.add(lit(ctx, 0.1, 0.16, 0.05, 0, 1.55, 0.46))
-      g.add(lit(ctx, 0.09, 0.14, 0.05, 0, 2.35, 0.4))
-      // ランプ室
-      const lamp = cyl(0.27, 0.27, 0.46, 8, ctx.basic('#ffe9a0'), 0, 3.15, 0)
-      lamp.name = 'lit'
-      g.add(lamp)
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2 + Math.PI / 4
-        g.add(box(0.05, 0.5, 0.05, dark, Math.cos(a) * 0.28, 3.15, Math.sin(a) * 0.28))
-      }
-      g.add(cone(0.4, 0.4, 8, roof, 0, 3.6, 0))
-      g.add(snowCap(ctx, 0.4, 0.4, 3.6, 8))
-      g.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 5, 4), ctx.lam('#3d2a1e')).translateY(3.86))
       // 光（夜だけ見える。World が回す）
       const beam = new THREE.Group()
       beam.name = 'beam'
-      beam.position.y = 3.15
-      const bm = new THREE.MeshBasicMaterial({ color: '#fff2a8', transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending })
+      beam.position.y = lampY
+      const bm = new THREE.MeshBasicMaterial({ color: beamCol, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending })
       beam.add(box(2.6, 0.14, 0.3, bm, 1.55, 0, 0))
       beam.add(box(2.6, 0.14, 0.3, bm, -1.55, 0, 0))
       beam.visible = false
@@ -938,30 +1189,37 @@ export function buildStructModel(kind: StructKind, ctx: ModelCtx, len = 3, era: 
       break
     }
     case 'playground': {
-      g.add(box(2.5, 0.05, 2.0, ctx.lam('#e6d29a'), 0, 0.025, 0))
+      // あそびば：砂場・ブランコ・すべり台の材質と飾りを時代 1〜9 ごとに進化
+      const floorCol = era === 9 ? '#263444' : era === 6 ? '#f0ece2' : '#e6d29a'
+      const frame = era <= 2 ? dark : era === 3 ? wood : era <= 5 ? stone : era === 6 ? white : era === 7 ? iron : era === 8 ? iron : steel
+      const post = era === 6 ? gold : era === 7 ? iron : era === 9 ? dsteel : era <= 2 ? dark : wood
+      const seatA = era === 9 ? ctx.basic('#5ef2ff') : era === 7 ? copper : ctx.lam(ctx.style.roof)
+      const seatB = era === 9 ? ctx.basic('#7dffc0') : era === 7 ? brass : ctx.lam(ctx.style.accent)
+      g.add(box(2.5, 0.05, 2.0, ctx.lam(floorCol), 0, 0.025, 0))
       const sandSnow = box(2.5, 0.02, 2.0, ctx.lam('#f4f8ff'), 0, 0.06, 0)
       sandSnow.name = 'snow'
       sandSnow.visible = false
       g.add(sandSnow)
-      for (const z of [-1.0, 1.0]) g.add(box(2.58, 0.13, 0.08, wood, 0, 0.07, z))
-      for (const x of [-1.25, 1.25]) g.add(box(0.08, 0.13, 2.0, wood, x, 0.07, 0))
+      for (const z of [-1.0, 1.0]) g.add(box(2.58, 0.13, 0.08, frame, 0, 0.07, z))
+      for (const x of [-1.25, 1.25]) g.add(box(0.08, 0.13, 2.0, frame, x, 0.07, 0))
+      if (era === 9) g.add(box(2.44, 0.03, 1.94, ctx.basic('#5ef2ff'), 0, 0.06, 0))
       // ブランコ
       const sw = new THREE.Group()
       sw.position.set(-0.5, 0, -0.25)
       for (const sx of [-0.62, 0.62])
         for (const sz of [-1, 1]) {
-          const leg = box(0.06, 1.24, 0.06, wood, sx, 0.6, sz * 0.15)
+          const leg = box(0.06, 1.24, 0.06, post, sx, 0.6, sz * 0.15)
           leg.rotation.x = -sz * 0.245
           sw.add(leg)
         }
-      sw.add(box(1.4, 0.07, 0.07, wood, 0, 1.2, 0))
+      sw.add(box(1.4, 0.07, 0.07, post, 0, 1.2, 0))
       for (const sx of [-0.28, 0.28]) {
         const pv = new THREE.Group()
         pv.name = 'swing'
         pv.position.set(sx, 1.2, 0)
         pv.userData.ph = sx > 0 ? 1.7 : 0
-        for (const cz of [-0.08, 0.08]) pv.add(box(0.016, 0.82, 0.016, dark, 0, -0.41, cz))
-        pv.add(box(0.28, 0.04, 0.2, ctx.lam(sx > 0 ? ctx.style.roof : ctx.style.accent), 0, -0.84, 0))
+        for (const cz of [-0.08, 0.08]) pv.add(box(0.016, 0.82, 0.016, era >= 7 ? iron : dark, 0, -0.41, cz))
+        pv.add(box(0.28, 0.04, 0.2, sx > 0 ? seatA : seatB, 0, -0.84, 0))
         sw.add(pv)
       }
       g.add(sw)
@@ -969,28 +1227,41 @@ export function buildStructModel(kind: StructKind, ctx: ModelCtx, len = 3, era: 
       const sl = new THREE.Group()
       sl.position.set(0.72, 0, -0.45)
       for (const sx of [-0.22, 0.22])
-        for (const sz of [-0.22, 0.22]) sl.add(box(0.05, 1.12, 0.05, wood, sx, 0.56, sz))
-      sl.add(box(0.55, 0.05, 0.55, wood, 0, 0.65, 0))
-      const rf = cone(0.5, 0.32, 4, roof, 0, 1.28, 0)
+        for (const sz of [-0.22, 0.22]) sl.add(box(0.05, 1.12, 0.05, post, sx, 0.56, sz))
+      sl.add(box(0.55, 0.05, 0.55, frame, 0, 0.65, 0))
+      const rf = cone(0.5, 0.32, 4, era <= 2 ? ctx.lam('#c9a850') : era === 7 ? copper : era === 9 ? dsteel : roof, 0, 1.28, 0)
       rf.rotation.y = Math.PI / 4
       sl.add(rf)
       sl.add(snowCap(ctx, 0.5, 0.32, 1.28, 4, 0, 0, Math.PI / 4))
+      if (era >= 4 && era <= 6) sl.add(flag(ctx, 0, 1.44, 0))
       for (const sx of [-0.14, 0.14]) {
-        const rail = box(0.04, 0.78, 0.04, wood, sx, 0.34, -0.4)
+        const rail = box(0.04, 0.78, 0.04, post, sx, 0.34, -0.4)
         rail.rotation.x = 0.28
         sl.add(rail)
       }
-      for (const y of [0.15, 0.3, 0.45, 0.6]) sl.add(box(0.3, 0.03, 0.03, wood, 0, y, -0.4 + (0.65 - y) * 0.27))
+      for (const y of [0.15, 0.3, 0.45, 0.6]) sl.add(box(0.3, 0.03, 0.03, post, 0, y, -0.4 + (0.65 - y) * 0.27))
       const slide = new THREE.Group()
       slide.position.set(0, 0.37, 0.52)
       slide.rotation.x = 0.55
-      slide.add(box(0.36, 0.04, 1.15, ctx.lam(ctx.style.accent), 0, 0, 0))
-      for (const sx of [-0.19, 0.19]) slide.add(box(0.03, 0.1, 1.15, wood, sx, 0.05, 0))
+      slide.add(box(0.36, 0.04, 1.15, era === 7 ? copper : era === 9 ? ctx.basic('#5ef2ff') : ctx.lam(ctx.style.accent), 0, 0, 0))
+      for (const sx of [-0.19, 0.19]) slide.add(box(0.03, 0.1, 1.15, post, sx, 0.05, 0))
       sl.add(slide)
       g.add(sl)
-      // バケツと砂のやま
-      g.add(cone(0.16, 0.2, 6, ctx.lam('#d6bf80'), -0.2, 0.15, 0.75))
-      g.add(cyl(0.07, 0.06, 0.1, 6, ctx.lam(ctx.style.roof), 0.0, 0.1, 0.8))
+      // 時代ごとの小物（砂山バケツ / 歯車 / 電光ボード / ホバードーム）
+      if (era <= 6) {
+        g.add(cone(0.16, 0.2, 6, ctx.lam('#d6bf80'), -0.2, 0.15, 0.75))
+        g.add(cyl(0.07, 0.06, 0.1, 6, ctx.lam(ctx.style.roof), 0.0, 0.1, 0.8))
+      } else if (era === 7) {
+        g.add(cyl(0.16, 0.16, 0.06, 8, brass, -0.15, 0.2, 0.75).rotateX(Math.PI / 2))
+        g.add(lit(ctx, 0.1, 0.12, 0.1, -1.18, 0.65, 0.9, '#ffb347'))
+      } else if (era === 8) {
+        g.add(box(0.46, 0.32, 0.06, dsteel, -0.1, 0.46, 0.85))
+        g.add(box(0.38, 0.24, 0.07, ctx.basic('#7dffc0'), -0.1, 0.46, 0.86))
+        g.add(box(0.24, 0.16, 0.14, moss, -1.1, 0.14, 0.8))
+      } else {
+        g.add(cyl(0.26, 0.3, 0.14, 8, dsteel, -0.15, 0.12, 0.75))
+        g.add(new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), ctx.basic('#5ef2ff')).translateX(-0.15).translateY(0.34).translateZ(0.75))
+      }
       break
     }
     case 'fort': {
