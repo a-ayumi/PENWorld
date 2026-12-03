@@ -245,6 +245,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
   }
 
   let anim = 'idle'
+  let hMul = 1
   switch (c.state) {
     case 'idle':
       if (c.t <= 0) this.think(c)
@@ -935,7 +936,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
         const rise = Math.max(0, u - 0.18) / 0.82
         c.vy = 0
         c.jy = rise * rise * 5.2
-        c.anim.setHeight(this.size(c) * (1 - rise * 0.55) * (u > 0.92 ? Math.max(0.05, (1 - u) / 0.08) : 1))
+        hMul = (1 - rise * 0.55) * (u > 0.92 ? Math.max(0.05, (1 - u) / 0.08) : 1)
         const sm = (c.anim as { material?: THREE.SpriteMaterial }).material
         if (sm) {
           sm.color.setScalar(1 + rise * 1.6)
@@ -1015,12 +1016,14 @@ export function updateCreature(this: World, c: Creature, dt: number) {
     sx = 1 + (sx - 1) * 0.3
     sy = 1 + (sy - 1) * 0.3
   }
-  c.anim.setHeight(this.size(c))
-  c.anim.sprite.scale.x *= sx
-  c.anim.sprite.scale.y *= sy
+  if (c.retired) {
+    sx = 1
+    sy = 1
+  }
+  c.anim.setHeight(this.size(c) * hMul, sx, sy)
   c.anim.sprite.position.set(c.x + lungeOff, gy + c.jy + bob, c.z)
   c.shadow.position.set(c.x + lungeOff, this.stage.heightAt(c.x, c.z) + 0.03, c.z)
-  c.shadow.scale.setScalar(this.size(c) * 0.9 * (1 - Math.min(0.5, c.jy * 0.4)))
+  c.shadow.scale.setScalar(this.size(c) * hMul * 0.9 * (1 - Math.min(0.5, c.jy * 0.4)))
   if (c.carryMesh) {
     if (c.state === 'work') {
       // 資材をかなづち代わりに ふりおろす

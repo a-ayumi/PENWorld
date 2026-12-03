@@ -209,8 +209,8 @@ export class SpriteAnim {
     this.play(this.current in sheet.anims ? this.current : 'idle', true)
   }
 
-  setHeight(h: number) {
-    this.sprite.scale.set((h * this.sheet.cellW) / this.sheet.cellH, h, 1)
+  setHeight(h: number, sx = 1, sy = 1) {
+    this.sprite.scale.set(((h * this.sheet.cellW) / this.sheet.cellH) * sx, h * sy, 1)
   }
 
   has(name: string) {

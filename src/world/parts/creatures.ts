@@ -1099,9 +1099,7 @@ export function updateEvo(this: World, c: Creature, dt: number) {
   }
   if (t < 1.3 && Math.random() < dt * 14) this.burst(c.x + (Math.random() - 0.5) * 0.8, this.ground(c) + Math.random() * e.h0, c.z, 'spark', 1, 1.2, -1)
   c.anim.update(dt)
-  c.anim.setHeight(h)
-  c.anim.sprite.scale.x *= sx
-  c.anim.sprite.scale.y *= sy
+  c.anim.setHeight(h, sx, sy)
   const gy = this.ground(c)
   c.anim.sprite.position.set(c.x + shake * h, gy + c.jy, c.z)
   c.shadow.position.set(c.x, footY(this, c.x, c.z) + 0.01, c.z)
