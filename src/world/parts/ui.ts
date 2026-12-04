@@ -90,12 +90,18 @@ export function describe(this: World, p: Pick): { title: string; sub: string; li
       else if (this.ally(c)) lines.push(...(c.grow > 0 || c.sp.tier < 2 ? ['やくわり：まだ こども', '　あそんで そだつ'] : [`やくわり：${ROLE_NAME[c.role]}`, `　${ROLE_DESC[c.role]}`]))
       lines.push(`いま：${this.taskOf(c)}`)
       if (this.ally(c) && c.sp.tier >= 2 && c.grow === 0) lines.push(`わざ：${SKILLS[c.sp.id]?.name ?? '-'}・${HEAL_SKILLS[familyOf(c.sp.id)].name}`)
+      if (c.fav) lines.push('♥ おし（すこし ながいき＆げんき）')
       if (this.fortBoost(c) > 1) lines.push('いしのとりでの ちから：こうげき UP！')
       bars.push(['たいりょく', c.hp / c.maxHp, '#7cf29b'])
       if (c.team === 'wild' && c.sp.temper === 'calm') bars.push(['なかよし', Math.min(1, c.affinity / 100), '#ff7eb6'])
       else if (this.ally(c) && c.sp.tier >= 1 && c.sp.tier <= 3) bars.push(['しんか', Math.min(1, (c === this.pet ? this.xp : c.xp) / XP_NEED[c.sp.tier as 1 | 2 | 3]), '#c9a8ff'])
       if (c !== this.pet && c.life > 0) bars.push(['じゅみょう', Math.max(0, 1 - c.age / c.life), '#9be28a'])
-      return { title: this.nm(c) + (c.nick ? `（${c.sp.name}）` : '') + (c === this.pet ? ' ★' : ''), sub: c.sp.kind, lines, bars, del: c === this.pet ? `ほうしん ▸ ${PLAN_NAME[PET_PLANS[(PET_PLANS.indexOf(this.petPlan) + 1) % PET_PLANS.length]]}` : null }
+      const del = c === this.pet
+        ? `ほうしん ▸ ${PLAN_NAME[PET_PLANS[(PET_PLANS.indexOf(this.petPlan) + 1) % PET_PLANS.length]]}`
+        : c.team === 'friend'
+          ? (c.fav ? 'おし をはずす' : '♥ おし にする')
+          : null
+      return { title: this.nm(c) + (c.nick ? `（${c.sp.name}）` : '') + (c === this.pet ? ' ★' : c.fav ? ' ♥' : ''), sub: c.sp.kind, lines, bars, del }
     }
     case 'house': {
       const h: House = p.ref
@@ -351,6 +357,20 @@ export function tapInfo(this: World, x: number, y: number): boolean {
     if (p.type === 'creature' && p.ref === this.pet) {
       this.petPlan = PET_PLANS[(PET_PLANS.indexOf(this.petPlan) + 1) % PET_PLANS.length]
       this.say(`${this.nm(this.pet)}の ほうしん：${PLAN_NAME[this.petPlan]}`)
+      this.onSfx('select')
+      return true
+    }
+    if (p.type === 'creature' && p.ref.team === 'friend') {
+      const c: Creature = p.ref
+      if (c.fav) {
+        c.fav = false
+        this.say(`${this.nm(c)}の おし を はずした`)
+      } else {
+        for (const o of this.creatures) if (o.fav) o.fav = false
+        c.fav = true
+        this.burst(c.x, this.ground(c) + this.size(c) + 0.3, c.z, 'heart', 6, 2.2)
+        this.say(`♥ ${this.nm(c)}を おし に した！`)
+      }
       this.onSfx('select')
       return true
     }
@@ -930,6 +950,7 @@ export function drawHud(this: World) {
   }
 
   // 頭の上の目印 + HP バー
+  const drawnBubbles: { x: number; y: number; w: number; h: number }[] = []
   for (const c of this.creatures) {
     if (c.state === 'dead' || (c.inside && c.state === 'sleep')) continue
     const top = this.projectXYZ(c.x, this.ground(c) + c.jy + this.size(c) + 0.15, c.z)
@@ -942,7 +963,18 @@ export function drawHud(this: World) {
       g.fillStyle = '#ffd23f'
       for (let i = 0; i < 3; i++) g.fillRect(top.x - 3 + i, by + i, 7 - i * 2, 1)
     } else if (c.team === 'friend') {
-      this.heartMark(top.x, top.y - 9)
+      if (c.fav) {
+        // 推し（おきにいり）の キラキラ目印：少し 浮き沈みする 金×ピンク
+        const fy = top.y - 11 + Math.round(Math.sin(this.time * 5.5) * 1.2)
+        g.fillStyle = '#10122a'
+        g.fillRect(top.x - 5, fy - 1, 11, 7)
+        g.fillStyle = '#ffd23f'
+        g.fillRect(top.x - 4, fy, 9, 5)
+        g.fillStyle = '#ff6fa5'
+        g.fillRect(top.x - 3, fy + 1, 7, 3)
+        g.fillStyle = '#ffffff'
+        g.fillRect(top.x - 2, fy + 1, 2, 1)
+      } else this.heartMark(top.x, top.y - 9)
       if (c.role !== 'free') {
         // 色だけに頼らないよう、役割ごとに形も変える（だいく = ■ / はたけがかり = ▲ / みはり = ✚）
         const rx = top.x + 6
@@ -968,6 +1000,32 @@ export function drawHud(this: World) {
     if (c.rare) this.starMark(top.x - 11, top.y - 8)
     if (c.sp.boss) continue
     if (c.state === 'fight' || c.state === 'assist' || c.hp < c.maxHp - 0.5 || c.team === 'pet') this.bar(top.x - 10, top.y - 2, 20, c.hp / c.maxHp)
+    // 住民どうしの ふきだし会話（最大 1 ペア・画面内のみ・重なったら 1 段上へ）
+    if (c.chat && this.time >= c.chat.start && this.time < c.chat.until && !lite) {
+      const txt = c.chat.text
+      g.font = `9px ${FONT}`
+      const bw = Math.ceil(g.measureText(txt).width) + 8
+      const bh = 13
+      const bx = Math.max(6, Math.min(RES.w - bw - 6, Math.round(top.x - bw / 2)))
+      let by = Math.max(46, Math.round(top.y - 26))
+      for (const prev of drawnBubbles) {
+        if (bx < prev.x + prev.w + 2 && bx + bw + 2 > prev.x && by < prev.y + prev.h + 3 && by + bh + 3 > prev.y) {
+          by = Math.max(46, prev.y - bh - 4)
+        }
+      }
+      drawnBubbles.push({ x: bx, y: by, w: bw, h: bh })
+      g.fillStyle = c.fav ? '#ff6fa5' : '#2a2438'
+      g.fillRect(bx - 1, by - 1, bw + 2, bh + 2)
+      g.fillStyle = '#fffdf7'
+      g.fillRect(bx, by, bw, bh)
+      // 小さなしっぽ
+      const tx = Math.max(bx + 3, Math.min(bx + bw - 5, Math.round(top.x)))
+      g.fillStyle = c.fav ? '#ff6fa5' : '#2a2438'
+      g.fillRect(tx - 1, by + bh + 1, 3, 2)
+      g.fillStyle = '#fffdf7'
+      g.fillRect(tx, by + bh, 1, 2)
+      this.text(txt, bx + 4, by + 2, '#2a2438', 9, 'left', true)
+    }
   }
   this.drawBossBar()
   // たまごの残り時間
