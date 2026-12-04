@@ -1,7 +1,7 @@
 /** World.ts から分けた「ui」のメソッド。this は World（World.ts のクラスのつなぎの行から呼ばれる） */
 /** 中身：画面：タップ（pickAt / describe）・ボタン・ショップ・HUD の 文字・render() */
 import * as THREE from 'three'
-import { BUILD_SCALE, ERA_NAME, eraStepScore } from '../eras'
+import { BUILD_SCALE, ERA_NAME, eraNextInfo } from '../eras'
 import { RES, SCENE } from '../psx'
 import { FAMILY_NAME, LOOK_NAME, SPECIES, XP_NEED, familyOf, lookOf, portraitFor, type Care, type EggKind } from '../monsters'
 import { HALF, type Stage } from '../stages'
@@ -162,15 +162,24 @@ export function describe(this: World, p: Pick): { title: string; sub: string; li
       const here = this.stageIndex
       const allies = this.creatures.filter((c) => this.ally(c) && c.state !== 'dead')
       const rings = this.townWalls[here] ?? []
-      lines.push(`じだい：${ERA_NAME[this.townEra()]}・てん ${this.vScore.toFixed(1)}`)
+      const info = eraNextInfo(this.vScore)
+      lines.push(`じだい：${ERA_NAME[info.era]}（${info.era}/9）・★${this.vScore.toFixed(1)}`)
+      if (info.next) {
+        const left = Number.isInteger(info.left) ? `${info.left}` : info.left.toFixed(1)
+        lines.push(`つぎ：${ERA_NAME[info.next]}（あと ${left}てん）`)
+        lines.push('いえ・へや +1 / たてもの +1〜3')
+      } else {
+        lines.push('さいこうの じだいに たっした！')
+      }
       const cd = this.castleData[here] ?? { mats: 0, rooms: 0 }
-      lines.push(`へや ${cd.rooms}・すむ子 ${allies.length}・へい ${rings.length}じゅう`)
+      const outer = rings[rings.length - 1]
+      const wallTxt = outer ? `${rings.length}じゅう（${outer.built}/${this.wallSegs(outer, false).length}）` : 'なし'
+      lines.push(`へや ${cd.rooms}・すむ子 ${allies.length}・へい ${wallTxt}`)
       const wl = this.warLine()
       if (wl) lines.push(wl)
       if (EXTRAS) lines.push(`おふれ：${TOWN_PLAN_NAME[this.townPlan]}`, `　${TOWN_PLAN_DESC[this.townPlan]}`)
       if (cd.rooms < MAX_ROOMS) bars.push(['つぎの へや', cd.mats / roomNeed(cd.rooms + 1), '#c8955a'])
-      const next = eraStepScore(this.vScore)
-      if (next) bars.push(['つぎの じだい', next, '#ffd23f'])
+      if (info.next) bars.push([`つぎ：${ERA_NAME[info.next]}`, info.ratio, '#ffd23f'])
       return { title: this.villageName() || 'まち', sub: 'まちの まんなか', lines, bars, del: EXTRAS ? `おふれ ▸ ${TOWN_PLAN_NAME[TOWN_PLANS[(TOWN_PLANS.indexOf(this.townPlan) + 1) % TOWN_PLANS.length]]}` : null }
     }
   }
@@ -818,16 +827,33 @@ export function drawHud(this: World) {
   this.text(wt, RES.w - cw - 8 - ww / 2, 29, { sun: '#ffe9a8', cloud: '#d8dee8', rain: '#9fd8ff', snow: '#ffffff', ember: '#ffa86b' }[this.weather], 10, 'center')
   }
 
-  // 村の名前と にぎわい、敵軍の知らせ
-  if (this.vLv > 0 && this.banner <= 0 && !lite) {
-    const t = `${this.villageName()} ★${Math.floor(this.vScore)}`
+  // 町の 時代と つぎの 時代までの 進みぐあい（序盤から ずっと 見えるように）
+  let leftY = 27
+  if (this.banner <= 0 && !lite) {
+    const info = eraNextInfo(this.vScore)
+    const head = this.vLv > 0 ? `${this.villageName()}・${ERA_NAME[info.era]}` : `${ERA_NAME[info.era]}`
+    const sc = Number.isInteger(this.vScore) ? `${this.vScore}` : this.vScore.toFixed(1)
+    const t = `${head} ★${sc}`
     g.font = `9px ${FONT}`
     const vw = Math.ceil(g.measureText(t).width) + 10
-    g.fillStyle = 'rgba(10,14,40,0.7)'
-    g.fillRect(6, 27, vw, 14)
-    this.text(t, 11, 29, '#ffe9a8', 9)
+    g.fillStyle = 'rgba(10,14,40,0.72)'
+    g.fillRect(6, leftY, vw, 14)
+    this.text(t, 11, leftY + 2, '#ffe9a8', 9)
+    leftY += 15
+    // 2 行目：つぎの 時代名 + あと何点 + 2px の 進捗バー
+    const leftTxt = Number.isInteger(info.left) ? `${info.left}` : info.left.toFixed(1)
+    const sub = info.next ? `つぎ:${ERA_NAME[info.next]} あと${leftTxt}` : '★ きかいの城 かんせい！'
+    const sw = Math.max(vw, Math.ceil(g.measureText(sub).width) + 10)
+    g.fillStyle = 'rgba(10,14,40,0.72)'
+    g.fillRect(6, leftY, sw, 15)
+    this.text(sub, 11, leftY + 1, info.next ? '#dbe8ff' : '#ffd23f', 9)
+    g.fillStyle = 'rgba(255,255,255,0.16)'
+    g.fillRect(9, leftY + 12, sw - 6, 2)
+    g.fillStyle = info.next ? '#ffd23f' : '#7cf29b'
+    g.fillRect(9, leftY + 12, Math.max(2, Math.round((sw - 6) * info.ratio)), 2)
+    leftY += 16
   }
-  // いまの もくひょう（村の名前の下に 1 行）
+  // いまの もくひょう（時代バーの下に 1 行）
   if (EXTRAS && this.banner <= 0 && this.road.cleared < CHAPTERS.length) {
     const ng = nowGoal(this.road, this.roadState())
     if (ng) {
@@ -840,9 +866,10 @@ export function drawHud(this: World) {
         w = Math.ceil(g.measureText(`もくひょう ${t}`).width) + 10
       }
       g.fillStyle = 'rgba(10,14,40,0.7)'
-      g.fillRect(6, 43, w, 14)
-      this.text('もくひょう', 11, 45, '#9fd8ff', 9)
-      this.text(t, 11 + Math.ceil(g.measureText('もくひょう ').width), 45, '#ffffff', 9)
+      g.fillRect(6, leftY, w, 14)
+      this.text('もくひょう', 11, leftY + 2, '#9fd8ff', 9)
+      this.text(t, 11 + Math.ceil(g.measureText('もくひょう ').width), leftY + 2, '#ffffff', 9)
+      leftY += 16
     }
   }
   // ちゅうもんの列（右がわ・天気の下）
@@ -861,20 +888,23 @@ export function drawHud(this: World) {
     const t = a.phase === 'warn' ? `${nm} せっきん！ ${Math.ceil(a.t)}` : `${nm} のこり ${a.left.length}`
     g.font = `9px ${FONT}`
     const aw = Math.ceil(g.measureText(t).width) + 10
+    const ay = Math.max(59, leftY)
     g.fillStyle = Math.floor(this.time * 3) % 2 ? 'rgba(120,20,30,0.85)' : 'rgba(80,14,24,0.85)'
-    g.fillRect(6, 59, aw, 14)
-    this.text(t, 11, 61, '#ffd0d0', 9)
+    g.fillRect(6, ay, aw, 14)
+    this.text(t, 11, ay + 2, '#ffd0d0', 9)
+    leftY = ay + 16
     const king = a.left.find((c) => c.boss)
     if (a.phase === 'on' && king) {
-      this.text('ノイズの おう', 6, 75, '#ff9a9a', 9)
-      this.bar(6, 87, 96, king.hp / king.maxHp, '#ff4d6d')
+      this.text('ノイズの おう', 6, leftY, '#ff9a9a', 9)
+      this.bar(6, leftY + 12, 96, king.hp / king.maxHp, '#ff4d6d')
+      leftY += 20
     }
   }
   if (this.festival) {
     const t = `おまつり！ ${Math.ceil(this.festival.t)}`
     g.font = `9px ${FONT}`
     const fw = Math.ceil(g.measureText(t).width) + 10
-    const fy = this.army ? 59 : 43
+    const fy = Math.max(43, leftY)
     g.fillStyle = Math.floor(this.time * 3) % 2 ? 'rgba(190,60,120,0.88)' : 'rgba(150,40,100,0.88)'
     g.fillRect(6, fy, fw, 14)
     this.text(t, 11, fy + 2, '#fff0f6', 9)
