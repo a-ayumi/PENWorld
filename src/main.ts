@@ -44,7 +44,7 @@ watchContextLoss(canvas)
 // 色が転びにくい Neutral トーンマッピング（プラスチックの色をそのまま見せる）
 renderer.toneMapping = THREE.NeutralToneMapping
 renderer.shadowMap.enabled = true
-renderer.shadowMap.type = THREE.PCFSoftShadowMap
+renderer.shadowMap.type = THREE.PCFShadowMap
 
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60)

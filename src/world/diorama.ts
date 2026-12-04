@@ -31,6 +31,15 @@ export class DioramaLook {
   private readonly dir = new THREE.Vector3()
   private readonly right = new THREE.Vector3()
   private readonly up = new THREE.Vector3()
+  private readonly tmpT = new THREE.Vector3()
+  private readonly tmpSunPos = new THREE.Vector3()
+  private readonly tmpSunTarget = new THREE.Vector3()
+  private readonly tmpFlat = new THREE.Vector3()
+  private readonly tmpSd = new THREE.Vector3()
+  private readonly tmpClear = new THREE.Color()
+  private backdrops: THREE.Object3D[] = []
+  private readonly hidden: THREE.Object3D[] = []
+  private lastChildren = -1
   private shadowT = 0
   /** 画面の半分の高さ（ワールドの長さ）。ピンチの camZoom を掛ける */
   half = 8
@@ -88,7 +97,7 @@ export class DioramaLook {
     // 格子に 吸わせた 分の ずれ（ドット 1 つ 未満）。仕上げで 絵を その 分 ずらして、ゆっくり 動く 時も なめらかに 見せる
     this.sub.set(tr - Math.round(tr), tu - Math.round(tu))
     const f = target.dot(this.dir)
-    const t = new THREE.Vector3().addScaledVector(this.right, r).addScaledVector(this.up, u).addScaledVector(this.dir, f)
+    const t = this.tmpT.set(0, 0, 0).addScaledVector(this.right, r).addScaledVector(this.up, u).addScaledVector(this.dir, f)
     this.cam.position.copy(t).addScaledVector(this.dir, DIST)
     this.cam.lookAt(t)
   }
@@ -99,10 +108,13 @@ export class DioramaLook {
    */
   render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, hemi: THREE.HemisphereLight, opt: DioramaFrame, out: THREE.WebGLRenderTarget, camera?: THREE.PerspectiveCamera) {
     const cam: THREE.Camera = camera ?? this.cam
-    // 0.5 秒ごとに、影を落とす・受ける物を決めなおす（スプライトと半透明は落とさない）
-    if ((this.shadowT -= opt.dt) <= 0) {
+    // 0.5 秒ごと（またはシーン直下の数が変わった時）に、影と背景（backdrop）をまとめて調べなおす
+    if ((this.shadowT -= opt.dt) <= 0 || scene.children.length !== this.lastChildren) {
       this.shadowT = 0.5
+      this.lastChildren = scene.children.length
+      this.backdrops.length = 0
       scene.traverse((o) => {
+        if (o.userData.backdrop) this.backdrops.push(o)
         const m = o as THREE.Mesh
         if (!m.isMesh) return
         const mat = m.material as THREE.Material
@@ -111,21 +123,23 @@ export class DioramaLook {
         m.receiveShadow = solid || Array.isArray(mat)
       })
     }
-    const hidden: THREE.Object3D[] = []
-    scene.traverse((o) => {
-      if (o.userData.backdrop && o.visible) {
+    const hidden = this.hidden
+    hidden.length = 0
+    for (let i = 0; i < this.backdrops.length; i++) {
+      const o = this.backdrops[i]
+      if (o.visible) {
         o.visible = false
         hidden.push(o)
       }
-    })
+    }
     const fog = scene.fog
     scene.fog = null
-    const sunPos = sun.position.clone()
-    const sunTarget = sun.target.position.clone()
+    this.tmpSunPos.copy(sun.position)
+    this.tmpSunTarget.copy(sun.target.position)
     const cast = sun.castShadow
     // 太陽は画面の左上・少し奥から：影が長く、画面の右下（手前）へ落ちる（物のうしろに隠れない）
-    const flat = new THREE.Vector3(this.dir.x, 0, this.dir.z).normalize()
-    const sd = this.right.clone().multiplyScalar(-1).addScaledVector(flat, -0.35).setY(0)
+    const flat = this.tmpFlat.set(this.dir.x, 0, this.dir.z).normalize()
+    const sd = this.tmpSd.copy(this.right).multiplyScalar(-1).addScaledVector(flat, -0.35).setY(0)
     sd.normalize().multiplyScalar(Math.cos(SUN_ELEV)).setY(Math.sin(SUN_ELEV))
     sun.target.position.copy(opt.focus)
     sun.position.copy(opt.focus).addScaledVector(sd, 40)
@@ -159,7 +173,7 @@ export class DioramaLook {
     toonU.uSunLum.value = Math.max(0.05, sun.intensity * (sun.color.r * 0.3 + sun.color.g * 0.59 + sun.color.b * 0.11))
 
     const prev = renderer.getRenderTarget()
-    const clear = renderer.getClearColor(new THREE.Color())
+    const clear = renderer.getClearColor(this.tmpClear)
     const alpha = renderer.getClearAlpha()
     renderer.setClearColor('#000000', 1)
     renderer.setRenderTarget(this.rt)
@@ -190,12 +204,12 @@ export class DioramaLook {
     toonU.uPat.value = 0
     sun.intensity = sunI
     hemi.intensity = hemiI
-    sun.position.copy(sunPos)
-    sun.target.position.copy(sunTarget)
+    sun.position.copy(this.tmpSunPos)
+    sun.target.position.copy(this.tmpSunTarget)
     sun.target.updateMatrixWorld()
     sun.castShadow = cast
     scene.fog = fog
-    for (const o of hidden) o.visible = true
+    for (let i = 0; i < hidden.length; i++) hidden[i].visible = true
   }
 
   dispose() {
