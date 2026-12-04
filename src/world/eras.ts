@@ -36,6 +36,16 @@ export function eraStep(score: number) {
 export function eraOf(step: number, _path?: EraPath): Era {
   return Math.min(9, Math.max(1, step)) as Era
 }
+/** 進捗表示用：いまの時代・つぎの時代・残り点数・進みぐあい（0〜1） */
+export function eraNextInfo(score: number): { era: Era; next: Era | null; ratio: number; need: number | null; left: number } {
+  const step = eraStep(score)
+  const era = eraOf(step)
+  if (step >= STEP_SCORE.length) return { era, next: null, ratio: 1, need: null, left: 0 }
+  const lo = STEP_SCORE[step - 1] ?? 0
+  const hi = STEP_SCORE[step]
+  const ratio = Math.max(0, Math.min(1, (score - lo) / Math.max(0.01, hi - lo)))
+  return { era, next: eraOf(step + 1), ratio, need: hi, left: Math.max(0, Math.ceil((hi - score) * 10) / 10) }
+}
 /** 時代ごとの 建物の 色（いど・ふうしゃ・いちば など、形は 共通の 建物に つかう）。水の 色は ステージの まま */
 export const ERA_STYLE: Record<Era, { wall: string; stone: string; roof: string; accent: string }> = {
   1: { wall: '#8a6038', stone: '#9a9488', roof: '#c9a850', accent: '#ffd23f' },
