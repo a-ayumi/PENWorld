@@ -49,16 +49,38 @@ export function update(this: World, dt: number) {
   // たべものが落ちる / 実る（植えた木が多いほどよく落ちる）
   const harvest = this.season === 'autumn' ? 1.5 : 1 // しゅうかくまつり：実りが 1.5 倍
   this.foodT += dt * (this.weather === 'rain' ? 1.8 : 1) * harvest
-  const trees = this.items.filter((it) => it.stage === this.stageIndex && it.kind === 'sapling' && it.grow >= 1).length
-  const beds = this.items.filter((it) => it.stage === this.stageIndex && it.kind === 'flowerbed').length
+  let trees = 0
+  let beds = 0
+  for (let i = 0; i < this.items.length; i++) {
+    const it = this.items[i]
+    if (it.stage !== this.stageIndex) continue
+    if (it.kind === 'sapling' && it.grow >= 1) trees++
+    else if (it.kind === 'flowerbed') beds++
+  }
   // なかまが ふえると 実りも ふえる（1 匹 1 分に 1 こ ほど 食べる）
-  const mouths = this.creatures.filter((c) => this.ally(c)).length
+  let mouths = 0
+  let shadowCount = 0
+  for (let i = 0; i < this.creatures.length; i++) {
+    const c = this.creatures[i]
+    if (this.ally(c)) mouths++
+    if (c.sp.habit === 'night' && c.state !== 'dead') shadowCount++
+  }
   const foodCap = Math.floor((5 + trees + beds + mouths / 2) * harvest)
   const foodEvery = 7 / (1 + trees * 0.3 + beds * 0.2 + Math.max(0, mouths - 3) * 0.08) / (this.townPlan === 'harvest' ? 1.25 : 1)
   if (this.foodT > foodEvery && this.foods.length >= foodCap) {
     // いっぱいの 時は、町から とおくて だれも 食べに いかない 物を 1 つ かたづける
     const t = this.townCenter()
-    const far = this.foods.filter((f) => f.landed && !f.taken && Math.hypot(f.x - t.x, f.z - t.z) > 22).sort((a, b) => Math.hypot(b.x - t.x, b.z - t.z) - Math.hypot(a.x - t.x, a.z - t.z))[0]
+    let far: (typeof this.foods)[number] | null = null
+    let farD = 22
+    for (let i = 0; i < this.foods.length; i++) {
+      const f = this.foods[i]
+      if (!f.landed || f.taken) continue
+      const d = Math.hypot(f.x - t.x, f.z - t.z)
+      if (d > farD) {
+        farD = d
+        far = f
+      }
+    }
     if (far) this.removeFood(far)
   }
   if (this.foodT > foodEvery && this.foods.length < foodCap) {
@@ -84,10 +106,11 @@ export function update(this: World, dt: number) {
     f.mesh.rotation.y += dt * 1.5
   }
 
-  for (const r of [...this.respawn]) {
+  for (let i = this.respawn.length - 1; i >= 0; i--) {
+    const r = this.respawn[i]
     r.t -= dt
     if (r.t <= 0) {
-      this.respawn.splice(this.respawn.indexOf(r), 1)
+      this.respawn.splice(i, 1)
       const p = this.farPos(7)
       this.spawn(r.id, 'wild', p.x, p.z)
     }
@@ -95,15 +118,19 @@ export function update(this: World, dt: number) {
 
   // 夜だけ出てくる敵
   this.nightSpawnT -= dt
-  const shadows = this.creatures.filter((c) => c.sp.habit === 'night' && c.state !== 'dead')
-  if (this.night > 0.6 && this.nightSpawnT <= 0 && shadows.length < (this.stage.shadows ?? 2)) {
+  if (this.night > 0.6 && this.nightSpawnT <= 0 && shadowCount < (this.stage.shadows ?? 2)) {
     this.nightSpawnT = this.stage.shadows ? 14 : 25
     const q = this.freePos(6)
     const dark = enemyFor('yamikage', this.stageIndex)
     this.spawn(dark, 'wild', q.x, q.z)
-    if (shadows.length === 0) this.say(`くらやみから ${SPECIES[dark].name}が あらわれた…`)
+    if (shadowCount === 0) this.say(`くらやみから ${SPECIES[dark].name}が あらわれた…`)
   }
-  if (this.night < 0.3) for (const c of shadows) this.setState(c, 'dead', 0.8)
+  if (this.night < 0.3 && shadowCount > 0) {
+    for (let i = 0; i < this.creatures.length; i++) {
+      const c = this.creatures[i]
+      if (c.sp.habit === 'night' && c.state !== 'dead') this.setState(c, 'dead', 0.8)
+    }
+  }
 
   for (const c of [...this.creatures]) this.updateCreature(c, dt)
   this.updateSkills(dt)
