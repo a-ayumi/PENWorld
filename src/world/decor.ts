@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeByColor } from './eras'
 import { psx } from './psx'
 import { rng } from './textures'
 import type { NavGrid } from './nav'
@@ -28,20 +29,24 @@ let M: {
   leaf: THREE.Material; glow: THREE.Material; fl: THREE.Material[]
   brass: THREE.Material; red: THREE.Material; fire: THREE.Material; water: THREE.Material; crystal: THREE.Material
 } | null = null
+const shared = <T extends THREE.Material>(mat: T): T => {
+  mat.userData.shared = true
+  return mat
+}
 const mats = () =>
   (M ??= {
-    stone: psx(new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), { snow: true }),
-    wood: psx(new THREE.MeshLambertMaterial({ color: '#8a6a44', flatShading: true }), { snow: true }),
-    dark: psx(new THREE.MeshLambertMaterial({ color: '#4a3a30', flatShading: true })),
-    band: psx(new THREE.MeshLambertMaterial({ color: '#3c4048', flatShading: true })),
-    leaf: psx(new THREE.MeshLambertMaterial({ color: '#4c7a36', flatShading: true })),
-    glow: psx(new THREE.MeshBasicMaterial({ color: '#ffd68a' })),
-    fl: ['#e86a5a', '#ffd86a', '#cdb8ea', '#f4f0e8'].map((c) => psx(new THREE.MeshLambertMaterial({ color: c, flatShading: true }))),
-    brass: psx(new THREE.MeshLambertMaterial({ color: '#c9a44a', flatShading: true })),
-    red: psx(new THREE.MeshLambertMaterial({ color: '#d84a4a', flatShading: true })),
-    fire: psx(new THREE.MeshBasicMaterial({ color: '#ff9640' })),
-    water: psx(new THREE.MeshBasicMaterial({ color: '#4fb8e8' })),
-    crystal: psx(new THREE.MeshBasicMaterial({ color: '#b48cff' })),
+    stone: shared(psx(new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), { snow: true })),
+    wood: shared(psx(new THREE.MeshLambertMaterial({ color: '#8a6a44', flatShading: true }), { snow: true })),
+    dark: shared(psx(new THREE.MeshLambertMaterial({ color: '#4a3a30', flatShading: true }))),
+    band: shared(psx(new THREE.MeshLambertMaterial({ color: '#3c4048', flatShading: true }))),
+    leaf: shared(psx(new THREE.MeshLambertMaterial({ color: '#4c7a36', flatShading: true }))),
+    glow: shared(psx(new THREE.MeshBasicMaterial({ color: '#ffd68a' }))),
+    fl: ['#e86a5a', '#ffd86a', '#cdb8ea', '#f4f0e8'].map((c) => shared(psx(new THREE.MeshLambertMaterial({ color: c, flatShading: true })))),
+    brass: shared(psx(new THREE.MeshLambertMaterial({ color: '#c9a44a', flatShading: true }))),
+    red: shared(psx(new THREE.MeshLambertMaterial({ color: '#d84a4a', flatShading: true }))),
+    fire: shared(psx(new THREE.MeshBasicMaterial({ color: '#ff9640' }))),
+    water: shared(psx(new THREE.MeshBasicMaterial({ color: '#4fb8e8' }))),
+    crystal: shared(psx(new THREE.MeshBasicMaterial({ color: '#b48cff' }))),
   })
 
 const box = (w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0) => {
@@ -245,6 +250,7 @@ export function buildDecor(inp: DecorInput): THREE.Group {
   // 街灯の 場所（World が 夜の 光だまりに 使う）
   const lamps: { x: number; y: number; z: number }[] = []
   const fams = inp.families?.length ? inp.families : []
+  const props = new THREE.Group()
   for (const n of nodes) {
     if (!n.house) continue
     const r = rng(Math.round(n.x * 97 + n.z * 57) + 11)
@@ -269,7 +275,7 @@ export function buildDecor(inp: DecorInput): THREE.Group {
       p.position.set(x, heightAt(x, z), z)
       // さくは 家に そわせる・ほかは 少し まわす
       p.rotation.y = !useFam && k === 5 ? a + Math.PI / 2 : r() * 0.8 - 0.4
-      group.add(p)
+      props.add(p)
       placed.push({ x, z })
       if (!useFam && k === 0) lamps.push({ x, y: heightAt(x, z) + 1.15, z })
       done++
@@ -290,10 +296,15 @@ export function buildDecor(inp: DecorInput): THREE.Group {
       if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < 0.4)) continue
       const p = prop(r() < 0.45 ? 6 : 7, r)
       p.position.set(x, heightAt(x, z), z)
-      group.add(p)
+      props.add(p)
       placed.push({ x, z })
       done++
     }
+  }
+  // 小物・花・草は 材質ごとに まとめて 描く 回数を へらす（もとの 形は すてる）
+  if (props.children.length) {
+    group.add(mergeByColor(props))
+    props.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
   }
   group.userData.lamps = lamps
   return group

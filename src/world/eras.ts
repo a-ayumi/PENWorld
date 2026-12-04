@@ -1262,33 +1262,59 @@ export function eraGate(era: Era, ctx: EraCtx, wear: Wear, w: number, seed: numb
 }
 
 /** 色ごとに 形を まとめる（たくさんの 区切りを 1 つの 輪に する時。名前つきは まとめない） */
-export function mergeByColor(root: THREE.Object3D): THREE.Group {
+export function mergeByColor(root: THREE.Object3D, join: string[] = ['lit', 'snow']): THREE.Group {
   root.updateMatrixWorld(true)
   const by = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[] }>()
+  const joined = new Map<string, { name: string; mat: THREE.Material; geos: THREE.BufferGeometry[] }>()
   const keep: THREE.Object3D[] = []
+  const keyOf = (mat: THREE.Material) => {
+    const m = mat as THREE.MeshLambertMaterial
+    return [m.type, m.color?.getHexString() ?? '', m.map?.uuid ?? '', m.transparent, m.opacity, m.side].join('|')
+  }
   root.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh) return
+    if (o.name && join.includes(o.name) && !o.children.length && !Array.isArray(m.material)) {
+      const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(o.matrixWorld)
+      for (const a of Object.keys(geo.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') geo.deleteAttribute(a)
+      if (!geo.attributes.normal) geo.computeVertexNormals()
+      const k = o.name + '#' + keyOf(m.material)
+      const e = joined.get(k)
+      if (e) e.geos.push(geo)
+      else joined.set(k, { name: o.name, mat: m.material, geos: [geo] })
+      return
+    }
     if (o.name || Array.isArray(m.material)) {
       keep.push(o)
       return
     }
-    const mat = m.material as THREE.MeshLambertMaterial
-    const key = mat.type + (mat.color ? mat.color.getHexString() : '') + (mat.map ? 'm' : '')
+    const key = keyOf(m.material)
     const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(o.matrixWorld)
     for (const a of Object.keys(geo.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') geo.deleteAttribute(a)
+    if (!geo.attributes.normal) geo.computeVertexNormals()
     const e = by.get(key)
     if (e) e.geos.push(geo)
-    else by.set(key, { mat, geos: [geo] })
+    else by.set(key, { mat: m.material, geos: [geo] })
   })
   const out = new THREE.Group()
   for (const { mat, geos } of by.values()) {
+    if (geos.some((g) => !g.attributes.uv)) for (const g of geos) g.deleteAttribute('uv')
     const merged = mergeGeometries(geos)
     for (const g of geos) g.dispose()
     if (merged) out.add(new THREE.Mesh(merged, mat))
   }
+  for (const { name, mat, geos } of joined.values()) {
+    if (geos.some((g) => !g.attributes.uv)) for (const g of geos) g.deleteAttribute('uv')
+    const merged = mergeGeometries(geos)
+    for (const g of geos) g.dispose()
+    if (!merged) continue
+    const mesh = new THREE.Mesh(merged, mat)
+    mesh.name = name
+    out.add(mesh)
+  }
   const used = new Set<THREE.Material>()
   for (const { mat } of by.values()) used.add(mat)
+  for (const { mat } of joined.values()) used.add(mat)
   for (const o of keep) {
     const m = o as THREE.Mesh
     const n = new THREE.Mesh(m.geometry.clone().applyMatrix4(o.matrixWorld), m.material)
@@ -1378,7 +1404,8 @@ export function mergeStatic(root: THREE.Object3D, join: string[] = ['lit', 'snow
       if (ch.name && join.includes(ch.name) && jm.isMesh && !ch.children.length && !Array.isArray(jm.material)) {
         const geo = (jm.geometry.index ? jm.geometry.toNonIndexed() : jm.geometry.clone()).applyMatrix4(rel(ch))
         for (const a of Object.keys(geo.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') geo.deleteAttribute(a)
-        const k = ch.name + '#' + jm.material.uuid
+        if (!geo.attributes.normal) geo.computeVertexNormals()
+        const k = ch.name + '#' + keyOf(jm.material)
         const e = joined.get(k)
         if (e) e.geos.push(geo)
         else joined.set(k, { name: ch.name, mat: jm.material, geos: [geo] })
@@ -1409,32 +1436,48 @@ export function mergeStatic(root: THREE.Object3D, join: string[] = ['lit', 'snow
   }
   walk(root)
   const out = new THREE.Group()
+  const used = new Set<THREE.Material>()
   for (const { mat, geos } of by.values()) {
     // uv の ある 形と ない 形が まざると まとめられないので、そろえる
     if (geos.some((g) => !g.attributes.uv)) for (const g of geos) g.deleteAttribute('uv')
     const merged = mergeGeometries(geos)
     for (const g of geos) g.dispose()
-    if (merged) out.add(new THREE.Mesh(merged, mat))
+    if (merged) {
+      out.add(new THREE.Mesh(merged, mat))
+      used.add(mat)
+    }
   }
   for (const { name, mat, geos } of joined.values()) {
     if (geos.some((g) => !g.attributes.uv)) for (const g of geos) g.deleteAttribute('uv')
     const merged = mergeGeometries(geos)
     for (const g of geos) g.dispose()
     if (!merged) continue
-    const mesh = new THREE.Mesh(merged, mat)
+    const useMat = mat.userData.shared ? mat.clone() : mat
+    const mesh = new THREE.Mesh(merged, useMat)
     mesh.name = name
     out.add(mesh)
+    used.add(useMat)
   }
   for (const { o, m } of keep) {
     o.removeFromParent()
     m.decompose(o.position, o.quaternion, o.scale)
     out.add(o)
+    o.traverse((q) => {
+      const qm = (q as THREE.Mesh).material
+      for (const x of Array.isArray(qm) ? qm : qm ? [qm] : []) used.add(x)
+    })
   }
   out.userData = { ...root.userData }
   out.position.copy(root.position)
   out.quaternion.copy(root.quaternion)
   out.scale.copy(root.scale)
-  // もとの 形（まとめた 分）は すてる
-  root.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
+  // もとの 形と、まとめて いらなく なった 材質（使い回し 以外）は すてる
+  root.traverse((o) => {
+    const m = o as THREE.Mesh
+    m.geometry?.dispose()
+    for (const x of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) {
+      if (!used.has(x) && !x.userData.shared) x.dispose()
+    }
+  })
   return out
 }
