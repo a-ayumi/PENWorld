@@ -1264,7 +1264,8 @@ export function updateAge(this: World, dt: number) {
     for (const c of [...this.creatures]) {
       if (c === this.pet || c.state === 'dead') continue
       if (c.life > 0 && !this.noAging) {
-        c.age += step
+        c.age += step * (c.fav ? 0.65 : 1)
+        if (c.fav && c.hp < c.maxHp) c.hp = Math.min(c.maxHp, c.hp + step * 0.4)
         if (c.age >= c.life && c.grow === 0 && c.state !== 'fight' && !c.evo) this.retireFriend(c)
       }
     }

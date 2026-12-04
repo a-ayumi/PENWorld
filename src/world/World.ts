@@ -114,6 +114,10 @@ export interface Creature {
   garrison?: number
   /** ニックネーム（なかまと ペット。セーブする） */
   nick?: string
+  /** おきにいり（推し・セーブする）：長生き＆目印つき */
+  fav?: boolean
+  /** 住民どうしの ふきだし会話（セーブしない） */
+  chat?: { text: string; start: number; until: number }
   tendTo: Struct | null
   /** あそびば（frolic）の場所 / おまつり（dance）の輪の角度と半径 */
   spot: Struct | null
@@ -769,6 +773,8 @@ export class World {
   updateCreature = Up.updateCreature
   faceOf = Up.faceOf
   burst = Up.burst
+  chatT = 4
+  updateChats = Up.updateChats
   updateFx = Up.updateFx
   updateCamera = Up.updateCamera
   zoomBy = Up.zoomBy

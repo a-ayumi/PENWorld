@@ -10,6 +10,7 @@ import { STRUCTS } from '../structures'
 import { ITEM_SPEC, slidePath } from '../items'
 import { DINER_MAX, keepRadius, roomNeed } from './village'
 import { SHOP, catIndexes, catOf, shopTap } from '../shop'
+import { pickChatPair } from '../chat'
 import type { World } from '../World'
 import { EXTRAS, Creature, FOODS, CARE_NAME, FX_SHEETS, CAM_OFF, HOUSE_STEPS, MAX_FRIENDS } from '../World'
 
@@ -174,6 +175,7 @@ export function update(this: World, dt: number) {
     this.paths.rebuild(this.scene, this.stage.heightAt, (x, z) => obs.some((o) => Math.hypot(o.x - x, o.z - z) < o.r * 0.9))
   }
   this.tryBreed(dt)
+  this.updateChats(dt)
   this.updateFx(dt)
   this.updateSecretFx(dt)
   this.updateCamera(dt)
@@ -1466,4 +1468,58 @@ export function updateLightPools(this: World, dt: number) {
     const target = (l.userData.on ?? 0) * want * 5 * (0.92 + 0.08 * Math.sin(this.time * 7 + i * 1.7))
     l.intensity += (target - l.intensity) * Math.min(1, dt * 3)
   })
+}
+
+/** 住民どうしの ふきだし会話：数秒ごとに カメラ付近の 近い なかま 2 匹で 短い 掛け合いを 始める */
+export function updateChats(this: World, dt: number) {
+  this.chatT -= dt
+  if (this.chatT > 0) return
+  this.chatT = 4.5 + Math.random() * 4.5
+  const now = this.time
+  // すでに ふきだしが 出ている 間は 増やさない（最大 1 ペア = 2 個まで）
+  for (let i = 0; i < this.creatures.length; i++) {
+    const c = this.creatures[i]
+    if (c.chat && c.chat.until > now) return
+  }
+  const lx = this.look.x
+  const lz = this.look.z
+  const cand: Creature[] = []
+  for (let i = 0; i < this.creatures.length; i++) {
+    const c = this.creatures[i]
+    if (!this.ally(c) || c.state === 'dead' || c.state === 'fight' || c.state === 'sleep' || c.inside) continue
+    if (Math.hypot(c.x - lx, c.z - lz) < 14) cand.push(c)
+  }
+  if (cand.length < 2) return
+  // 近い 2 匹を さがす（推しが いれば 少し 優先）
+  let bestA: Creature | null = null
+  let bestB: Creature | null = null
+  let bestD = 3.2
+  for (let i = 0; i < cand.length; i++) {
+    for (let j = i + 1; j < cand.length; j++) {
+      const a = cand[i]
+      const b = cand[j]
+      const d = Math.hypot(a.x - b.x, a.z - b.z)
+      const score = d - (a.fav || b.fav ? 0.6 : 0)
+      if (d < 3.2 && score < bestD) {
+        bestD = score
+        bestA = a
+        bestB = b
+      }
+    }
+  }
+  if (!bestA || !bestB) return
+  const [lineA, lineB] = pickChatPair({
+    weather: this.weather,
+    night: this.night > 0.5,
+    festival: !!this.festival,
+    era: this.townEra(),
+    roleA: bestA.role,
+    roleB: bestB.role,
+    fav: !!(bestA.fav || bestB.fav),
+  })
+  bestA.chat = { text: lineA, start: now, until: now + 3.4 }
+  bestB.chat = { text: lineB, start: now + 1.1, until: now + 4.5 }
+  if ((bestA.fav || bestB.fav) && Math.random() < 0.4) {
+    this.say(`♥ ${this.nm(bestA)}「${lineA}」`)
+  }
 }
