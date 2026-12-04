@@ -776,7 +776,7 @@ export function mountStruct(this: World, b: Struct) {
   const spec = STRUCTS[b.kind]
   const p = Math.min(1, b.mats / spec.need)
   const ctx = {
-    lam: (c: string, m?: THREE.Texture) => this.lam(c, m ? { map: m } : {}),
+    lam: (c: string, m?: THREE.Texture) => (m ? this.lam(c, { map: m }) : this.sharedLam(c)),
     basic: (c: string) => new THREE.MeshBasicMaterial({ color: c }),
     rock: this.rock(),
     bark: this.bark(),
@@ -1463,7 +1463,7 @@ export function mountWalls(this: World) {
       if (wSeg < 2) this.wallObs.push({ x: sg.x, z: sg.z, r: 0.55 * BUILD_SCALE * (se >= 4 ? 1 : 0.8), water: false })
       // 区切り 6 つごとに 小さな 塔
       if (sg.i % 6 === 0 && se >= 4) {
-        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, WALL_H[se] + 0.6, 10), this.lam(se === 6 ? '#f2f0e8' : se === 7 ? '#a05a44' : se === 9 ? '#4a6078' : '#9aa0aa'))
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, WALL_H[se] + 0.6, 10), this.sharedLam(se === 6 ? '#f2f0e8' : se === 7 ? '#a05a44' : se === 9 ? '#4a6078' : '#9aa0aa'))
         t.scale.setScalar(BUILD_SCALE)
         t.position.set(sg.x, h(sg.x, sg.z) + ((WALL_H[se] + 0.6) / 2) * BUILD_SCALE * (wSeg === 2 ? 0.5 : 1) - 0.05, sg.z)
         if (wSeg === 2) t.scale.y *= 0.5
