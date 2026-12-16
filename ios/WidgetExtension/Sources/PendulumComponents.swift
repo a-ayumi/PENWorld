@@ -292,18 +292,20 @@ struct PendulumLCDWindow: View {
                 walkingMonsterArea(size: geo.size, pose: pose)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 5))
-        .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.black.opacity(0.78), lineWidth: 3))
-        .padding(4)
+        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.black.opacity(0.84), lineWidth: 2.5))
+        .padding(3.5)
         .background(
             LinearGradient(
                 colors: [PendulumTheme.frameOrange, PendulumTheme.frameOrangeDark],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ),
-            in: RoundedRectangle(cornerRadius: 9)
+            in: RoundedRectangle(cornerRadius: 7)
         )
-        .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.black.opacity(0.55), lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(0.62), lineWidth: 1.2))
+        .padding(compact ? 4.5 : 6)
+        .background(PendulumCageFrame(compact: compact))
     }
 
     private var topIconBar: some View {
@@ -359,15 +361,22 @@ struct PendulumLCDWindow: View {
 
     @ViewBuilder
     private func petSpriteLCD(size: CGFloat, pose: PulsarWalkPose) -> some View {
+        let bundledName = pose.useWalkFrame ? "monster_walk" : "monster_idle"
         let baseKey = snapshot.primaryPet?.sprite ?? ""
         let walkKey = "\(baseKey):walk"
-        let chosenData: Data? = if pose.useWalkFrame, let walkData = store.loadSpriteData(for: walkKey) {
-            walkData
+        let uiImage: UIImage? = if let url = Bundle.main.url(forResource: bundledName, withExtension: "png"),
+                                   let bundled = UIImage(contentsOfFile: url.path)
+        {
+            bundled
+        } else if pose.useWalkFrame, let walkData = store.loadSpriteData(for: walkKey), let img = UIImage(data: walkData) {
+            img
+        } else if let idleData = store.loadSpriteData(for: baseKey), let img = UIImage(data: idleData) {
+            img
         } else {
-            store.loadSpriteData(for: baseKey)
+            nil
         }
 
-        if let spriteData = chosenData, let uiImg = UIImage(data: spriteData) {
+        if let uiImg = uiImage {
             ZStack {
                 Image(uiImage: uiImg)
                     .renderingMode(.template)
@@ -392,40 +401,97 @@ struct PendulumLCDWindow: View {
     }
 }
 
-/// 実機ペンデュラムと同じ単色マットラバーの物理ボタン（A / B / C）
+/// ペンデュラム特有の段差ケージ状液晶フレーム（四隅ラグ・側面リブ・ノッチ）
+struct PendulumCageFrame: View {
+    let compact: Bool
+
+    var body: some View {
+        Canvas { ctx, size in
+            let rect = CGRect(origin: .zero, size: size)
+            let outer = Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: compact ? 8 : 10)
+            ctx.fill(outer, with: .color(PendulumTheme.cageMetal))
+            ctx.stroke(outer, with: .color(Color.black.opacity(0.68)), lineWidth: 1.2)
+
+            // 上辺・左辺のハイライトと下辺・右辺の段差シャドウ
+            let innerRim = rect.insetBy(dx: 2, dy: 2)
+            ctx.stroke(
+                Path(roundedRect: innerRim, cornerRadius: compact ? 6.5 : 8.5),
+                with: .color(Color.white.opacity(0.45)),
+                lineWidth: 0.9
+            )
+
+            // 四隅の強化ケージラグ（ペンデュラム特有の張り出し角ブロック）
+            let lugLen: CGFloat = compact ? 14 : 20
+            let lugThick: CGFloat = compact ? 3.5 : 4.5
+            let corners: [CGRect] = [
+                CGRect(x: 1.5, y: 1.5, width: lugLen, height: lugThick),
+                CGRect(x: 1.5, y: 1.5, width: lugThick, height: lugLen),
+                CGRect(x: size.width - lugLen - 1.5, y: 1.5, width: lugLen, height: lugThick),
+                CGRect(x: size.width - lugThick - 1.5, y: 1.5, width: lugThick, height: lugLen),
+                CGRect(x: 1.5, y: size.height - lugThick - 1.5, width: lugLen, height: lugThick),
+                CGRect(x: 1.5, y: size.height - lugLen - 1.5, width: lugThick, height: lugLen),
+                CGRect(x: size.width - lugLen - 1.5, y: size.height - lugThick - 1.5, width: lugLen, height: lugThick),
+                CGRect(x: size.width - lugThick - 1.5, y: size.height - lugLen - 1.5, width: lugThick, height: lugLen),
+            ]
+            for lug in corners {
+                ctx.fill(Path(lug), with: .color(Color.white.opacity(0.32)))
+            }
+
+            // 上下辺のケージスリット（メカ的な凹みノッチ）
+            let notchW: CGFloat = compact ? 10 : 14
+            let notchH: CGFloat = compact ? 2.2 : 2.8
+            let xPositions = [size.width * 0.30, size.width * 0.70]
+            for xCenter in xPositions {
+                let topNotch = CGRect(x: xCenter - notchW / 2, y: 1.4, width: notchW, height: notchH)
+                let botNotch = CGRect(x: xCenter - notchW / 2, y: size.height - notchH - 1.4, width: notchW, height: notchH)
+                ctx.fill(Path(topNotch), with: .color(Color.black.opacity(0.42)))
+                ctx.fill(Path(botNotch), with: .color(Color.black.opacity(0.42)))
+            }
+
+            // 左右辺の中央ケージグリップノッチ
+            let sideNotchH: CGFloat = compact ? 12 : 18
+            let sideY = (size.height - sideNotchH) / 2
+            ctx.fill(
+                Path(CGRect(x: 1.4, y: sideY, width: notchH, height: sideNotchH)),
+                with: .color(Color.black.opacity(0.42))
+            )
+            ctx.fill(
+                Path(CGRect(x: size.width - notchH - 1.4, y: sideY, width: notchH, height: sideNotchH)),
+                with: .color(Color.black.opacity(0.42))
+            )
+        }
+    }
+}
+
+/// 実機ペンデュラムと同じ単色マットラバーの物理ボタン（文字刻印なし）
 struct PendulumPhysicalButton<I: AppIntent>: View {
     let intent: I
-    let letter: String
+    let actionLabel: String
     let size: CGFloat
 
     var body: some View {
         Button(intent: intent) {
-            HStack(spacing: 4) {
-                ZStack {
-                    Circle()
-                        .fill(Color.black.opacity(0.52))
-                        .frame(width: size + 6, height: size + 6)
-                        .overlay(Circle().stroke(PendulumTheme.cageMetal.opacity(0.28), lineWidth: 0.9))
+            ZStack {
+                Circle()
+                    .fill(Color.black.opacity(0.55))
+                    .frame(width: size + 6, height: size + 6)
+                    .overlay(Circle().stroke(PendulumTheme.cageMetal.opacity(0.32), lineWidth: 0.9))
 
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [PendulumTheme.rubberTop, PendulumTheme.rubberBottom],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [PendulumTheme.rubberTop, PendulumTheme.rubberBottom],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
                         )
-                        .frame(width: size, height: size)
-                        .overlay(Circle().stroke(Color.black.opacity(0.75), lineWidth: 1.2))
-                        .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.8).padding(1.5))
-                        .shadow(color: .black.opacity(0.5), radius: 1.5, x: 0, y: 1.5)
-                }
-
-                Text(letter)
-                    .font(.system(size: max(8, size * 0.34), weight: .black, design: .monospaced))
-                    .foregroundStyle(PendulumTheme.cageMetal.opacity(0.85))
+                    )
+                    .frame(width: size, height: size)
+                    .overlay(Circle().stroke(Color.black.opacity(0.78), lineWidth: 1.2))
+                    .overlay(Circle().stroke(Color.white.opacity(0.20), lineWidth: 0.8).padding(1.5))
+                    .shadow(color: .black.opacity(0.5), radius: 1.5, x: 0, y: 1.5)
             }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(actionLabel)
     }
 }

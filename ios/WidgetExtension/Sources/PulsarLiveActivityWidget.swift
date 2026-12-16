@@ -10,130 +10,89 @@ struct PulsarLiveActivityWidget: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PulsarLiveActivityAttributes.self) { context in
-            VStack(spacing: 8) {
-                liveLCDStrip(state: context.state, height: 74)
-                HStack(spacing: 20) {
-                    PendulumPhysicalButton(intent: FeedPetIntent(), letter: "A", size: 26)
-                    PendulumPhysicalButton(intent: TrainPetIntent(), letter: "B", size: 26)
-                    PendulumPhysicalButton(intent: CleanPetIntent(), letter: "C", size: 26)
+            // ロック画面：枠なしで黒い背景の上にドット絵モンスター＋A/B/C
+            HStack(spacing: 16) {
+                walkingMonster(state: context.state, size: 52, travelWidth: 56)
+                Spacer()
+                HStack(spacing: 14) {
+                    PendulumPhysicalButton(intent: FeedPetIntent(), actionLabel: "ごはん", size: 26)
+                    PendulumPhysicalButton(intent: TrainPetIntent(), actionLabel: "とっくん", size: 26)
+                    PendulumPhysicalButton(intent: CleanPetIntent(), actionLabel: "おそうじ", size: 26)
                 }
             }
-            .padding(12)
-            .activityBackgroundTint(PendulumTheme.shellBottom)
-            .activitySystemActionForegroundColor(PendulumTheme.frameOrange)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .activityBackgroundTint(.black)
             .widgetURL(PulsarConstants.deepLinkURL)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    Text("PENDULUM")
-                        .font(.system(size: 9, weight: .black, design: .monospaced))
-                        .tracking(1.4)
-                        .foregroundStyle(PendulumTheme.cageMetal)
-                        .padding(.leading, 6)
-                }
-
-                DynamicIslandExpandedRegion(.trailing) {
-                    Text("P:\(context.state.power)")
-                        .font(.system(size: 10, weight: .black, design: .monospaced))
-                        .foregroundStyle(PendulumTheme.frameOrange)
-                        .padding(.trailing, 6)
+                DynamicIslandExpandedRegion(.center) {
+                    walkingMonster(state: context.state, size: 54, travelWidth: 160)
                 }
 
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 8) {
-                        liveLCDStrip(state: context.state, height: 66)
-                        HStack(spacing: 22) {
-                            PendulumPhysicalButton(intent: FeedPetIntent(), letter: "A", size: 24)
-                            PendulumPhysicalButton(intent: TrainPetIntent(), letter: "B", size: 24)
-                            PendulumPhysicalButton(intent: CleanPetIntent(), letter: "C", size: 24)
-                        }
+                    HStack(spacing: 24) {
+                        PendulumPhysicalButton(intent: FeedPetIntent(), actionLabel: "ごはん", size: 26)
+                        PendulumPhysicalButton(intent: TrainPetIntent(), actionLabel: "とっくん", size: 26)
+                        PendulumPhysicalButton(intent: CleanPetIntent(), actionLabel: "おそうじ", size: 26)
                     }
+                    .padding(.top, 4)
                 }
             } compactLeading: {
-                compactLCDTile(state: context.state, size: 22)
+                // 枠なし：黒い Dynamic Island 上にドット絵モンスターだけ
+                compactMonster(state: context.state, size: 24)
             } compactTrailing: {
-                Text("P:\(context.state.power)")
-                    .font(.system(size: 10.5, weight: .black, design: .monospaced))
-                    .foregroundStyle(PendulumTheme.cageMetal)
+                // 状態マークのみ（最小限）
+                Text(context.state.needsClean ? "!" : context.state.activityMark)
+                    .font(.system(size: 11, weight: .black, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.85))
             } minimal: {
-                compactLCDTile(state: context.state, size: 20)
+                compactMonster(state: context.state, size: 22)
             }
             .widgetURL(PulsarConstants.deepLinkURL)
-            .keylineTint(PendulumTheme.frameOrange)
         }
     }
 
-    private func compactLCDTile(state: PulsarLiveActivityAttributes.ContentState, size: CGFloat) -> some View {
+    private func compactMonster(state: PulsarLiveActivityAttributes.ContentState, size: CGFloat) -> some View {
         let pose = PulsarWalkPose.forStep(state.walkStep)
-        return ZStack {
-            RoundedRectangle(cornerRadius: 5)
-                .fill(LinearGradient(
-                    colors: [PendulumTheme.lcdLight, PendulumTheme.lcdDark],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ))
-                .frame(width: size + 4, height: size + 2)
-                .overlay(RoundedRectangle(cornerRadius: 5).stroke(PendulumTheme.frameOrange, lineWidth: 1.2))
+        return petSprite(state: state, size: size, pose: pose)
+            .offset(y: CGFloat(pose.hopY) * 0.4)
+    }
 
+    private func walkingMonster(
+        state: PulsarLiveActivityAttributes.ContentState,
+        size: CGFloat,
+        travelWidth: CGFloat
+    ) -> some View {
+        let pose = PulsarWalkPose.forStep(state.walkStep)
+        return ZStack(alignment: .topTrailing) {
             petSprite(state: state, size: size, pose: pose)
-                .offset(y: CGFloat(pose.hopY) * 0.4)
+            Text(state.needsClean ? "!" : state.activityMark)
+                .font(.system(size: 10, weight: .black, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.85))
+                .offset(x: 8, y: -2)
         }
-    }
-
-    private func liveLCDStrip(state: PulsarLiveActivityAttributes.ContentState, height: CGFloat) -> some View {
-        let pose = PulsarWalkPose.forStep(state.walkStep)
-        return GeometryReader { geo in
-            ZStack {
-                LinearGradient(colors: [PendulumTheme.lcdLight, PendulumTheme.lcdDark], startPoint: .top, endPoint: .bottom)
-                PendulumLCDBackgroundPattern(compact: true)
-
-                VStack(spacing: 0) {
-                    HStack {
-                        Text(state.hungerHearts)
-                            .font(.system(size: 9, weight: .black, design: .monospaced))
-                            .foregroundStyle(PendulumTheme.lcdInk)
-                        Spacer()
-                        PixelBitmapIcon(kind: .call, pixelSize: 1.3, active: state.needsClean || state.hunger <= 1)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.top, 4)
-
-                    Spacer()
-                }
-
-                let spriteSize = height * 0.62
-                let groundY = height * 0.77
-                ZStack(alignment: .topTrailing) {
-                    petSprite(state: state, size: spriteSize, pose: pose)
-                    Text(state.needsClean ? "!" : state.activityMark)
-                        .font(.system(size: 10, weight: .black, design: .monospaced))
-                        .foregroundStyle(PendulumTheme.lcdInk)
-                        .offset(x: 8, y: -2)
-                }
-                .position(
-                    x: geo.size.width / 2 + CGFloat(pose.offsetX) * (geo.size.width * 0.50),
-                    y: groundY - spriteSize * 0.44 + CGFloat(pose.hopY)
-                )
-            }
-        }
-        .frame(height: height)
-        .clipShape(RoundedRectangle(cornerRadius: 5))
-        .overlay(RoundedRectangle(cornerRadius: 5).stroke(PendulumTheme.frameOrange, lineWidth: 2))
+        .offset(x: CGFloat(pose.offsetX) * travelWidth, y: CGFloat(pose.hopY))
     }
 
     @ViewBuilder
     private func petSprite(state: PulsarLiveActivityAttributes.ContentState, size: CGFloat, pose: PulsarWalkPose) -> some View {
-        let chosenData: Data? = if pose.useWalkFrame, let walkPNG = state.petSpriteWalkPNG {
-            walkPNG
-        } else if let idlePNG = state.petSpritePNG {
-            idlePNG
-        } else if !state.spriteKey.isEmpty {
-            store.loadSpriteData(for: state.spriteKey)
+        let bundledName = pose.useWalkFrame ? "monster_walk" : "monster_idle"
+        let uiImage: UIImage? = if let url = Bundle.main.url(forResource: bundledName, withExtension: "png"),
+                                   let bundled = UIImage(contentsOfFile: url.path)
+        {
+            bundled
+        } else if pose.useWalkFrame, let walkPNG = state.petSpriteWalkPNG, let img = UIImage(data: walkPNG) {
+            img
+        } else if let idlePNG = state.petSpritePNG, let img = UIImage(data: idlePNG) {
+            img
+        } else if !state.spriteKey.isEmpty, let data = store.loadSpriteData(for: state.spriteKey), let img = UIImage(data: data) {
+            img
         } else {
             nil
         }
 
-        if let data = chosenData, let uiImg = UIImage(data: data) {
+        if let uiImg = uiImage {
             Image(uiImage: uiImg)
                 .interpolation(.none)
                 .resizable()
@@ -141,7 +100,10 @@ struct PulsarLiveActivityWidget: Widget {
                 .frame(width: size, height: size)
                 .scaleEffect(x: pose.facingRight ? -1 : 1, y: 1)
         } else {
-            PixelBitmapIcon(kind: .heart, pixelSize: 2, active: true)
+            Image(systemName: "pawprint.fill")
+                .font(.system(size: size * 0.6))
+                .foregroundStyle(.white)
+                .frame(width: size, height: size)
         }
     }
 }

@@ -6,6 +6,7 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var bridgeController = PulsarWebBridgeController()
     @State private var liveActivityManager = LiveActivityManager()
+    @State private var adManager = AdManager()
     @State private var latestSnapshot: PulsarWidgetSnapshot?
     @State private var toastMessage: String?
     @State private var showControls = false
@@ -15,84 +16,91 @@ struct ContentView: View {
     private let notificationManager = CareNotificationManager()
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            PulsarWebView(bridgeController: bridgeController) { snapshot, reason in
-                handleSnapshot(snapshot, reason: reason)
-            }
-            .ignoresSafeArea()
-            .accessibilityIdentifier("penworld.webView")
-
-            VStack(alignment: .trailing, spacing: 8) {
-                Button {
-                    withAnimation(.spring(duration: 0.25)) {
-                        showControls.toggle()
-                    }
-                } label: {
-                    Image(systemName: showControls ? "xmark" : "apps.iphone")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(.black.opacity(0.65), in: Circle())
-                        .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 1))
+        VStack(spacing: 0) {
+            ZStack(alignment: .topTrailing) {
+                PulsarWebView(bridgeController: bridgeController) { snapshot, reason in
+                    handleSnapshot(snapshot, reason: reason)
                 }
-                .accessibilityIdentifier("ios.nativeMenuToggle")
-                .accessibilityLabel("iOS ウィジェット・Dynamic Island メニュー")
+                .ignoresSafeArea(edges: .top)
+                .accessibilityIdentifier("penworld.webView")
 
-                if showControls {
-                    HStack(spacing: 8) {
-                        Button {
-                            bridgeController.requestSnapshot()
-                            showToast("ウィジェットを更新中…")
-                        } label: {
-                            Label("ウィジェット更新", systemImage: "square.grid.2x2.fill")
-                                .font(.caption.bold())
+                VStack(alignment: .trailing, spacing: 6) {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.18)) {
+                            showControls.toggle()
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(Color(red: 0.95, green: 0.69, blue: 0.20))
-                        .foregroundStyle(.black)
-                        .accessibilityIdentifier("ios.syncWidgetButton")
-                        .accessibilityLabel("ウィジェットを更新")
-
-                        Button {
-                            if liveActivityManager.isActive {
-                                userDisabledIsland = true
-                                liveActivityManager.stopAll()
-                            } else {
-                                userDisabledIsland = false
-                                liveActivityManager.startOrUpdate(with: latestSnapshot ?? store.loadSnapshot() ?? .sample())
-                            }
-                            if !liveActivityManager.lastStatusMessage.isEmpty {
-                                showToast(liveActivityManager.lastStatusMessage)
-                            }
-                        } label: {
-                            Label(
-                                liveActivityManager.isActive ? "Island 終了" : "Island 表示",
-                                systemImage: liveActivityManager.isActive ? "sparkle" : "sparkles"
-                            )
-                            .font(.caption.bold())
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(liveActivityManager.isActive ? .purple : .indigo)
-                        .accessibilityIdentifier("ios.liveActivityButton")
-                        .accessibilityLabel(liveActivityManager.isActive ? "Dynamic Island を終了" : "Dynamic Island に表示")
+                    } label: {
+                        Image(systemName: showControls ? "xmark" : "square.grid.2x2")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 32, height: 32)
+                            .background(Color(red: 0.09, green: 0.08, blue: 0.07).opacity(0.92))
+                            .overlay(Rectangle().stroke(.white.opacity(0.24), lineWidth: 1))
                     }
-                    .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .trailing)))
-                }
+                    .accessibilityIdentifier("ios.nativeMenuToggle")
+                    .accessibilityLabel("iOS ウィジェット・Dynamic Island メニュー")
 
-                if let toast = toastMessage {
-                    Text(toast)
-                        .font(.caption.bold())
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(.black.opacity(0.75), in: Capsule())
-                        .accessibilityIdentifier("ios.statusToast")
-                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    if showControls {
+                        HStack(spacing: 0) {
+                            Button {
+                                bridgeController.requestSnapshot()
+                                showToast("ウィジェットを更新中…")
+                            } label: {
+                                Text("ウィジェット同期")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(Color(red: 0.11, green: 0.07, blue: 0.02))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 8)
+                                    .background(Color(red: 0.85, green: 0.58, blue: 0.13))
+                            }
+                            .accessibilityIdentifier("ios.syncWidgetButton")
+                            .accessibilityLabel("ウィジェットを更新")
+
+                            Button {
+                                if liveActivityManager.isActive {
+                                    userDisabledIsland = true
+                                    liveActivityManager.stopAll()
+                                } else {
+                                    userDisabledIsland = false
+                                    liveActivityManager.startOrUpdate(with: latestSnapshot ?? store.loadSnapshot() ?? .sample())
+                                }
+                                if !liveActivityManager.lastStatusMessage.isEmpty {
+                                    showToast(liveActivityManager.lastStatusMessage)
+                                }
+                            } label: {
+                                Text(liveActivityManager.isActive ? "Island 停止" : "Island 起動")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 8)
+                                    .background(Color(red: 0.14, green: 0.13, blue: 0.12))
+                            }
+                            .accessibilityIdentifier("ios.liveActivityButton")
+                            .accessibilityLabel(liveActivityManager.isActive ? "Dynamic Island を終了" : "Dynamic Island に表示")
+                        }
+                        .overlay(Rectangle().stroke(.white.opacity(0.28), lineWidth: 1))
+                        .transition(.opacity)
+                    }
+
+                    if let toast = toastMessage {
+                        Text(toast)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color(red: 0.09, green: 0.08, blue: 0.07).opacity(0.92))
+                            .overlay(Rectangle().stroke(.white.opacity(0.24), lineWidth: 1))
+                            .accessibilityIdentifier("ios.statusToast")
+                            .transition(.opacity)
+                    }
                 }
+                .padding(.trailing, 12)
+                .padding(.top, 8)
             }
-            .padding(.trailing, 12)
-            .padding(.top, 96)
+
+            AdBannerSlotView(unitID: AdConfiguration.bannerUnitID)
         }
+        .background(Color(red: 0.08, green: 0.07, blue: 0.06))
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
                 bridgeController.requestSnapshot()
@@ -104,6 +112,7 @@ struct ContentView: View {
             }
         }
         .onAppear {
+            adManager.requestTrackingAndStartAds()
             notificationManager.requestPermissionIfNeeded()
             notificationManager.cancelPendingReminders()
             let saved = store.loadSnapshot()

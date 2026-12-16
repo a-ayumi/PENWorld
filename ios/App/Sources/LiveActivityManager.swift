@@ -140,12 +140,22 @@ final class LiveActivityManager {
 
     /// ActivityKit 4KB 制限内に 2 コマ分を確実に収めるため 28×28 PNG (約 600B) に最近傍縮小
     private func compactSpritePNG(for key: String, snapshot: PulsarWidgetSnapshot) -> Data? {
-        let rawData: Data? = if let dataURL = snapshot.sprites[key], let decoded = PulsarSnapshotStore.decodeDataURL(dataURL) {
-            decoded
+        let bundledName = key.hasSuffix(":walk") ? "monster_walk" : "monster_idle"
+        let image: UIImage? = if let url = Bundle.main.url(forResource: bundledName, withExtension: "png"),
+                                 let bundled = UIImage(contentsOfFile: url.path)
+        {
+            bundled
+        } else if let dataURL = snapshot.sprites[key],
+                  let decoded = PulsarSnapshotStore.decodeDataURL(dataURL),
+                  let img = UIImage(data: decoded)
+        {
+            img
+        } else if let rawData = store.loadSpriteData(for: key), let img = UIImage(data: rawData) {
+            img
         } else {
-            store.loadSpriteData(for: key)
+            nil
         }
-        guard let rawData, let image = UIImage(data: rawData) else { return nil }
+        guard let image else { return nil }
 
         let targetSize = CGSize(width: 28, height: 28)
         let format = UIGraphicsImageRendererFormat()

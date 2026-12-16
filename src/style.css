@@ -5,39 +5,59 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); t
   user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
 #scene.pointer { cursor: pointer; }
-#hint { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 14px);
-  font-size: calc(12px * var(--ts)); color: var(--muted); padding: 6px 12px; border-radius: 999px; background: var(--chip);
-  white-space: nowrap; backdrop-filter: blur(6px); pointer-events: none; }
-kbd { display: inline-block; min-width: 18px; margin: 0 2px; padding: 0 4px; border-radius: 4px;
+#hint { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 8px);
+  font-size: calc(11px * var(--ts)); color: var(--muted); padding: 4px 10px; border-radius: 2px; background: rgba(20, 18, 16, 0.78);
+  border: 1px solid rgba(243, 234, 216, 0.14); white-space: nowrap; pointer-events: none; }
+kbd { display: inline-block; min-width: 18px; margin: 0 2px; padding: 0 4px; border-radius: 2px;
   background: rgba(255,255,255,.14); font-family: inherit; text-align: center; }
-#toolbar { position: fixed; top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 12px);
-  display: flex; gap: 6px; z-index: 4; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 120px); }
-#toolbar button { border: 0; border-radius: 999px; padding: 8px 12px; min-height: 36px; font-size: calc(12px * var(--ts)); color: var(--ink);
-  background: var(--chip); backdrop-filter: blur(6px); cursor: pointer; white-space: nowrap; }
+#toolbar { position: fixed; top: calc(env(safe-area-inset-top) + 8px); right: calc(env(safe-area-inset-right) + 52px);
+  display: inline-flex; gap: 0; z-index: 4; flex-wrap: nowrap; background: rgba(22, 20, 18, 0.88);
+  border: 1px solid rgba(243, 234, 216, 0.22); box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55); }
+#toolbar button { border: 0; border-right: 1px solid rgba(243, 234, 216, 0.16); border-radius: 0; padding: 6px 9px; min-height: 32px;
+  font-size: calc(11px * var(--ts)); font-weight: 700; color: var(--ink); background: transparent; cursor: pointer; white-space: nowrap; }
+#toolbar button:last-child { border-right: 0; }
+#toolbar button:active { background: rgba(242, 177, 52, 0.25); }
 #toolbar button:focus-visible { outline: 2px solid var(--ink); }
 .touch-only { display: none; }
 @media (pointer: coarse) { .touch-only { display: inline; } .kbd-only { display: none; } }
 
-/* 画面に入ったときの操作パッド */
+/* 本体画面の集約コマンドドック（角丸なし・ハードウェア風セグメント） */
+#device-dock { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 38px); z-index: 4;
+  display: flex; gap: 0; max-width: 390px; margin: 0 auto; background: rgba(22, 20, 18, 0.90);
+  border: 1.5px solid rgba(243, 234, 216, 0.28); box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.65); }
+#device-dock:not(:has(button:not([hidden]))) { display: none; }
+#device-dock button { flex: 1; border: 0; border-right: 1px solid rgba(243, 234, 216, 0.18); border-radius: 0;
+  padding: 11px 8px; font-size: calc(12px * var(--ts)); font-weight: 700; color: var(--ink); background: transparent;
+  cursor: pointer; white-space: nowrap; }
+#device-dock button:last-child { border-right: 0; }
+#device-dock button[hidden] { display: none; }
+#device-dock #enter-btn { flex: 1.5; background: #d99522; color: #1b1304; font-weight: 800; }
+#device-dock #enter-btn:active { background: #b87b16; }
+body.clean #device-dock { display: none !important; }
+
+/* 画面に入ったときの操作パッド（角丸廃止・シャープなコンソール配置） */
 #pad { position: fixed; inset: 0; pointer-events: none; }
-.pad-exit { position: fixed; top: calc(env(safe-area-inset-top) + 12px); left: calc(env(safe-area-inset-left) + 12px);
-  pointer-events: auto; border: 0; border-radius: 999px; padding: 8px 14px; font-size: calc(12px * var(--ts)); color: var(--ink);
-  background: var(--chip); backdrop-filter: blur(6px); cursor: pointer; }
+.pad-exit { position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: calc(env(safe-area-inset-left) + 12px);
+  pointer-events: auto; border: 1px solid rgba(243, 234, 216, 0.24); border-radius: 0; padding: 6px 10px; min-height: 32px;
+  font-size: calc(11px * var(--ts)); font-weight: 700; color: var(--ink);
+  background: rgba(22, 20, 18, 0.88); box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55); cursor: pointer; }
 .pad-btns { position: fixed; right: calc(env(safe-area-inset-right) + 16px); bottom: calc(env(safe-area-inset-bottom) + 16px);
   display: flex; gap: 12px; pointer-events: auto; }
 .pad-btns button { width: 58px; height: 58px; border-radius: 50%; border: 0; font: 800 18px system-ui, sans-serif;
   color: #3a2a00; background: radial-gradient(circle at 35% 30%, #ffe08a, #f2b134 60%, #c98a14); box-shadow: 0 4px 0 rgba(0,0,0,.35); cursor: pointer; }
 .pad-btns button:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
 .pad-btns button:focus-visible, .pad-exit:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.cam-bar { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 30px); left: calc(env(safe-area-inset-left) + 12px); flex-wrap: wrap; max-width: calc(100vw - 230px); display: flex; gap: 6px; pointer-events: auto; }
-.cam-bar button { border: 0; border-radius: 999px; padding: 8px 12px; min-width: 40px; font-size: calc(12px * var(--ts)); color: var(--ink); background: var(--chip); backdrop-filter: blur(6px); cursor: pointer; }
-.cam-bar button[aria-pressed="true"] { background: #f2b134; color: #3a2a00; font-weight: 700; }
+.cam-bar { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 30px); left: calc(env(safe-area-inset-left) + 12px);
+  display: flex; gap: 0; pointer-events: auto; background: rgba(22, 20, 18, 0.90);
+  border: 1px solid rgba(243, 234, 216, 0.24); box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55); }
+.cam-bar button { flex: 1; border: 0; border-right: 1px solid rgba(243, 234, 216, 0.16); border-radius: 0;
+  padding: 8px 6px; min-width: 40px; font-size: calc(11px * var(--ts)); font-weight: 700; color: var(--ink);
+  background: transparent; cursor: pointer; white-space: nowrap; }
+.cam-bar button:last-child { border-right: 0; }
+.cam-bar button[aria-pressed="true"] { background: #d99522; color: #1b1304; font-weight: 800; }
 .cam-bar button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-/* あそび（おねがい・もくひょう・うんだめし）は 1 つのボタンにまとめる */
-#play-btn { position: fixed; top: calc(env(safe-area-inset-top) + 96px); left: calc(env(safe-area-inset-left) + 12px);
-  border: 0; border-radius: 999px; padding: 8px 14px; font-size: calc(12px * var(--ts)); font-weight: 700; color: var(--ink);
-  background: var(--chip); backdrop-filter: blur(6px); cursor: pointer; }
-#play-btn[aria-expanded="true"] { background: #f2b134; color: #3a2a00; }
+/* あそび（おねがい・もくひょう・うんだめし） */
+#play-btn[aria-expanded="true"] { background: #d99522; color: #1b1304; }
 #play-btn[hidden] { display: none; }
 body:not(.play-open) #mission-btn, body:not(.play-open) #road-btn, body:not(.play-open) #lucky-btn { display: none !important; }
 body.clean #play-btn { display: none !important; }
@@ -45,21 +65,21 @@ body.clean #play-btn { display: none !important; }
 #hint { transition: opacity .8s; }
 #hint.fade { opacity: 0; }
 
-/* きせかえ */
-#dress, #dex-btn, #road-btn { position: fixed; top: calc(env(safe-area-inset-top) + 12px); left: calc(env(safe-area-inset-left) + 12px);
-  border: 0; border-radius: 999px; padding: 8px 14px; font-size: calc(12px * var(--ts)); font-weight: 700; color: var(--ink);
-  background: var(--chip); backdrop-filter: blur(6px); cursor: pointer; }
+/* パネル共通（シャープなハードウェアシート） */
+#road-btn { position: fixed; top: calc(env(safe-area-inset-top) + 222px); left: calc(env(safe-area-inset-left) + 12px);
+  border: 1px solid rgba(243, 234, 216, 0.24); border-radius: 0; padding: 8px 14px; font-size: calc(12px * var(--ts)); font-weight: 700; color: var(--ink);
+  background: rgba(22, 20, 18, 0.88); cursor: pointer; }
 #dress-panel, #dex-panel, #road-panel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 60%; overflow: auto;
   padding: 14px max(16px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 18px) max(16px, env(safe-area-inset-left));
-  background: rgba(29, 26, 23, 0.86); backdrop-filter: blur(10px); border-radius: 18px 18px 0 0; color: var(--ink); }
+  background: rgba(22, 20, 18, 0.94); border-top: 2px solid rgba(243, 234, 216, 0.28); border-radius: 0; color: var(--ink); }
 .dress-head { display: flex; align-items: center; justify-content: space-between; }
 #dress-panel h2, #dex-panel h2, #road-panel h2 { margin: 0; font-size: calc(16px * var(--ts)); }
 #dress-panel h3, #dex-panel h3 { margin: 14px 0 8px; font-size: calc(12px * var(--ts)); color: var(--muted); font-weight: 600; letter-spacing: .06em; }
-#dress-close, #dex-close, #road-close { border: 0; border-radius: 999px; padding: 6px 12px; background: rgba(255,255,255,.12); color: var(--ink); cursor: pointer; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { border: 1.5px solid rgba(243,234,216,.3); background: transparent; color: var(--ink); border-radius: 999px;
-  padding: 8px 14px; font-size: calc(13px * var(--ts)); cursor: pointer; min-height: 36px; }
-.chip[aria-pressed="true"] { background: #f2b134; border-color: #f2b134; color: #3a2a00; font-weight: 700; }
+#dress-close, #dex-close, #road-close { border: 1px solid rgba(255,255,255,.22); border-radius: 0; padding: 6px 12px; background: rgba(255,255,255,.08); color: var(--ink); cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1.5px solid rgba(243,234,216,.3); background: transparent; color: var(--ink); border-radius: 2px;
+  padding: 8px 12px; font-size: calc(13px * var(--ts)); cursor: pointer; min-height: 36px; }
+.chip[aria-pressed="true"] { background: #d99522; border-color: #d99522; color: #1b1304; font-weight: 700; }
 #dress:focus-visible, #dex-btn:focus-visible, #road-btn:focus-visible, #road-close:focus-visible, #road-boss-btn:focus-visible, .chip:focus-visible, #dress-close:focus-visible, #dex-close:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* データの書き出し・読み込み */
@@ -84,7 +104,6 @@ a.chip[hidden] { display: none; }
 body.clean #toolbar, body.clean #dress, body.clean #dress-panel, body.clean #dex-btn, body.clean #dex-panel, body.clean #road-btn, body.clean #road-panel, body.clean #hint, body.clean #pad { display: none !important; }
 
 /* ずかん */
-#dex-btn { top: calc(env(safe-area-inset-top) + 54px); }
 #dex-panel { max-height: 72%; }
 #dex-summary { margin: 10px 0 4px; font-size: calc(13px * var(--ts)); color: var(--ink); }
 #dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
@@ -114,11 +133,7 @@ body.clean #toolbar, body.clean #dress, body.clean #dress-panel, body.clean #dex
 .sec-ev small { font-size: calc(11px * var(--ts)); line-height: 1.5; }
 #dex-lineage { margin: 0; font-size: calc(12px * var(--ts)); line-height: 1.7; color: var(--ink); }
 
-/* 画面に入る（Cボタンは「もどる」専用なので、入るのは外のボタン） */
-#enter-btn { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 52px); z-index: 4;
-  border: 0; border-radius: 999px; padding: 10px 20px; font-size: calc(14px * var(--ts)); font-weight: 700; color: #3a2a00; background: #f2b134;
-  box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: pointer; }
-#enter-btn:active { transform: translateX(-50%) scale(.97); }
+/* 画面に入るボタンは #device-dock 内に集約済み */
 #enter-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 body.clean #enter-btn { display: none !important; }
 
@@ -313,29 +328,30 @@ body.clean #tips, body.clean #update-bar { display: none !important; }
 body.no-extras #play-btn, body.no-extras #lucky-btn, body.no-extras #road-btn, body.no-extras #mission-btn,
 body.no-extras #lucky-panel, body.no-extras #road-panel, body.no-extras #mission-panel, body.no-extras .extras { display: none !important; }
 
-/* ===== 画面に 入っている 時の まわり（2026-11-15）：液晶の 中の アイコン・メッセージは 外して、黒い 所に 必要な 物だけ ===== */
+/* ===== 画面に 入っている 時の まわり：角丸廃止・ハードウェアコンソール統合 ===== */
 #pad .pad-btns { display: none; }
-#side-stat { position: fixed; pointer-events: none; font: 700 calc(12px * var(--ts)) var(--font, system-ui), sans-serif; color: #e8e4d6; display: flex; gap: 6px; flex-wrap: wrap; }
-#side-stat span { background: rgba(255,255,255,.08); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
-#side-log { position: fixed; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; overflow: hidden; pointer-events: none; }
-#side-log li { font-size: calc(13px * var(--ts)); line-height: 1.45; color: var(--c, #dfe3ee); padding: 3px 8px 3px 10px; border-left: 3px solid var(--c, #8a93b8); background: rgba(255,255,255,.04); border-radius: 0 6px 6px 0; }
+#side-stat { position: fixed; pointer-events: none; font: 700 calc(11px * var(--ts)) var(--font, system-ui), sans-serif; color: #e8e4d6; display: flex; gap: 4px; flex-wrap: wrap; }
+#side-stat span { background: rgba(22, 20, 18, 0.85); border: 1px solid rgba(243, 234, 216, 0.22); border-radius: 0; padding: 3px 8px; white-space: nowrap; }
+#side-log { position: fixed; margin: 0; padding: 4px 6px; list-style: none; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; overflow: hidden; pointer-events: none; background: rgba(16, 15, 14, 0.55); border-top: 1px solid rgba(243, 234, 216, 0.14); border-bottom: 1px solid rgba(243, 234, 216, 0.14); }
+#side-log li { font-size: calc(12px * var(--ts)); line-height: 1.4; color: var(--c, #dfe3ee); padding: 2px 6px 2px 8px; border-left: 2px solid var(--c, #8a93b8); background: rgba(255,255,255,.03); border-radius: 0; }
 #side-log li.old { opacity: .55; }
 #side-log li .tag { font-size: .78em; font-weight: 700; margin-right: 6px; opacity: .9; }
 #side-log li.self { --c: #ffd36b; }
 #side-log li.friend { --c: #8fe0a0; }
 #side-log li.foe { --c: #ff8a7a; }
 #side-log li.town { --c: #cfd6e8; }
-.act-bar { position: fixed; display: flex; gap: 8px; pointer-events: auto; }
-.act-bar button { border: 0; border-radius: 12px; padding: 10px 14px; font: 700 calc(13px * var(--ts)) system-ui, sans-serif; color: #3a2a00; background: #f2b134; box-shadow: 0 3px 0 rgba(0,0,0,.35); cursor: pointer; }
-.act-bar button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+.act-bar { position: fixed; display: flex; gap: 0; pointer-events: auto; border: 1.5px solid #1b1304; box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.65); }
+.act-bar button { border: 0; border-right: 1px solid rgba(27, 19, 4, 0.35); border-radius: 0; padding: 10px 10px; font: 800 calc(12px * var(--ts)) system-ui, sans-serif; color: #1b1304; background: #d99522; cursor: pointer; }
+.act-bar button:last-child { border-right: 0; }
+.act-bar button:active { background: #b87b16; }
 .act-bar button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-/* たて長（スマホ）：液晶の 上に ようす、下に ログ、いちばん 下に ボタン */
+/* たて長（スマホ）：上にステータス、下にログ、最下部に2段コンソール（カメラ＋アクション）を密着集約 */
 @media (max-aspect-ratio: 1/1) {
-  #side-stat { left: 12px; right: 12px; top: max(calc(env(safe-area-inset-top) + 58px), calc((100dvh - 100vw) / 2 - 34px)); }
-  #side-log { left: 10px; right: 10px; top: calc((100dvh + 100vw) / 2 + 8px); bottom: calc(env(safe-area-inset-bottom) + 122px); }
-  .act-bar { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 16px); }
+  #side-stat { left: 12px; right: 12px; top: max(calc(env(safe-area-inset-top) + 48px), calc((100dvh - 100vw) / 2 - 34px)); }
+  #side-log { left: 12px; right: 12px; top: calc((100dvh + 100vw) / 2 + 6px); bottom: calc(env(safe-area-inset-bottom) + 94px); }
+  #pad .cam-bar { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 52px); max-width: none; flex-wrap: nowrap; }
+  .act-bar { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 10px); }
   .act-bar button { flex: 1; }
-  #pad .cam-bar { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 70px); max-width: none; flex-wrap: nowrap; }
 }
 /* よこ長（パソコン）：左の 黒い 所に ようす と ログ、右下に ボタン */
 @media (min-aspect-ratio: 1/1) {

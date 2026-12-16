@@ -96,12 +96,7 @@ struct PulsarDioramaWidgetView: View {
     }
 
     private func smallBody(snapshot: PulsarWidgetSnapshot, scene: PulsarSimulatedScene) -> some View {
-        VStack(spacing: 6) {
-            Text("PENDULUM")
-                .font(.system(size: 8, weight: .black, design: .monospaced))
-                .tracking(1.6)
-                .foregroundStyle(PendulumTheme.cageMetal)
-
+        VStack(spacing: 7) {
             PendulumLCDWindow(
                 snapshot: snapshot,
                 scene: scene,
@@ -111,55 +106,19 @@ struct PulsarDioramaWidgetView: View {
                 store: store
             )
 
-            HStack(spacing: 14) {
-                PendulumPhysicalButton(intent: FeedPetIntent(), letter: "A", size: 22)
-                PendulumPhysicalButton(intent: TrainPetIntent(), letter: "B", size: 22)
+            HStack(spacing: 16) {
+                PendulumPhysicalButton(intent: FeedPetIntent(), actionLabel: "ごはん", size: 22)
+                PendulumPhysicalButton(intent: TrainPetIntent(), actionLabel: "とっくん", size: 22)
+                PendulumPhysicalButton(intent: CleanPetIntent(), actionLabel: "おそうじ", size: 22)
             }
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 10)
     }
 
-    /// 実機ペンデュラム比率：左に液晶、右に単色マットラバーの縦 3 連 A / B / C ボタン
+    /// 実機ペンデュラム比率：左にケージ付き液晶、右に単色マットラバーの縦 3 連ボタン（文字なし）
     private func mediumBody(snapshot: PulsarWidgetSnapshot, scene: PulsarSimulatedScene) -> some View {
-        HStack(spacing: 10) {
-            VStack(spacing: 4) {
-                Text("PULSAR PENDULUM")
-                    .font(.system(size: 8.5, weight: .black, design: .monospaced))
-                    .tracking(1.4)
-                    .foregroundStyle(PendulumTheme.cageMetal)
-
-                PendulumLCDWindow(
-                    snapshot: snapshot,
-                    scene: scene,
-                    care: entry.care,
-                    walkStep: entry.walkStep,
-                    compact: false,
-                    store: store
-                )
-            }
-            .frame(maxWidth: .infinity)
-
-            VStack(spacing: 10) {
-                PendulumPhysicalButton(intent: FeedPetIntent(), letter: "A", size: 26)
-                PendulumPhysicalButton(intent: TrainPetIntent(), letter: "B", size: 26)
-                PendulumPhysicalButton(intent: CleanPetIntent(), letter: "C", size: 26)
-            }
-            .frame(width: 56)
-            .padding(.top, 10)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-    }
-
-    private func largeBody(snapshot: PulsarWidgetSnapshot, scene: PulsarSimulatedScene) -> some View {
-        VStack(spacing: 14) {
-            Text("PULSAR PENDULUM")
-                .font(.system(size: 11, weight: .black, design: .monospaced))
-                .tracking(2.0)
-                .foregroundStyle(PendulumTheme.cageMetal)
-                .padding(.top, 6)
-
+        HStack(spacing: 12) {
             PendulumLCDWindow(
                 snapshot: snapshot,
                 scene: scene,
@@ -169,27 +128,44 @@ struct PulsarDioramaWidgetView: View {
                 store: store
             )
             .frame(maxWidth: .infinity)
-            .frame(height: 228)
 
-            HStack(spacing: 24) {
-                PendulumPhysicalButton(intent: FeedPetIntent(), letter: "A", size: 36)
-                PendulumPhysicalButton(intent: TrainPetIntent(), letter: "B", size: 36)
-                PendulumPhysicalButton(intent: CleanPetIntent(), letter: "C", size: 36)
+            VStack(spacing: 11) {
+                PendulumPhysicalButton(intent: FeedPetIntent(), actionLabel: "ごはん", size: 26)
+                PendulumPhysicalButton(intent: TrainPetIntent(), actionLabel: "とっくん", size: 26)
+                PendulumPhysicalButton(intent: CleanPetIntent(), actionLabel: "おそうじ", size: 26)
+            }
+            .frame(width: 40)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+    }
+
+    private func largeBody(snapshot: PulsarWidgetSnapshot, scene: PulsarSimulatedScene) -> some View {
+        VStack(spacing: 16) {
+            PendulumLCDWindow(
+                snapshot: snapshot,
+                scene: scene,
+                care: entry.care,
+                walkStep: entry.walkStep,
+                compact: false,
+                store: store
+            )
+            .frame(maxWidth: .infinity)
+            .frame(height: 244)
+
+            HStack(spacing: 28) {
+                PendulumPhysicalButton(intent: FeedPetIntent(), actionLabel: "ごはん", size: 36)
+                PendulumPhysicalButton(intent: TrainPetIntent(), actionLabel: "とっくん", size: 36)
+                PendulumPhysicalButton(intent: CleanPetIntent(), actionLabel: "おそうじ", size: 36)
             }
             .padding(.bottom, 4)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.vertical, 14)
     }
 
     private var emptyView: some View {
-        VStack(spacing: 8) {
-            PixelBitmapIcon(kind: .heart, pixelSize: 4, active: true)
-            Text("PULSAR PENDULUM")
-                .font(.system(size: 9.5, weight: .black, design: .monospaced))
-                .tracking(1.4)
-                .foregroundStyle(PendulumTheme.cageMetal)
-        }
+        PixelBitmapIcon(kind: .heart, pixelSize: 4, active: true)
     }
 }
 

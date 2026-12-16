@@ -65,63 +65,25 @@ struct PulsarWebView: UIViewRepresentable {
           font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', -apple-system, sans-serif !important;
         }
         #toolbar {
-          top: max(56px, env(safe-area-inset-top) + 4px) !important;
-          right: 10px !important;
-          max-width: calc(100vw - 108px) !important;
+          top: max(62px, env(safe-area-inset-top) + 8px) !important;
+          right: 52px !important;
+          max-width: calc(100vw - 156px) !important;
           flex-wrap: nowrap !important;
           overflow-x: auto !important;
           -webkit-overflow-scrolling: touch !important;
           scrollbar-width: none !important;
-          gap: 5px !important;
         }
         #toolbar::-webkit-scrollbar { display: none !important; }
-        #toolbar button, #dress, #dex-btn, #play-btn, #journal-btn {
-          padding: 5px 10px !important;
-          min-height: 28px !important;
-          font-size: 11px !important;
-          line-height: 1.2 !important;
-        }
-        #dress { top: max(56px, env(safe-area-inset-top) + 4px) !important; left: 10px !important; }
-        #dex-btn { top: max(92px, env(safe-area-inset-top) + 40px) !important; left: 10px !important; }
-        #play-btn { top: max(128px, env(safe-area-inset-top) + 76px) !important; left: 10px !important; }
-        #journal-btn { top: max(164px, env(safe-area-inset-top) + 112px) !important; left: 10px !important; }
-        #enter-btn {
-          bottom: max(50px, env(safe-area-inset-bottom) + 38px) !important;
-          padding: 8px 18px !important;
-          font-size: 12px !important;
+        .pad-exit, #journal-btn {
+          top: max(62px, env(safe-area-inset-top) + 8px) !important;
+          left: 12px !important;
         }
         #hint {
-          bottom: max(16px, env(safe-area-inset-bottom) + 6px) !important;
-          font-size: 10px !important;
-          max-width: calc(100vw - 92px) !important;
-          overflow: hidden !important;
-          text-overflow: ellipsis !important;
-        }
-        #side-stat {
-          top: max(98px, calc((100dvh - 100vw) / 2 - 58px)) !important;
-          font-size: 11px !important;
-          gap: 4px !important;
+          display: none !important;
         }
         #side-log {
-          top: calc((100dvh + 100vw) / 2 + 10px) !important;
-          bottom: calc(env(safe-area-inset-bottom) + 114px) !important;
-          gap: 3px !important;
           overflow-y: auto !important;
           pointer-events: auto !important;
-        }
-        #side-log li {
-          font-size: 11px !important;
-          line-height: 1.3 !important;
-          padding: 2px 7px !important;
-          flex-shrink: 0 !important;
-        }
-        #pad .cam-bar {
-          bottom: calc(env(safe-area-inset-bottom) + 66px) !important;
-          gap: 5px !important;
-        }
-        #pad .cam-bar button {
-          padding: 6px 9px !important;
-          font-size: 11px !important;
         }
         """
         let escapedCSS = css.replacingOccurrences(of: "\n", with: " ")
