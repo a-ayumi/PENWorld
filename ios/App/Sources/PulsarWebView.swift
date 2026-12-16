@@ -47,6 +47,7 @@ struct PulsarWebView: UIViewRepresentable {
         config.setURLSchemeHandler(PulsarSchemeHandler(), forURLScheme: PulsarSchemeHandler.scheme)
 
         let webView = WKWebView(frame: .zero, configuration: config)
+        webView.navigationDelegate = context.coordinator
         webView.isOpaque = true
         webView.backgroundColor = UIColor(red: 0.11, green: 0.10, blue: 0.09, alpha: 1.0)
         webView.scrollView.isScrollEnabled = false
@@ -102,14 +103,25 @@ struct PulsarWebView: UIViewRepresentable {
           gap: 4px !important;
         }
         #side-log {
-          top: calc((100dvh + 100vw) / 2 + 6px) !important;
-          bottom: max(130px, env(safe-area-inset-bottom) + 124px) !important;
+          top: calc((100dvh + 100vw) / 2 + 10px) !important;
+          bottom: calc(env(safe-area-inset-bottom) + 114px) !important;
           gap: 3px !important;
+          overflow-y: auto !important;
+          pointer-events: auto !important;
         }
         #side-log li {
-          font-size: 11.5px !important;
-          line-height: 1.35 !important;
-          padding: 2px 8px !important;
+          font-size: 11px !important;
+          line-height: 1.3 !important;
+          padding: 2px 7px !important;
+          flex-shrink: 0 !important;
+        }
+        #pad .cam-bar {
+          bottom: calc(env(safe-area-inset-bottom) + 66px) !important;
+          gap: 5px !important;
+        }
+        #pad .cam-bar button {
+          padding: 6px 9px !important;
+          font-size: 11px !important;
         }
         """
         let escapedCSS = css.replacingOccurrences(of: "\n", with: " ")
@@ -136,20 +148,55 @@ struct PulsarWebView: UIViewRepresentable {
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "pulsarNative")
     }
 
-    final class Coordinator: NSObject, WKScriptMessageHandler {
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+        private static let maxPayloadBytes = 3_000_000
         private let onSnapshotReceived: @MainActor (PulsarWidgetSnapshot, String) -> Void
 
         init(onSnapshotReceived: @escaping @MainActor (PulsarWidgetSnapshot, String) -> Void) {
             self.onSnapshotReceived = onSnapshotReceived
         }
 
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
+        ) {
+            guard let url = navigationAction.request.url else {
+                decisionHandler(.cancel)
+                return
+            }
+            if url.scheme == PulsarSchemeHandler.scheme {
+                decisionHandler(.allow)
+                return
+            }
+            if url.scheme == "https", navigationAction.navigationType == .linkActivated {
+                UIApplication.shared.open(url)
+            }
+            decisionHandler(.cancel)
+        }
+
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.name == "pulsarNative",
                   let dict = message.body as? [String: Any],
-                  let type = dict["type"] as? String,
-                  type == "widgetSnapshot",
+                  let type = dict["type"] as? String
+            else {
+                return
+            }
+
+            if type == "haptic" {
+                let styleRaw = (dict["style"] as? String) ?? "light"
+                let style: UIImpactFeedbackGenerator.FeedbackStyle = styleRaw == "medium" ? .medium : .light
+                Task { @MainActor in
+                    let generator = UIImpactFeedbackGenerator(style: style)
+                    generator.impactOccurred()
+                }
+                return
+            }
+
+            guard type == "widgetSnapshot",
                   let payloadObj = dict["payload"],
                   let payloadData = try? JSONSerialization.data(withJSONObject: payloadObj),
+                  payloadData.count <= Self.maxPayloadBytes,
                   let snapshot = try? JSONDecoder().decode(PulsarWidgetSnapshot.self, from: payloadData)
             else {
                 return

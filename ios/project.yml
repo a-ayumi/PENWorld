@@ -28,6 +28,7 @@ targets:
     sources:
       - path: App/Sources
       - path: App/Resources/AppIcon.png
+      - path: App/Resources/PrivacyInfo.xcprivacy
       - path: App/Resources/WebDist
         type: folder
     entitlements:
@@ -41,6 +42,7 @@ targets:
         CFBundleDisplayName: PULSAR
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "1"
+        ITSAppUsesNonExemptEncryption: false
         CFBundleIcons:
           CFBundlePrimaryIcon:
             CFBundleIconFiles:
@@ -75,6 +77,7 @@ targets:
     platform: iOS
     sources:
       - path: WidgetExtension/Sources
+      - path: WidgetExtension/Resources/PrivacyInfo.xcprivacy
     entitlements:
       path: WidgetExtension/Entitlements/PENWorldWidgetExtension.entitlements
       properties:
@@ -86,6 +89,7 @@ targets:
         CFBundleDisplayName: PULSAR Widget
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "1"
+        ITSAppUsesNonExemptEncryption: false
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

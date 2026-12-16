@@ -53,7 +53,6 @@ struct PulsarDioramaProvider: TimelineProvider {
             return
         }
 
-        // 2 分ごとに 30 コマ（1 時間分）生成し、モンスターが液晶内をトコトコ歩き続ける
         let entries = (0 ..< 30).map { step in
             let entryDate = now.addingTimeInterval(Double(step) * 2 * 60)
             let scene = simulator.simulate(snapshot: snapshot, at: entryDate)
@@ -99,9 +98,9 @@ struct PulsarDioramaWidgetView: View {
     private func smallBody(snapshot: PulsarWidgetSnapshot, scene: PulsarSimulatedScene) -> some View {
         VStack(spacing: 6) {
             Text("PENDULUM")
-                .font(.system(size: 8.5, weight: .black, design: .monospaced))
+                .font(.system(size: 8, weight: .black, design: .monospaced))
                 .tracking(1.6)
-                .foregroundStyle(PendulumTheme.accentGold)
+                .foregroundStyle(PendulumTheme.cageMetal)
 
             PendulumLCDWindow(
                 snapshot: snapshot,
@@ -113,21 +112,22 @@ struct PulsarDioramaWidgetView: View {
             )
 
             HStack(spacing: 14) {
-                PendulumPhysicalButton(intent: FeedPetIntent(), style: .buttonA(size: 26))
-                PendulumPhysicalButton(intent: TrainPetIntent(), style: .buttonB(size: 26))
+                PendulumPhysicalButton(intent: FeedPetIntent(), letter: "A", size: 22)
+                PendulumPhysicalButton(intent: TrainPetIntent(), letter: "B", size: 22)
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 11)
         .padding(.vertical, 10)
     }
 
+    /// 実機ペンデュラム比率：左に液晶、右に単色マットラバーの縦 3 連 A / B / C ボタン
     private func mediumBody(snapshot: PulsarWidgetSnapshot, scene: PulsarSimulatedScene) -> some View {
         HStack(spacing: 10) {
             VStack(spacing: 4) {
                 Text("PULSAR PENDULUM")
                     .font(.system(size: 8.5, weight: .black, design: .monospaced))
-                    .tracking(1.2)
-                    .foregroundStyle(PendulumTheme.accentGold)
+                    .tracking(1.4)
+                    .foregroundStyle(PendulumTheme.cageMetal)
 
                 PendulumLCDWindow(
                     snapshot: snapshot,
@@ -141,29 +141,24 @@ struct PulsarDioramaWidgetView: View {
             .frame(maxWidth: .infinity)
 
             VStack(spacing: 10) {
-                PendulumPhysicalButton(intent: FeedPetIntent(), style: .buttonA(size: 30))
-                HStack(spacing: 10) {
-                    PendulumPhysicalButton(intent: TrainPetIntent(), style: .buttonB(size: 30))
-                    PendulumPhysicalButton(intent: CleanPetIntent(), style: .buttonC(size: 30))
-                }
+                PendulumPhysicalButton(intent: FeedPetIntent(), letter: "A", size: 26)
+                PendulumPhysicalButton(intent: TrainPetIntent(), letter: "B", size: 26)
+                PendulumPhysicalButton(intent: CleanPetIntent(), letter: "C", size: 26)
             }
-            .frame(width: 84)
+            .frame(width: 56)
+            .padding(.top, 10)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.vertical, 11)
     }
 
     private func largeBody(snapshot: PulsarWidgetSnapshot, scene: PulsarSimulatedScene) -> some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 6) {
-                Capsule().fill(PendulumTheme.accentGold).frame(width: 18, height: 4)
-                Text("PULSAR PENDULUM")
-                    .font(.system(size: 11, weight: .black, design: .monospaced))
-                    .tracking(1.8)
-                    .foregroundStyle(PendulumTheme.accentGold)
-                Capsule().fill(PendulumTheme.accentGold).frame(width: 18, height: 4)
-            }
-            .padding(.top, 4)
+        VStack(spacing: 14) {
+            Text("PULSAR PENDULUM")
+                .font(.system(size: 11, weight: .black, design: .monospaced))
+                .tracking(2.0)
+                .foregroundStyle(PendulumTheme.cageMetal)
+                .padding(.top, 6)
 
             PendulumLCDWindow(
                 snapshot: snapshot,
@@ -174,12 +169,12 @@ struct PulsarDioramaWidgetView: View {
                 store: store
             )
             .frame(maxWidth: .infinity)
-            .frame(height: 224)
+            .frame(height: 228)
 
-            HStack(spacing: 28) {
-                PendulumPhysicalButton(intent: FeedPetIntent(), style: .buttonA(size: 42))
-                PendulumPhysicalButton(intent: TrainPetIntent(), style: .buttonB(size: 42))
-                PendulumPhysicalButton(intent: CleanPetIntent(), style: .buttonC(size: 42))
+            HStack(spacing: 24) {
+                PendulumPhysicalButton(intent: FeedPetIntent(), letter: "A", size: 36)
+                PendulumPhysicalButton(intent: TrainPetIntent(), letter: "B", size: 36)
+                PendulumPhysicalButton(intent: CleanPetIntent(), letter: "C", size: 36)
             }
             .padding(.bottom, 4)
         }
@@ -189,13 +184,11 @@ struct PulsarDioramaWidgetView: View {
 
     private var emptyView: some View {
         VStack(spacing: 8) {
-            Image(systemName: "pawprint.fill")
-                .font(.system(size: 28, weight: .bold))
-                .foregroundStyle(PendulumTheme.accentGold)
+            PixelBitmapIcon(kind: .heart, pixelSize: 4, active: true)
             Text("PULSAR PENDULUM")
-                .font(.system(size: 10, weight: .black, design: .monospaced))
+                .font(.system(size: 9.5, weight: .black, design: .monospaced))
                 .tracking(1.4)
-                .foregroundStyle(PendulumTheme.cageSilver)
+                .foregroundStyle(PendulumTheme.cageMetal)
         }
     }
 }

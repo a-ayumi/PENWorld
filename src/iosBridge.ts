@@ -116,6 +116,17 @@ export function setupIOSBridge(world: World, renderer: THREE.WebGLRenderer): IOS
     window.addEventListener('pagehide', () => {
       pushSnapshot('pagehide')
     })
+    // ボタンタップ時に iOS ネイティブの触覚フィードバック（Haptics）を鳴らす
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        const target = e.target as HTMLElement | null
+        if (target?.closest('button')) {
+          getHandler()?.postMessage({ type: 'haptic', style: 'light' })
+        }
+      },
+      { passive: true },
+    )
   }
 
   return { pushSnapshot }

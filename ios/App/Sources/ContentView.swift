@@ -12,6 +12,7 @@ struct ContentView: View {
     @State private var userDisabledIsland = false
 
     private let store = PulsarSnapshotStore()
+    private let notificationManager = CareNotificationManager()
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -95,12 +96,21 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
                 bridgeController.requestSnapshot()
+                let name = latestSnapshot?.primaryPet?.name ?? "パル"
+                notificationManager.scheduleCareReminders(petName: name)
             } else if newPhase == .active {
+                notificationManager.cancelPendingReminders()
                 syncPendingWidgetCareToWeb()
             }
         }
         .onAppear {
-            latestSnapshot = store.loadSnapshot()
+            notificationManager.requestPermissionIfNeeded()
+            notificationManager.cancelPendingReminders()
+            let saved = store.loadSnapshot()
+            latestSnapshot = saved
+            if !userDisabledIsland {
+                liveActivityManager.startOrUpdate(with: saved ?? .sample())
+            }
         }
     }
 
