@@ -1,0 +1,49 @@
+included:
+  - App
+  - WidgetExtension
+  - Packages
+
+excluded:
+  - .build
+  - "**/.build"
+  - DerivedData
+  - "*.xcodeproj"
+  - .harness-artifacts
+  - App/Resources/WebDist
+
+opt_in_rules:
+  - empty_count
+  - explicit_init
+  - first_where
+  - modifier_order
+  - redundant_nil_coalescing
+  - sorted_imports
+
+disabled_rules:
+  - trailing_comma
+  - opening_brace
+
+identifier_name:
+  excluded:
+    - id
+    - x
+    - y
+    - u
+    - v
+    - k
+    - h
+    - at
+    - px
+    - py
+
+line_length:
+  warning: 130
+  error: 160
+
+type_body_length:
+  warning: 350
+  error: 500
+
+file_length:
+  warning: 500
+  error: 700

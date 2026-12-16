@@ -24,6 +24,7 @@ import { SHAPES, SKINS, type ShapeId, type SkinId } from './device'
 import { Beeper, VOLUME_NAMES, createChain } from './beep'
 import { Music, describeSong } from './music'
 import { exportCode, importCode, requestPersist, widgetCode } from './backup'
+import { isNativeIOSApp, setupIOSBridge } from './iosBridge'
 import { portraitFor, sheetFor, type SpeciesId } from './world/monsters'
 import { hideSplash, initTips, NO_WEBGL, showFatal, showOfflineReady, showUpdateBar, tipsSeen, watchContextLoss } from './shell'
 import { initJournal } from './journalui'
@@ -576,6 +577,13 @@ const widgetMsg = $<HTMLParagraphElement>('widget-msg')
 const copyText = (text: string) =>
   navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard'))
 $('widget-send').addEventListener('click', () => {
+  if (isNativeIOSApp()) {
+    const ok = iosBridge.pushSnapshot('manualButton')
+    widgetMsg.textContent = ok
+      ? 'iPhone のウィジェットと Dynamic Island を更新しました！'
+      : 'うまく写せませんでした。もういちど押してください'
+    return
+  }
   let code: string
   try {
     code = widgetCode(world.widgetData(renderer))
@@ -1330,7 +1338,8 @@ function resize() {
   const sz = SCREEN_SIZES[screenSize]
   const needH = sz.h / 2 / Math.tan(halfV)
   const needW = sz.w / 2 / (Math.tan(halfV) * camera.aspect)
-  const dist = Math.max(needH, needW)
+  const iosMargin = isNativeIOSApp() && camera.aspect < 0.7 ? 1.18 : 1
+  const dist = Math.max(needH, needW) * iosMargin
   camera.position.set(0, LOOK.y + sz.y + 0.12 + dist * 0.03, dist + 0.5)
   lookAt.set(LOOK.x, LOOK.y + sz.y, LOOK.z)
   camera.lookAt(lookAt)
@@ -1441,7 +1450,9 @@ renderer.setAnimationLoop((t) => {
   const lampMesh = device.group.getObjectByName('lamp') as THREE.Mesh
   ;(lampMesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.2 + Math.max(0, Math.sin(elapsed * 3)) * 2
 
-  if (!journalUI.busy) world.update(dt)
+  // ゲーム本体の自動進行スピードをゆったりに（操作感・描画FPSは維持）
+  const SIM_SPEED = 0.45
+  if (!journalUI.busy) world.update(dt * SIM_SPEED)
   // BGM：場面を伝えて、少し先の音までスケジュールする
   musicT += dt
   if (musicT > 0.2) {
@@ -1488,6 +1499,8 @@ renderer.setAnimationLoop((t) => {
     if (!tipsSeen()) setTimeout(() => mode === 'device' && !document.hidden && tips.show(), 1500)
   }
 })
+
+const iosBridge = setupIOSBridge(world, renderer)
 
 // テスト用
 ;(window as unknown as { __pulsar: object }).__pulsar = {

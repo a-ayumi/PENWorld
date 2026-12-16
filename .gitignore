@@ -6,3 +6,11 @@ dist
 .env.*
 *.pem
 *.key
+
+# iOS native build artifacts
+ios/*.xcodeproj/
+ios/DerivedData/
+ios/.harness-artifacts/
+ios/App/Resources/WebDist/
+ios/Packages/**/.build/
+ios/Packages/**/.swiftpm/

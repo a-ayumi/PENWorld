@@ -143,17 +143,17 @@ function printTexture(ink = '#3b3a36', shape: ShapeId = 'egg') {
   g.fillStyle = ink
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  // ボタン下のラベル
+  // ボタン下のラベル（中央の B ボタンは弧のぶん下にあるので文字も下げる）
   g.font = '700 44px system-ui, sans-serif'
-  ;['A', 'B', 'C'].forEach((t, i) => g.fillText(t, 512 + (i - 1) * 282, 238))
+  ;['A', 'B', 'C'].forEach((t, i) => g.fillText(t, 512 + (i - 1) * 282, i === 1 ? 286 : 256))
   // ロゴ
   g.font = shape === 'mecha' || shape === 'robo' ? '900 92px "Arial Black", Impact, system-ui, sans-serif' : '900 92px "Arial Black", system-ui, sans-serif'
   g.letterSpacing = shape === 'bear' || shape === 'flower' ? '10px' : '18px'
-  g.fillText('PULSAR', 520, 360)
+  g.fillText('PULSAR', 520, 382)
   g.letterSpacing = '6px'
   g.font = '600 30px system-ui, sans-serif'
   g.globalAlpha = 0.7
-  g.fillText(SUBTITLE[shape], 516, 436)
+  g.fillText(SUBTITLE[shape], 516, 450)
   if (shape === 'bear' || shape === 'flower') {
     // かわいい系：ロゴの左右に小さなハート
     g.globalAlpha = 0.85

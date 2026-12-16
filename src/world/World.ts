@@ -262,7 +262,7 @@ export const PLAN_DESC: Record<PetPlan, string> = {
   plant: 'なえや はなだんを うえる', wall: 'しざいを はこんで まちの へいを つむ',
 }
 /** ペットの じゅみょう（あそんでいる時間・秒） */
-export const LIFESPAN = 25 * 60
+export const LIFESPAN = 120 * 60
 /** なかま・野生のおとなしい子の じゅみょう（秒）。1 匹ずつ この間でばらつく */
 export const FRIEND_LIFE: [number, number] = [12 * 60, 18 * 60]
 export const newLife = () => FRIEND_LIFE[0] + Math.random() * (FRIEND_LIFE[1] - FRIEND_LIFE[0])

@@ -36,7 +36,7 @@ export interface Species {
 }
 
 /** 進化に必要な経験値（段階ごと） */
-export const XP_NEED: Record<1 | 2 | 3, number> = { 1: 16, 2: 44, 3: 85 }
+export const XP_NEED: Record<1 | 2 | 3, number> = { 1: 60, 2: 180, 3: 420 }
 
 /** 進化分岐：育て方の傾向（ちから / まもり / こころ）でつぎの姿が決まる */
 export type Care = 'power' | 'guard' | 'spirit'
