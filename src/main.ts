@@ -136,9 +136,9 @@ const journalUI = initJournal(world)
 let shapeId: ShapeId = (() => {
   try {
     const v = localStorage.getItem('pulsar-shape')
-    return v && Object.prototype.hasOwnProperty.call(SHAPES, v) ? (v as ShapeId) : 'egg'
+    return v && Object.prototype.hasOwnProperty.call(SHAPES, v) ? (v as ShapeId) : 'mecha'
   } catch {
-    return 'egg'
+    return 'mecha'
   }
 })()
 let device = buildDevice(world.texture, shapeId)
@@ -291,7 +291,7 @@ const save = (k: string, v: string) => {
   }
 }
 let placeId: PlaceId = load('pulsar-place', 'desk', PLACES)
-let skinId: SkinId = load('pulsar-skin', 'teal', SKINS)
+let skinId: SkinId = load('pulsar-skin', 'midnight', SKINS)
 function rebuildPlace() {
   if (!currentMood) return
   if (place) {
@@ -1041,16 +1041,31 @@ world.onLog = (text, kind) => {
 }
 const WEATHER_JP = { sun: 'はれ', cloud: 'くもり', rain: 'あめ', snow: 'ゆき', ember: 'ひのこ' } as const
 let sideStatText = ''
+function nextGoalLine(): string {
+  const tier = world.pet.sp.tier
+  const needMap: Record<number, number> = { 1: 60, 2: 180, 3: 420 }
+  const need = needMap[tier]
+  if (need && world.xp < need) {
+    return `▶ 進化まで XP ${Math.floor(world.xp)}/${need}`
+  }
+  if (world.coins < 80) {
+    return `▶ ショップ建築まで あと ${Math.max(1, 80 - Math.floor(world.coins))} コイン`
+  }
+  const wl = world.warLine()
+  if (wl) return `▶ ${wl.replace('きょてん ', 'きょてん制圧：')}`
+  return `▶ ${world.villageName()} を大きくしよう！`
+}
 function updateSideStat() {
   if (mode !== 'inside') return
   const parts = [WEATHER_JP[world.weather], `コイン ${world.coins}`]
   if (world.vLv > 0) parts.push(`${world.villageName()} ★${Math.floor(world.vScore)}`)
-  const wl = world.warLine()
-  if (wl) parts.push(wl.replace('きょてん ', 'きょてん：'))
-  const t = parts.join('|')
+  const goal = nextGoalLine()
+  const t = `${parts.join('|')}#${goal}`
   if (t === sideStatText) return
   sideStatText = t
-  sideStat.replaceChildren(...parts.map((p) => Object.assign(document.createElement('span'), { textContent: p })))
+  const nodes = parts.map((p) => Object.assign(document.createElement('span'), { textContent: p }))
+  const goalEl = Object.assign(document.createElement('span'), { className: 'goal-chip', textContent: goal })
+  sideStat.replaceChildren(...nodes, goalEl)
 }
 setInterval(updateSideStat, 500)
 document.getElementById('act-shop')!.addEventListener('click', () => world.run(5))
@@ -1064,6 +1079,8 @@ function setMode(m: Mode) {
   // 画面に 入っている 間は 液晶の 中の アイコン・メッセージを 外して、まわりの 黒い 所に 出す
   world.hudLite = m === 'inside'
   world.hudNow = true
+  const toolbarEl = document.getElementById('toolbar')
+  if (toolbarEl) toolbarEl.hidden = m !== 'inside'
   qualityBtn.hidden = m === 'inside'
   dressBtn.hidden = m === 'inside'
   dexBtn.hidden = m === 'inside'

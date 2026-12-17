@@ -27,22 +27,22 @@
 .jr-ev .tag { flex: none; min-width: 3.6em; padding: 0 6px; border-radius: 999px; color: #1d1a17; font-size: 10px; font-weight: 700; text-align: center; }
 .jr-empty { margin: 18px 0; font-size: 13px; line-height: 1.8; color: var(--muted); }
 
-/* おかえりレポート */
+/* おかえりレポート（角丸廃止・シャープなハードウェアカード） */
 #welcome-back { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  background: rgba(10, 8, 6, 0.62); backdrop-filter: blur(6px); }
-.wb-card { width: min(420px, 100%); max-height: 100%; overflow: auto; padding: 20px 18px 18px; border-radius: 20px; color: var(--ink);
-  background: rgba(34, 30, 26, 0.96); box-shadow: 0 10px 40px rgba(0,0,0,.5); border: 1.5px solid rgba(243,234,216,.18); }
-.wb-card h2 { margin: 0 0 4px; font-size: 18px; line-height: 1.5; }
+  background: rgba(10, 8, 6, 0.72); }
+.wb-card { width: min(420px, 100%); max-height: 100%; overflow: auto; padding: 18px 16px 16px; border-radius: 0; color: var(--ink);
+  background: rgba(22, 20, 18, 0.98); box-shadow: 4px 4px 0 rgba(0,0,0,.7); border: 1.5px solid rgba(243,234,216,.32); }
+.wb-card h2 { margin: 0 0 4px; font-size: 17px; line-height: 1.4; }
 .wb-sub { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
-#wb-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; }
-#wb-list li { padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.07); font-size: 14px; line-height: 1.6; }
-#wb-list li::before { content: '★'; margin-right: 8px; color: #f2b134; }
-.wb-bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; margin: 8px 0 4px; }
-.wb-bar i { display: block; height: 100%; width: 0; background: #f2b134; transition: width .15s; }
+#wb-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 5px; }
+#wb-list li { padding: 7px 10px; border-radius: 0; background: rgba(255,255,255,.05); border-left: 2px solid #d99522; font-size: 13px; line-height: 1.5; }
+#wb-list li::before { content: '▶'; margin-right: 7px; color: #d99522; font-size: 10px; }
+.wb-bar { height: 6px; border-radius: 0; background: rgba(255,255,255,.12); overflow: hidden; margin: 8px 0 4px; }
+.wb-bar i { display: block; height: 100%; width: 0; background: #d99522; transition: width .15s; }
 .wb-btns { display: grid; gap: 8px; }
-#wb-ok { border: 0; border-radius: 999px; padding: 12px 18px; font-size: 15px; font-weight: 700; color: #3a2a00; background: #f2b134; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.35); }
-#wb-journal { border: 1.5px solid rgba(243,234,216,.3); border-radius: 999px; padding: 9px 18px; font-size: 13px; color: var(--ink); background: transparent; cursor: pointer; }
+#wb-ok { border: 0; border-radius: 0; padding: 11px 16px; font-size: 14px; font-weight: 800; color: #1b1304; background: #d99522; cursor: pointer; box-shadow: 2px 2px 0 rgba(0,0,0,.55); }
+#wb-journal { border: 1.5px solid rgba(243,234,216,.3); border-radius: 0; padding: 9px 16px; font-size: 13px; font-weight: 700; color: var(--ink); background: transparent; cursor: pointer; }
 #wb-ok[disabled] { opacity: .5; cursor: default; }
 
 body.clean #journal-btn, body.clean #journal-panel { display: none !important; }

@@ -46,86 +46,38 @@ struct ContentView: View {
 
                     if showControls {
                         VStack(alignment: .trailing, spacing: 0) {
-                            HStack(spacing: 0) {
-                                Button {
-                                    bridgeController.requestSnapshot()
-                                    showToast("ウィジェットを更新中…")
-                                } label: {
-                                    Text("同期")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundStyle(Color(red: 0.11, green: 0.07, blue: 0.02))
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 8)
-                                        .background(Color(red: 0.85, green: 0.58, blue: 0.13))
-                                }
-                                .accessibilityIdentifier("ios.syncWidgetButton")
-                                .accessibilityLabel("ウィジェットを更新")
-
-                                Button {
-                                    cycleWidgetShellSkin()
-                                } label: {
-                                    Text("筐体色")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 8)
-                                        .background(Color(red: 0.22, green: 0.27, blue: 0.35))
-                                }
-                                .accessibilityIdentifier("ios.cycleShellSkinButton")
-                                .accessibilityLabel("ウィジェット筐体の着せ替え")
-
-                                Button {
-                                    toggleWidgetColorMode()
-                                } label: {
-                                    Text("液晶色")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 8)
-                                        .background(Color(red: 0.20, green: 0.30, blue: 0.22))
-                                }
-                                .accessibilityIdentifier("ios.toggleColorModeButton")
-                                .accessibilityLabel("ウィジェットのカラー・モノクロ切替")
+                            menuDrawerButton(title: "ウィジェット同期", accent: true, id: "ios.syncWidgetButton") {
+                                bridgeController.requestSnapshot()
+                                showToast("ウィジェットを更新中…")
                             }
-
-                            HStack(spacing: 0) {
-                                Button {
-                                    cycleWidgetMonster()
-                                } label: {
-                                    Text("モンスター切替")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 8)
-                                        .background(Color(red: 0.30, green: 0.22, blue: 0.18))
+                            menuDrawerButton(title: "筐体カラー変更", accent: false, id: "ios.cycleShellSkinButton") {
+                                cycleWidgetShellSkin()
+                            }
+                            menuDrawerButton(title: "モノクロ / カラー", accent: false, id: "ios.toggleColorModeButton") {
+                                toggleWidgetColorMode()
+                            }
+                            menuDrawerButton(title: "モンスター切替", accent: false, id: "ios.cycleMonsterButton") {
+                                cycleWidgetMonster()
+                            }
+                            menuDrawerButton(
+                                title: liveActivityManager.isActive ? "Island 停止" : "Island 起動",
+                                accent: false,
+                                id: "ios.liveActivityButton"
+                            ) {
+                                if liveActivityManager.isActive {
+                                    userDisabledIsland = true
+                                    liveActivityManager.stopAll()
+                                } else {
+                                    userDisabledIsland = false
+                                    liveActivityManager
+                                        .startOrUpdate(with: latestSnapshot ?? store.loadSnapshot() ?? .sample())
                                 }
-                                .accessibilityIdentifier("ios.cycleMonsterButton")
-                                .accessibilityLabel("ウィジェット表示モンスター切替")
-
-                                Button {
-                                    if liveActivityManager.isActive {
-                                        userDisabledIsland = true
-                                        liveActivityManager.stopAll()
-                                    } else {
-                                        userDisabledIsland = false
-                                        liveActivityManager
-                                            .startOrUpdate(with: latestSnapshot ?? store.loadSnapshot() ?? .sample())
-                                    }
-                                    if !liveActivityManager.lastStatusMessage.isEmpty {
-                                        showToast(liveActivityManager.lastStatusMessage)
-                                    }
-                                } label: {
-                                    Text(liveActivityManager.isActive ? "Island 停止" : "Island 起動")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 8)
-                                        .background(Color(red: 0.14, green: 0.13, blue: 0.12))
+                                if !liveActivityManager.lastStatusMessage.isEmpty {
+                                    showToast(liveActivityManager.lastStatusMessage)
                                 }
-                                .accessibilityIdentifier("ios.liveActivityButton")
-                                .accessibilityLabel(liveActivityManager.isActive ? "Dynamic Island を終了" : "Dynamic Island に表示")
                             }
                         }
+                        .frame(width: 146)
                         .overlay(Rectangle().stroke(.white.opacity(0.28), lineWidth: 1))
                         .transition(.opacity)
                     }
@@ -174,6 +126,26 @@ struct ContentView: View {
         }
     }
 
+    private func menuDrawerButton(title: String, accent: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(accent ? Color(red: 0.11, green: 0.07, blue: 0.02) : .white)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
+                .background(
+                    accent ? Color(red: 0.85, green: 0.58, blue: 0.13) : Color(red: 0.11, green: 0.10, blue: 0.09)
+                        .opacity(0.95)
+                )
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(.white.opacity(0.14)).frame(height: 1)
+                }
+        }
+        .accessibilityIdentifier(id)
+        .accessibilityLabel(title)
+    }
+
     private func cycleWidgetShellSkin() {
         var care = store.loadCareState()
         let allSkins = PendulumShellSkin.allCases
@@ -217,7 +189,10 @@ struct ContentView: View {
         let pending = store.drainPendingAppActions()
         guard !pending.isEmpty else { return }
         bridgeController.applyPendingWidgetCare(pending)
-        showToast("ウィジェットのお世話(\(pending.count)回)を街に反映しました！")
+        let bonusCoins = pending.reduce(0) { sum, item in
+            sum + (item.kind == .trainJackpot ? 30 : (item.kind == .train ? 12 : 10))
+        }
+        showToast("ウィジェット育成ボーナス！ +\(bonusCoins)コイン (\(pending.count)回)")
     }
 
     private func handleSnapshot(_ snapshot: PulsarWidgetSnapshot, reason: String) {
