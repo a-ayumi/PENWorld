@@ -3,76 +3,36 @@ import PENWorldCore
 import SwiftUI
 import UIKit
 
-/// 初代デジモンペンデュラム 1.0 風マット成型プラスチック配色
 enum PendulumTheme {
-    static let shellTop = Color(red: 0.25, green: 0.31, blue: 0.40)
     static let shellBottom = Color(red: 0.17, green: 0.22, blue: 0.30)
-    static let brickLight = Color(red: 0.35, green: 0.42, blue: 0.52)
-    static let brickShadow = Color(red: 0.08, green: 0.11, blue: 0.16)
-    static let frameOrange = Color(red: 0.78, green: 0.27, blue: 0.16)
-    static let frameOrangeDark = Color(red: 0.56, green: 0.17, blue: 0.09)
-    static let cageMetal = Color(red: 0.72, green: 0.76, blue: 0.80)
-    static let rubberTop = Color(red: 0.27, green: 0.29, blue: 0.33)
-    static let rubberBottom = Color(red: 0.14, green: 0.16, blue: 0.19)
     static let lcdLight = Color(red: 0.68, green: 0.75, blue: 0.59)
     static let lcdDark = Color(red: 0.60, green: 0.67, blue: 0.51)
     static let lcdInk = Color(red: 0.11, green: 0.16, blue: 0.11)
 }
 
-/// 1-bit ドット絵 V-Pet アイコン（SF Symbols を排除）
+/// 1-bit ドット絵 V-Pet アイコン（うんちドット含む・SF Symbols 排除）
 enum PixelIconKind {
     case heart
     case meat
     case dumbbell
     case flush
     case call
+    case poop
 
     var rows: [String] {
         switch self {
         case .heart:
-            [
-                ".##.##.",
-                "#######",
-                "#######",
-                ".#####.",
-                "..###..",
-                "...#...",
-            ]
+            [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]
         case .meat:
-            [
-                "..####.",
-                ".######",
-                "######.",
-                "###.##.",
-                "##.#...",
-                "#..#...",
-            ]
+            ["..####.", ".######", "######.", "###.##.", "##.#...", "#..#..."]
         case .dumbbell:
-            [
-                ".#...#.",
-                "##...##",
-                "#######",
-                "##...##",
-                ".#...#.",
-            ]
+            [".#...#.", "##...##", "#######", "##...##", ".#...#."]
         case .flush:
-            [
-                "..###..",
-                ".#...#.",
-                "###.###",
-                ".#####.",
-                "..###..",
-                ".#####.",
-            ]
+            ["..###..", ".#...#.", "###.###", ".#####.", "..###..", ".#####."]
         case .call:
-            [
-                "...#...",
-                "..###..",
-                "..###..",
-                ".#####.",
-                "#######",
-                "...#...",
-            ]
+            ["...#...", "..###..", "..###..", ".#####.", "#######", "...#..."]
+        case .poop:
+            ["...#...", "..###..", ".#####.", "##.#.##", "#######", ".#####."]
         }
     }
 }
@@ -103,12 +63,14 @@ struct PixelBitmapIcon: View {
     }
 }
 
-/// マット成型レンガ外装＋上部バトル通信ピン＋四隅ボルト
+/// マット成型レンガ外装＋上部バトル通信ピン＋四隅ボルト（着せ替え対応）
 struct PendulumShellBackground: View {
+    let palette: PendulumShellPalette
+
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [PendulumTheme.shellTop, PendulumTheme.shellBottom],
+                colors: [palette.shellTop, palette.shellBottom],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -123,12 +85,12 @@ struct PendulumShellBackground: View {
                     var xPos: CGFloat = -xOffset
                     while xPos < size.width {
                         let rect = CGRect(x: xPos + 1, y: yPos + 1, width: brickW - 2, height: brickH - 2)
-                        ctx.stroke(Path(rect), with: .color(PendulumTheme.brickShadow.opacity(0.42)), lineWidth: 1)
+                        ctx.stroke(Path(rect), with: .color(palette.brickShadow.opacity(0.42)), lineWidth: 1)
                         var highlight = Path()
                         highlight.move(to: CGPoint(x: rect.minX, y: rect.maxY - 0.5))
                         highlight.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
                         highlight.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-                        ctx.stroke(highlight, with: .color(PendulumTheme.brickLight.opacity(0.32)), lineWidth: 0.8)
+                        ctx.stroke(highlight, with: .color(palette.brickLight.opacity(0.32)), lineWidth: 0.8)
                         xPos += brickW
                     }
                     yPos += brickH
@@ -137,10 +99,9 @@ struct PendulumShellBackground: View {
             }
 
             RoundedRectangle(cornerRadius: 18)
-                .strokeBorder(PendulumTheme.cageMetal.opacity(0.55), lineWidth: 2.5)
+                .strokeBorder(palette.cageMetal.opacity(0.55), lineWidth: 2.5)
                 .padding(3)
 
-            // 上部 2 ピン通信端子
             VStack {
                 HStack(spacing: 10) {
                     metalProng
@@ -153,7 +114,6 @@ struct PendulumShellBackground: View {
                 Spacer()
             }
 
-            // 四隅ボルト
             VStack {
                 HStack {
                     screwBolt
@@ -173,13 +133,13 @@ struct PendulumShellBackground: View {
 
     private var metalProng: some View {
         Rectangle()
-            .fill(LinearGradient(colors: [.white, PendulumTheme.cageMetal, .gray], startPoint: .top, endPoint: .bottom))
+            .fill(LinearGradient(colors: [.white, palette.cageMetal, .gray], startPoint: .top, endPoint: .bottom))
             .frame(width: 8, height: 3.5)
     }
 
     private var screwBolt: some View {
         Circle()
-            .fill(PendulumTheme.cageMetal.opacity(0.85))
+            .fill(palette.cageMetal.opacity(0.85))
             .frame(width: 6.5, height: 6.5)
             .overlay(
                 Rectangle()
@@ -191,7 +151,7 @@ struct PendulumShellBackground: View {
     }
 }
 
-/// 滑らかなベクター三角形を使わず、すべて整数ピクセル段差で描く 90 年代背景シート
+/// 整数ピクセル段差で描く 90 年代背景シート
 struct PendulumLCDBackgroundPattern: View {
     let compact: Bool
 
@@ -272,11 +232,14 @@ struct PendulumLCDWindow: View {
     let scene: PulsarSimulatedScene
     let care: PulsarPetCareState
     let walkStep: Int
+    let entryDate: Date
     let compact: Bool
+    let palette: PendulumShellPalette
     let store: PulsarSnapshotStore
 
     var body: some View {
         let pose = PulsarWalkPose.forStep(walkStep)
+        let flushFrame = care.flushWaveFrame(at: entryDate)
 
         GeometryReader { geo in
             ZStack {
@@ -289,7 +252,20 @@ struct PendulumLCDWindow: View {
                     bottomStatBar
                 }
 
-                walkingMonsterArea(size: geo.size, pose: pose)
+                if care.slotPhase > 0 {
+                    PendulumSlotOverlay(care: care, compact: compact)
+                } else {
+                    walkingMonsterArea(size: geo.size, pose: pose)
+                }
+
+                if care.needsClean, flushFrame == nil, care.slotPhase == 0 {
+                    PixelBitmapIcon(kind: .poop, pixelSize: compact ? 2.4 : 3.2, active: true)
+                        .position(x: geo.size.width * 0.84, y: geo.size.height * 0.69)
+                }
+
+                if let frame = flushFrame {
+                    PendulumFlushWaveOverlay(frameIndex: frame)
+                }
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 4))
@@ -297,7 +273,7 @@ struct PendulumLCDWindow: View {
         .padding(3.5)
         .background(
             LinearGradient(
-                colors: [PendulumTheme.frameOrange, PendulumTheme.frameOrangeDark],
+                colors: [palette.frameAccent, palette.frameAccentDark],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ),
@@ -305,7 +281,7 @@ struct PendulumLCDWindow: View {
         )
         .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(0.62), lineWidth: 1.2))
         .padding(compact ? 4.5 : 6)
-        .background(PendulumCageFrame(compact: compact))
+        .background(PendulumCageFrame(compact: compact, metalColor: palette.cageMetal))
     }
 
     private var topIconBar: some View {
@@ -315,7 +291,7 @@ struct PendulumLCDWindow: View {
             Spacer()
             PixelBitmapIcon(kind: .meat, pixelSize: px, active: care.lastAction == .feed)
             Spacer()
-            PixelBitmapIcon(kind: .dumbbell, pixelSize: px, active: care.lastAction == .train)
+            PixelBitmapIcon(kind: .dumbbell, pixelSize: px, active: care.slotPhase > 0 || care.lastAction == .train)
             Spacer()
             PixelBitmapIcon(kind: .flush, pixelSize: px, active: care.needsClean || care.lastAction == .clean)
         }
@@ -324,20 +300,33 @@ struct PendulumLCDWindow: View {
     }
 
     private func walkingMonsterArea(size: CGSize, pose: PulsarWalkPose) -> some View {
-        let spriteSize: CGFloat = compact ? 48 : 88
-        let walkX = CGFloat(pose.offsetX) * (size.width * 0.44)
+        let stage = care.evolutionStage
+        let spriteH: CGFloat = compact ? 44 : 66
         let groundY = size.height * 0.77
-        let centerY = groundY - spriteSize * 0.44 + CGFloat(pose.hopY)
+        let centerY = groundY - spriteH * 0.48
+        let canvasW = spriteH * (160.0 / 72.0)
 
-        return ZStack(alignment: .topTrailing) {
-            petSpriteLCD(size: spriteSize, pose: pose)
-
-            Text(care.needsClean ? "!" : (scene.primaryActivity?.mark ?? care.lastActionMark))
-                .font(.system(size: compact ? 10 : 14, weight: .black, design: .monospaced))
-                .foregroundStyle(PendulumTheme.lcdInk)
-                .offset(x: compact ? 8 : 12, y: -4)
+        return ZStack {
+            // 1fps OS ネイティブタイマー駆動の sbix カラー歩行フォント（省略記号化を防ぎつつ1秒桁のみ右端クリップ）
+            if UIFont(name: stage.walkFontName, size: spriteH) != nil {
+                Text(
+                    timerInterval: entryDate ... entryDate.addingTimeInterval(3600),
+                    pauseTime: nil,
+                    countsDown: false,
+                    showsHours: false
+                )
+                .font(.custom(stage.walkFontName, size: spriteH))
+                .lineLimit(1)
+                .multilineTextAlignment(.trailing)
+                .frame(width: canvasW * 4, height: spriteH, alignment: .trailing)
+                .frame(width: canvasW, height: spriteH, alignment: .trailing)
+                .clipped()
+                .position(x: size.width / 2, y: centerY)
+            } else {
+                fallbackStaticSprite(stage: stage, size: spriteH, pose: pose)
+                    .position(x: size.width / 2 + CGFloat(pose.offsetX) * (size.width * 0.42), y: centerY)
+            }
         }
-        .position(x: size.width / 2 + walkX, y: centerY)
     }
 
     private var bottomStatBar: some View {
@@ -360,41 +349,17 @@ struct PendulumLCDWindow: View {
     }
 
     @ViewBuilder
-    private func petSpriteLCD(size: CGFloat, pose: PulsarWalkPose) -> some View {
-        let bundledName = pose.useWalkFrame ? "monster_walk" : "monster_idle"
-        let baseKey = snapshot.primaryPet?.sprite ?? ""
-        let walkKey = "\(baseKey):walk"
-        let uiImage: UIImage? = if let url = Bundle.main.url(forResource: bundledName, withExtension: "png"),
-                                   let bundled = UIImage(contentsOfFile: url.path)
+    private func fallbackStaticSprite(stage: PulsarEvolutionStage, size: CGFloat, pose: PulsarWalkPose) -> some View {
+        let resName = pose.useWalkFrame ? stage.walkResourceName : stage.idleResourceName
+        if let url = Bundle.main.url(forResource: resName, withExtension: "png"),
+           let uiImg = UIImage(contentsOfFile: url.path)
         {
-            bundled
-        } else if pose.useWalkFrame, let walkData = store.loadSpriteData(for: walkKey), let img = UIImage(data: walkData) {
-            img
-        } else if let idleData = store.loadSpriteData(for: baseKey), let img = UIImage(data: idleData) {
-            img
-        } else {
-            nil
-        }
-
-        if let uiImg = uiImage {
-            ZStack {
-                Image(uiImage: uiImg)
-                    .renderingMode(.template)
-                    .interpolation(.none)
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(PendulumTheme.lcdInk.opacity(0.24))
-                    .frame(width: size, height: size)
-                    .scaleEffect(x: pose.facingRight ? -1 : 1, y: 1)
-                    .offset(x: 2.5, y: 2.5)
-
-                Image(uiImage: uiImg)
-                    .interpolation(.none)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: size, height: size)
-                    .scaleEffect(x: pose.facingRight ? -1 : 1, y: 1)
-            }
+            Image(uiImage: uiImg)
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+                .scaleEffect(x: pose.facingRight ? -1 : 1, y: 1)
         } else {
             PixelBitmapIcon(kind: .heart, pixelSize: 3, active: true)
         }
@@ -404,15 +369,15 @@ struct PendulumLCDWindow: View {
 /// ペンデュラム特有の段差ケージ状液晶フレーム（四隅ラグ・側面リブ・ノッチ）
 struct PendulumCageFrame: View {
     let compact: Bool
+    let metalColor: Color
 
     var body: some View {
         Canvas { ctx, size in
             let rect = CGRect(origin: .zero, size: size)
             let outer = Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: compact ? 8 : 10)
-            ctx.fill(outer, with: .color(PendulumTheme.cageMetal))
+            ctx.fill(outer, with: .color(metalColor))
             ctx.stroke(outer, with: .color(Color.black.opacity(0.68)), lineWidth: 1.2)
 
-            // 上辺・左辺のハイライトと下辺・右辺の段差シャドウ
             let innerRim = rect.insetBy(dx: 2, dy: 2)
             ctx.stroke(
                 Path(roundedRect: innerRim, cornerRadius: compact ? 6.5 : 8.5),
@@ -420,7 +385,6 @@ struct PendulumCageFrame: View {
                 lineWidth: 0.9
             )
 
-            // 四隅の強化ケージラグ（ペンデュラム特有の張り出し角ブロック）
             let lugLen: CGFloat = compact ? 14 : 20
             let lugThick: CGFloat = compact ? 3.5 : 4.5
             let corners: [CGRect] = [
@@ -437,24 +401,22 @@ struct PendulumCageFrame: View {
                 ctx.fill(Path(lug), with: .color(Color.white.opacity(0.32)))
             }
 
-            // 上下辺のケージスリット（メカ的な凹みノッチ）
             let notchW: CGFloat = compact ? 10 : 14
             let notchH: CGFloat = compact ? 2.2 : 2.8
-            let xPositions = [size.width * 0.30, size.width * 0.70]
-            for xCenter in xPositions {
-                let topNotch = CGRect(x: xCenter - notchW / 2, y: 1.4, width: notchW, height: notchH)
-                let botNotch = CGRect(x: xCenter - notchW / 2, y: size.height - notchH - 1.4, width: notchW, height: notchH)
-                ctx.fill(Path(topNotch), with: .color(Color.black.opacity(0.42)))
-                ctx.fill(Path(botNotch), with: .color(Color.black.opacity(0.42)))
+            for xCenter in [size.width * 0.30, size.width * 0.70] {
+                ctx.fill(
+                    Path(CGRect(x: xCenter - notchW / 2, y: 1.4, width: notchW, height: notchH)),
+                    with: .color(Color.black.opacity(0.42))
+                )
+                ctx.fill(
+                    Path(CGRect(x: xCenter - notchW / 2, y: size.height - notchH - 1.4, width: notchW, height: notchH)),
+                    with: .color(Color.black.opacity(0.42))
+                )
             }
 
-            // 左右辺の中央ケージグリップノッチ
             let sideNotchH: CGFloat = compact ? 12 : 18
             let sideY = (size.height - sideNotchH) / 2
-            ctx.fill(
-                Path(CGRect(x: 1.4, y: sideY, width: notchH, height: sideNotchH)),
-                with: .color(Color.black.opacity(0.42))
-            )
+            ctx.fill(Path(CGRect(x: 1.4, y: sideY, width: notchH, height: sideNotchH)), with: .color(Color.black.opacity(0.42)))
             ctx.fill(
                 Path(CGRect(x: size.width - notchH - 1.4, y: sideY, width: notchH, height: sideNotchH)),
                 with: .color(Color.black.opacity(0.42))
@@ -463,11 +425,12 @@ struct PendulumCageFrame: View {
     }
 }
 
-/// 実機ペンデュラムと同じ単色マットラバーの物理ボタン（文字刻印なし）
+/// 実機ペンデュラムと同じ単色マットラバーの物理ボタン（文字刻印なし・着せ替え連動）
 struct PendulumPhysicalButton<I: AppIntent>: View {
     let intent: I
     let actionLabel: String
     let size: CGFloat
+    var palette: PendulumShellPalette = .forSkin(.steelBlue)
 
     var body: some View {
         Button(intent: intent) {
@@ -475,12 +438,12 @@ struct PendulumPhysicalButton<I: AppIntent>: View {
                 Circle()
                     .fill(Color.black.opacity(0.55))
                     .frame(width: size + 6, height: size + 6)
-                    .overlay(Circle().stroke(PendulumTheme.cageMetal.opacity(0.32), lineWidth: 0.9))
+                    .overlay(Circle().stroke(palette.cageMetal.opacity(0.32), lineWidth: 0.9))
 
                 Circle()
                     .fill(
                         LinearGradient(
-                            colors: [PendulumTheme.rubberTop, PendulumTheme.rubberBottom],
+                            colors: [palette.rubberTop, palette.rubberBottom],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )

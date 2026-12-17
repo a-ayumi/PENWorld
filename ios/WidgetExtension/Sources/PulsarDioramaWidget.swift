@@ -3,15 +3,58 @@ import PENWorldCore
 import SwiftUI
 import WidgetKit
 
+/// ウィジェット長押し「ウィジェットを編集」から選べる着せ替えカラー
+enum WidgetShellSkinOption: String, AppEnum {
+    case appDefault
+    case steelBlue
+    case clearIce
+    case retroIvory
+    case crimson
+    case stealthBlack
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "筐体カラー" }
+
+    static var caseDisplayRepresentations: [WidgetShellSkinOption: DisplayRepresentation] {
+        [
+            .appDefault: "アプリ設定に合わせる",
+            .steelBlue: "初代スチール",
+            .clearIce: "クリアスケルトン",
+            .retroIvory: "レトロアイボリー",
+            .crimson: "クリムゾン",
+            .stealthBlack: "ステルスブラック",
+        ]
+    }
+
+    func resolved(fallback: PendulumShellSkin) -> PendulumShellSkin {
+        switch self {
+        case .appDefault: fallback
+        case .steelBlue: .steelBlue
+        case .clearIce: .clearIce
+        case .retroIvory: .retroIvory
+        case .crimson: .crimson
+        case .stealthBlack: .stealthBlack
+        }
+    }
+}
+
+struct PendulumWidgetConfigIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource { "ペンデュラム着せ替え" }
+    static var description: IntentDescription { "ウィジェットの筐体カラーを選びます。" }
+
+    @Parameter(title: "筐体カラー", default: .appDefault)
+    var skin: WidgetShellSkinOption
+}
+
 struct PulsarDioramaEntry: TimelineEntry {
     let date: Date
     let snapshot: PulsarWidgetSnapshot?
     let scene: PulsarSimulatedScene?
     let care: PulsarPetCareState
     let walkStep: Int
+    let skin: PendulumShellSkin
 }
 
-struct PulsarDioramaProvider: TimelineProvider {
+struct PulsarDioramaProvider: AppIntentTimelineProvider {
     private let store = PulsarSnapshotStore()
     private let simulator = PulsarWidgetSimulator()
 
@@ -23,22 +66,32 @@ struct PulsarDioramaProvider: TimelineProvider {
             snapshot: sample,
             scene: simulator.simulate(snapshot: sample, at: now),
             care: PulsarPetCareState(),
-            walkStep: 0
+            walkStep: 0,
+            skin: .steelBlue
         )
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (PulsarDioramaEntry) -> Void) {
+    func snapshot(for configuration: PendulumWidgetConfigIntent, in context: Context) async -> PulsarDioramaEntry {
         let now = Date()
         let snapshot = store.loadSnapshot() ?? (context.isPreview ? PulsarWidgetSnapshot.sample() : nil)
         let scene = snapshot.map { simulator.simulate(snapshot: $0, at: now) }
         let care = store.loadCareState().aged(to: now)
-        completion(PulsarDioramaEntry(date: now, snapshot: snapshot, scene: scene, care: care, walkStep: care.walkStep))
+        let resolvedSkin = configuration.skin.resolved(fallback: care.shellSkin)
+        return PulsarDioramaEntry(
+            date: now,
+            snapshot: snapshot,
+            scene: scene,
+            care: care,
+            walkStep: care.walkStep,
+            skin: resolvedSkin
+        )
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<PulsarDioramaEntry>) -> Void) {
+    func timeline(for configuration: PendulumWidgetConfigIntent, in context: Context) async -> Timeline<PulsarDioramaEntry> {
         let now = Date()
         let snapshot = store.loadSnapshot()
         let baseCare = store.loadCareState()
+        let resolvedSkin = configuration.skin.resolved(fallback: baseCare.shellSkin)
 
         guard let snapshot else {
             let entry = PulsarDioramaEntry(
@@ -46,25 +99,47 @@ struct PulsarDioramaProvider: TimelineProvider {
                 snapshot: nil,
                 scene: nil,
                 care: baseCare.aged(to: now),
-                walkStep: baseCare.walkStep
+                walkStep: baseCare.walkStep,
+                skin: resolvedSkin
             )
             let next = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
-            completion(Timeline(entries: [entry], policy: .after(next)))
-            return
+            return Timeline(entries: [entry], policy: .after(next))
         }
 
-        let entries = (0 ..< 30).map { step in
-            let entryDate = now.addingTimeInterval(Double(step) * 2 * 60)
+        var entries: [PulsarDioramaEntry] = []
+
+        // トイレ掃除直後は 0.7 秒刻みで 4 コマの水流しアニメーションタイムラインを投入
+        if let flushAt = baseCare.flushTriggeredAt, now.timeIntervalSince(flushAt) < 2.5 {
+            for frame in 0 ..< 5 {
+                let frameDate = flushAt.addingTimeInterval(Double(frame) * 0.7)
+                if frameDate >= now.addingTimeInterval(-0.6) {
+                    entries.append(PulsarDioramaEntry(
+                        date: max(now, frameDate),
+                        snapshot: snapshot,
+                        scene: simulator.simulate(snapshot: snapshot, at: max(now, frameDate)),
+                        care: baseCare.aged(to: max(now, frameDate)),
+                        walkStep: baseCare.walkStep + frame,
+                        skin: resolvedSkin
+                    ))
+                }
+            }
+        }
+
+        let startOffset: TimeInterval = entries.isEmpty ? 0 : 4
+        for step in 0 ..< 24 {
+            let entryDate = now.addingTimeInterval(startOffset + Double(step) * 3 * 60)
             let scene = simulator.simulate(snapshot: snapshot, at: entryDate)
-            return PulsarDioramaEntry(
+            entries.append(PulsarDioramaEntry(
                 date: entryDate,
                 snapshot: snapshot,
                 scene: scene,
                 care: baseCare.aged(to: entryDate),
-                walkStep: baseCare.walkStep + step
-            )
+                walkStep: baseCare.walkStep + step,
+                skin: resolvedSkin
+            ))
         }
-        completion(Timeline(entries: entries, policy: .atEnd))
+
+        return Timeline(entries: entries, policy: .atEnd)
     }
 }
 
@@ -75,64 +150,76 @@ struct PulsarDioramaWidgetView: View {
     private let store = PulsarSnapshotStore()
 
     var body: some View {
+        let palette = PendulumShellPalette.forSkin(entry.skin)
         ZStack {
-            PendulumShellBackground()
+            PendulumShellBackground(palette: palette)
 
             if let snapshot = entry.snapshot, let scene = entry.scene {
                 switch family {
                 case .systemSmall:
-                    smallBody(snapshot: snapshot, scene: scene)
+                    smallBody(snapshot: snapshot, scene: scene, palette: palette)
                 case .systemLarge:
-                    largeBody(snapshot: snapshot, scene: scene)
+                    largeBody(snapshot: snapshot, scene: scene, palette: palette)
                 default:
-                    mediumBody(snapshot: snapshot, scene: scene)
+                    mediumBody(snapshot: snapshot, scene: scene, palette: palette)
                 }
             } else {
                 emptyView
             }
         }
         .widgetURL(PulsarConstants.deepLinkURL)
-        .containerBackground(PendulumTheme.shellBottom, for: .widget)
+        .containerBackground(palette.shellBottom, for: .widget)
     }
 
-    private func smallBody(snapshot: PulsarWidgetSnapshot, scene: PulsarSimulatedScene) -> some View {
+    private func smallBody(
+        snapshot: PulsarWidgetSnapshot,
+        scene: PulsarSimulatedScene,
+        palette: PendulumShellPalette
+    ) -> some View {
         VStack(spacing: 7) {
             PendulumLCDWindow(
                 snapshot: snapshot,
                 scene: scene,
                 care: entry.care,
                 walkStep: entry.walkStep,
+                entryDate: entry.date,
                 compact: true,
+                palette: palette,
                 store: store
             )
 
             HStack(spacing: 16) {
-                PendulumPhysicalButton(intent: FeedPetIntent(), actionLabel: "ごはん", size: 22)
-                PendulumPhysicalButton(intent: TrainPetIntent(), actionLabel: "とっくん", size: 22)
-                PendulumPhysicalButton(intent: CleanPetIntent(), actionLabel: "おそうじ", size: 22)
+                PendulumPhysicalButton(intent: FeedPetIntent(), actionLabel: "ごはん", size: 22, palette: palette)
+                PendulumPhysicalButton(intent: TrainPetIntent(), actionLabel: "スロット特訓", size: 22, palette: palette)
+                PendulumPhysicalButton(intent: CleanPetIntent(), actionLabel: "おそうじ", size: 22, palette: palette)
             }
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 10)
     }
 
-    /// 実機ペンデュラム比率：左にケージ付き液晶、右に単色マットラバーの縦 3 連ボタン（文字なし）
-    private func mediumBody(snapshot: PulsarWidgetSnapshot, scene: PulsarSimulatedScene) -> some View {
+    private func mediumBody(
+        snapshot: PulsarWidgetSnapshot,
+        scene: PulsarSimulatedScene,
+        palette: PendulumShellPalette
+    ) -> some View {
         HStack(spacing: 12) {
             PendulumLCDWindow(
                 snapshot: snapshot,
                 scene: scene,
                 care: entry.care,
                 walkStep: entry.walkStep,
+                entryDate: entry.date,
                 compact: false,
+                palette: palette,
                 store: store
             )
             .frame(maxWidth: .infinity)
 
             VStack(spacing: 11) {
-                PendulumPhysicalButton(intent: FeedPetIntent(), actionLabel: "ごはん", size: 26)
-                PendulumPhysicalButton(intent: TrainPetIntent(), actionLabel: "とっくん", size: 26)
-                PendulumPhysicalButton(intent: CleanPetIntent(), actionLabel: "おそうじ", size: 26)
+                PendulumPhysicalButton(intent: FeedPetIntent(), actionLabel: "ごはん", size: 26, palette: palette)
+                PendulumPhysicalButton(intent: TrainPetIntent(), actionLabel: "スロット特訓", size: 26, palette: palette)
+                PendulumPhysicalButton(intent: CleanPetIntent(), actionLabel: "おそうじ", size: 26, palette: palette)
             }
             .frame(width: 40)
         }
@@ -140,23 +227,29 @@ struct PulsarDioramaWidgetView: View {
         .padding(.vertical, 12)
     }
 
-    private func largeBody(snapshot: PulsarWidgetSnapshot, scene: PulsarSimulatedScene) -> some View {
+    private func largeBody(
+        snapshot: PulsarWidgetSnapshot,
+        scene: PulsarSimulatedScene,
+        palette: PendulumShellPalette
+    ) -> some View {
         VStack(spacing: 16) {
             PendulumLCDWindow(
                 snapshot: snapshot,
                 scene: scene,
                 care: entry.care,
                 walkStep: entry.walkStep,
+                entryDate: entry.date,
                 compact: false,
+                palette: palette,
                 store: store
             )
             .frame(maxWidth: .infinity)
             .frame(height: 244)
 
             HStack(spacing: 28) {
-                PendulumPhysicalButton(intent: FeedPetIntent(), actionLabel: "ごはん", size: 36)
-                PendulumPhysicalButton(intent: TrainPetIntent(), actionLabel: "とっくん", size: 36)
-                PendulumPhysicalButton(intent: CleanPetIntent(), actionLabel: "おそうじ", size: 36)
+                PendulumPhysicalButton(intent: FeedPetIntent(), actionLabel: "ごはん", size: 36, palette: palette)
+                PendulumPhysicalButton(intent: TrainPetIntent(), actionLabel: "スロット特訓", size: 36, palette: palette)
+                PendulumPhysicalButton(intent: CleanPetIntent(), actionLabel: "おそうじ", size: 36, palette: palette)
             }
             .padding(.bottom, 4)
         }
@@ -173,11 +266,15 @@ struct PulsarDioramaWidget: Widget {
     let kind: String = PulsarConstants.widgetKind
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: PulsarDioramaProvider()) { entry in
+        AppIntentConfiguration(
+            kind: kind,
+            intent: PendulumWidgetConfigIntent.self,
+            provider: PulsarDioramaProvider()
+        ) { entry in
             PulsarDioramaWidgetView(entry: entry)
         }
         .configurationDisplayName("PULSAR ペンデュラム")
-        .description("ペンデュラム風の携帯液晶ウィジェット。")
+        .description("1fps歩行・目押しスロット特訓・着せ替え対応の携帯液晶ウィジェット。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }

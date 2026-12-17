@@ -77,7 +77,8 @@ struct PulsarLiveActivityWidget: Widget {
 
     @ViewBuilder
     private func petSprite(state: PulsarLiveActivityAttributes.ContentState, size: CGFloat, pose: PulsarWalkPose) -> some View {
-        let bundledName = pose.useWalkFrame ? "monster_walk" : "monster_idle"
+        let stage = store.loadCareState().evolutionStage
+        let bundledName = pose.useWalkFrame ? stage.walkResourceName : stage.idleResourceName
         let uiImage: UIImage? = if let url = Bundle.main.url(forResource: bundledName, withExtension: "png"),
                                    let bundled = UIImage(contentsOfFile: url.path)
         {

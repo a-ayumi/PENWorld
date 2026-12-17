@@ -140,7 +140,8 @@ final class LiveActivityManager {
 
     /// ActivityKit 4KB 制限内に 2 コマ分を確実に収めるため 28×28 PNG (約 600B) に最近傍縮小
     private func compactSpritePNG(for key: String, snapshot: PulsarWidgetSnapshot) -> Data? {
-        let bundledName = key.hasSuffix(":walk") ? "monster_walk" : "monster_idle"
+        let stage = store.loadCareState().evolutionStage
+        let bundledName = key.hasSuffix(":walk") ? stage.walkResourceName : stage.idleResourceName
         let image: UIImage? = if let url = Bundle.main.url(forResource: bundledName, withExtension: "png"),
                                  let bundled = UIImage(contentsOfFile: url.path)
         {

@@ -81,9 +81,15 @@ export function setupIOSBridge(world: World, renderer: THREE.WebGLRenderer): IOS
         world.pet.hunger = Math.min(100, world.pet.hunger + 25)
         world.coins += 10
         applied += 1
+      } else if (kind === 'trainJackpot') {
+        world.addCare(world.pet, 'power', 8)
+        world.gainXp(world.pet, 32)
+        world.pet.atk += 2
+        world.coins += 30
+        applied += 1
       } else if (kind === 'train') {
         world.addCare(world.pet, 'power', 4)
-        world.gainXp(world.pet, 18)
+        world.gainXp(world.pet, 16)
         world.pet.atk += 1
         world.coins += 12
         applied += 1
@@ -96,6 +102,8 @@ export function setupIOSBridge(world: World, renderer: THREE.WebGLRenderer): IOS
       }
     }
     if (applied > 0) {
+      world.coinPop = { t: 1.6, n: applied * 12 }
+      world.onSfx?.('coin')
       world.save()
       window.setTimeout(() => pushSnapshot('careSynced'), 600)
     }

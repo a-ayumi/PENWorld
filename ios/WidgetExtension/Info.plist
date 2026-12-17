@@ -27,5 +27,13 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
 	</dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>PulsarWalkEgg.ttf</string>
+		<string>PulsarWalkBaby.ttf</string>
+		<string>PulsarWalkRookie.ttf</string>
+		<string>PulsarWalkPower.ttf</string>
+		<string>PulsarWalkGuard.ttf</string>
+	</array>
 </dict>
 </plist>

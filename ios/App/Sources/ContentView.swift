@@ -57,6 +57,19 @@ struct ContentView: View {
                             .accessibilityLabel("ウィジェットを更新")
 
                             Button {
+                                cycleWidgetShellSkin()
+                            } label: {
+                                Text("筐体着せ替え")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 8)
+                                    .background(Color(red: 0.22, green: 0.27, blue: 0.35))
+                            }
+                            .accessibilityIdentifier("ios.cycleShellSkinButton")
+                            .accessibilityLabel("ウィジェット筐体の着せ替え")
+
+                            Button {
                                 if liveActivityManager.isActive {
                                     userDisabledIsland = true
                                     liveActivityManager.stopAll()
@@ -121,6 +134,19 @@ struct ContentView: View {
                 liveActivityManager.startOrUpdate(with: saved ?? .sample())
             }
         }
+    }
+
+    private func cycleWidgetShellSkin() {
+        var care = store.loadCareState()
+        let allSkins = PendulumShellSkin.allCases
+        if let idx = allSkins.firstIndex(of: care.shellSkin) {
+            care.shellSkin = allSkins[(idx + 1) % allSkins.count]
+        } else {
+            care.shellSkin = .steelBlue
+        }
+        try? store.save(careState: care)
+        WidgetCenter.shared.reloadAllTimelines()
+        showToast("ウィジェット筐体：\(care.shellSkin.displayName)")
     }
 
     private func syncPendingWidgetCareToWeb() {

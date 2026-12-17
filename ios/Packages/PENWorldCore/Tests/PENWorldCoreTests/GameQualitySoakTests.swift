@@ -8,28 +8,40 @@ struct GameQualitySoakTests {
     func casualSevenDaySoak() {
         let start = Date(timeIntervalSince1970: 1_760_000_000)
         var state = PulsarPetCareState(lastUpdatedAt: start)
-        var current = start
 
         for day in 0 ..< 7 {
-            // 朝: ごはん / 昼: 特訓 / 夜: おそうじ
-            current = start.addingTimeInterval(Double(day * 24 + 8) * 3600)
-            state.apply(.feed, now: current)
+            let morning = start.addingTimeInterval(Double(day * 24 + 8) * 3600)
+            state.apply(.feed, now: morning)
             #expect(state.hunger >= 1 && state.hunger <= 5)
 
-            current = start.addingTimeInterval(Double(day * 24 + 13) * 3600)
-            state.apply(.train, now: current)
+            // 昼: 目押し3連スロット（開始 → 1 → 2 → 3停止）
+            let noon = start.addingTimeInterval(Double(day * 24 + 13) * 3600)
+            for tap in 0 ..< 4 {
+                state.apply(.train, now: noon.addingTimeInterval(Double(tap) * 2))
+            }
+            #expect(state.slotPhase == 4)
             #expect(state.power > 10 && state.power <= 999)
 
-            current = start.addingTimeInterval(Double(day * 24 + 21) * 3600)
-            state.apply(.clean, now: current)
+            // 夜: トイレ水流し掃除
+            let night = start.addingTimeInterval(Double(day * 24 + 21) * 3600)
+            state.apply(.clean, now: night)
             #expect(!state.needsClean)
+            #expect(state.flushWaveFrame(at: night.addingTimeInterval(0.8)) == 1)
             #expect(state.mood >= 1 && state.mood <= 5)
         }
 
-        // 7日間で無理なく成長し、キューも上限20件以内に収まっていること
-        #expect(state.careCount == 21)
-        #expect(state.power == 24)
         #expect(state.pendingAppActions.count <= 20)
+    }
+
+    @Test("おなか 0 のときはスロット特訓を開始できない（連打エクスプロイト防止）")
+    func hungryBlocksSlotSpam() {
+        let now = Date(timeIntervalSince1970: 1_760_000_000)
+        var state = PulsarPetCareState(hunger: 0, power: 10, lastUpdatedAt: now)
+        state.apply(.train, now: now)
+        #expect(state.slotPhase == 0)
+        #expect(state.power == 10)
+        #expect(state.slotResultLabel == "HUNGRY")
+        #expect(state.pendingAppActions.isEmpty)
     }
 
     @Test("ヘビープレイヤー（連打100回）で上限超過・キュー肥大化が起きない")
@@ -63,7 +75,6 @@ struct GameQualitySoakTests {
         #expect(decayed.mood == 0)
         #expect(decayed.needsClean == true)
 
-        // 復帰後: おそうじ + ごはん2回で即座に健全状態へ復帰
         state.apply(.clean, now: after48h)
         state.apply(.feed, now: after48h.addingTimeInterval(5))
         state.apply(.feed, now: after48h.addingTimeInterval(10))
@@ -71,6 +82,17 @@ struct GameQualitySoakTests {
         #expect(!state.needsClean)
         #expect(state.hunger >= 2)
         #expect(state.mood >= 3)
+    }
+
+    @Test("成熟期への進化分岐（パワー系 vs ガード系）と着せ替えスキンを検証")
+    func evolutionBranchingAndSkins() {
+        let powerPet = PulsarPetCareState(power: 32, feedCount: 2, trainCount: 5)
+        #expect(powerPet.evolutionStage == .championPower)
+
+        let guardPet = PulsarPetCareState(power: 32, feedCount: 6, trainCount: 2)
+        #expect(guardPet.evolutionStage == .championGuard)
+
+        #expect(PendulumShellSkin.allCases.count == 5)
     }
 
     @Test("歩行ポーズとシーンシミュレータの境界値・文字化け耐性を検証")
@@ -112,7 +134,6 @@ struct GameQualitySoakTests {
             let weather: String
             let updatedAt: Date
         }
-        // 28x28 PNG 相当のダミーデータ（各 1200 bytes）を2フレーム同梱して検証
         let dummyFrame = Data(repeating: 0xAB, count: 1200)
         let payload = PayloadEnvelope(
             spriteKey: "cyber_dino",
@@ -127,7 +148,6 @@ struct GameQualitySoakTests {
             updatedAt: Date()
         )
         let encoded = try JSONEncoder().encode(payload)
-        // Base64 膨張を含めても ActivityKit 4096 bytes 上限を下回ること
         #expect(encoded.count < 4096)
     }
 }

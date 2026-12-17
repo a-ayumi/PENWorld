@@ -31,6 +31,14 @@ targets:
       - path: App/Resources/PrivacyInfo.xcprivacy
       - path: App/Resources/monster_idle.png
       - path: App/Resources/monster_walk.png
+      - path: App/Resources/evo_egg_idle.png
+      - path: App/Resources/evo_egg_walk.png
+      - path: App/Resources/evo_baby_idle.png
+      - path: App/Resources/evo_baby_walk.png
+      - path: App/Resources/evo_power_idle.png
+      - path: App/Resources/evo_power_walk.png
+      - path: App/Resources/evo_guard_idle.png
+      - path: App/Resources/evo_guard_walk.png
       - path: App/Resources/WebDist
         type: folder
     entitlements:
@@ -90,6 +98,19 @@ targets:
       - path: WidgetExtension/Resources/PrivacyInfo.xcprivacy
       - path: WidgetExtension/Resources/monster_idle.png
       - path: WidgetExtension/Resources/monster_walk.png
+      - path: WidgetExtension/Resources/evo_egg_idle.png
+      - path: WidgetExtension/Resources/evo_egg_walk.png
+      - path: WidgetExtension/Resources/evo_baby_idle.png
+      - path: WidgetExtension/Resources/evo_baby_walk.png
+      - path: WidgetExtension/Resources/evo_power_idle.png
+      - path: WidgetExtension/Resources/evo_power_walk.png
+      - path: WidgetExtension/Resources/evo_guard_idle.png
+      - path: WidgetExtension/Resources/evo_guard_walk.png
+      - path: WidgetExtension/Resources/PulsarWalkEgg.ttf
+      - path: WidgetExtension/Resources/PulsarWalkBaby.ttf
+      - path: WidgetExtension/Resources/PulsarWalkRookie.ttf
+      - path: WidgetExtension/Resources/PulsarWalkPower.ttf
+      - path: WidgetExtension/Resources/PulsarWalkGuard.ttf
     entitlements:
       path: WidgetExtension/Entitlements/PENWorldWidgetExtension.entitlements
       properties:
@@ -102,6 +123,12 @@ targets:
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "1"
         ITSAppUsesNonExemptEncryption: false
+        UIAppFonts:
+          - PulsarWalkEgg.ttf
+          - PulsarWalkBaby.ttf
+          - PulsarWalkRookie.ttf
+          - PulsarWalkPower.ttf
+          - PulsarWalkGuard.ttf
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

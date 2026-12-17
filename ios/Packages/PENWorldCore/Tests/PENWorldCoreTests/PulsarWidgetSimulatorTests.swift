@@ -105,13 +105,18 @@ struct PulsarWidgetSimulatorTests {
         #expect(afterFeed.hunger == 5)
         #expect(afterFeed.careCount == 1)
 
-        let afterTrain = try store.performCareAction(.train, now: now.addingTimeInterval(60))
-        #expect(afterTrain.power == 12)
+        // 押すたびに左→中→右と止まる3連スロット（計4タップで結果確定）
+        var afterTrain = afterFeed
+        for step in 0 ..< 4 {
+            afterTrain = try store.performCareAction(.train, now: now.addingTimeInterval(60 + Double(step)))
+        }
+        #expect(afterTrain.slotPhase == 4)
+        #expect(afterTrain.power > 10)
         #expect(afterTrain.hunger == 4)
 
         let afterClean = try store.performCareAction(.clean, now: now.addingTimeInterval(120))
         #expect(afterClean.needsClean == false)
-        #expect(afterClean.careCount == 3)
+        #expect(afterClean.careCount == 6)
 
         let pending = store.drainPendingAppActions()
         #expect(pending.count == 3)
