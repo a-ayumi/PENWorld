@@ -892,7 +892,7 @@ export class World {
   /** 朝（もやが出る）。main.ts の時間帯から setDayPart で入る */
   morning = false
   /** 画質（高 = 影・波紋・雲の影・もや・草のゆれ まで / 低 = 粒を減らして切る）。main.ts の applyQuality から */
-  high = true
+  high = typeof matchMedia === 'function' ? !matchMedia('(pointer: coarse)').matches : true
   warp = 0
   warpSwitched = true
   flash = 0

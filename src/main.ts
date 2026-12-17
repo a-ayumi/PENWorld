@@ -78,8 +78,11 @@ try {
 } catch {
   /* noop */
 }
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
-scene.environmentIntensity = 0.55
+const coarsePointer = matchMedia('(pointer: coarse)').matches
+if (!coarsePointer) {
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
+  scene.environmentIntensity = 0.55
+}
 
 // ---------------- 背景（壁・机） ----------------
 // 背景の「場所」（机・電車・通学路…）は places.ts。ここでは差し替え口だけ持つ
@@ -91,22 +94,24 @@ const desk = new THREE.Mesh(
 )
 desk.rotation.x = -Math.PI / 2
 desk.position.y = -2.05
-desk.receiveShadow = true
+desk.receiveShadow = !coarsePointer
 scene.add(desk)
 
 // ---------------- ライト ----------------
 const sun = new THREE.DirectionalLight('#fff', 3)
 sun.position.set(-4, 6, 5)
-sun.castShadow = true
-sun.shadow.mapSize.set(2048, 2048)
-sun.shadow.camera.left = -4
-sun.shadow.camera.right = 4
-sun.shadow.camera.top = 4
-sun.shadow.camera.bottom = -4
-sun.shadow.radius = 6
-sun.shadow.bias = -0.0004
+sun.castShadow = !coarsePointer
+if (!coarsePointer) {
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.camera.left = -4
+  sun.shadow.camera.right = 4
+  sun.shadow.camera.top = 4
+  sun.shadow.camera.bottom = -4
+  sun.shadow.radius = 6
+  sun.shadow.bias = -0.0004
+}
 scene.add(sun)
-const fill = new THREE.HemisphereLight('#cfe0ff', '#5a3a26', 0.5)
+const fill = new THREE.HemisphereLight('#cfe0ff', '#5a3a26', coarsePointer ? 0.9 : 0.5)
 scene.add(fill)
 // 後ろから縁を光らせるリムライト
 const rim = new THREE.DirectionalLight('#ffe9d0', 1.4)
@@ -117,7 +122,7 @@ const lamp = new THREE.PointLight('#ffb86b', 0, 12, 1.6)
 lamp.position.set(3.5, 2.5, 2.5)
 scene.add(lamp)
 
-const dust = dustParticles(140)
+const dust = dustParticles(coarsePointer ? 40 : 140)
 scene.add(dust)
 
 // ---------------- 本体 ----------------
@@ -145,14 +150,13 @@ let device = buildDevice(world.texture, shapeId)
 scene.add(device.group)
 const beeper = new Beeper()
 
-// ---------------- ポストエフェクト ----------------
+// ---------------- ポストエフェクト（モバイルは起動高速化のため Bokeh / Bloom を生成しない） ----------------
 const composer = new EffectComposer(renderer)
 composer.addPass(new RenderPass(scene, camera))
-const bokeh = new BokehPass(scene, camera, { focus: 9, aperture: 0.0025, maxblur: 0.006 })
-composer.addPass(bokeh)
-// 光るのは本当にまぶしい所（ランプ・ハイライト）だけ。しきい値が低いと クリーム色の本体や液晶までもやがかかる
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.1, 0.3, 2.4)
-composer.addPass(bloom)
+const bokeh: BokehPass | null = coarsePointer ? null : new BokehPass(scene, camera, { focus: 9, aperture: 0.0025, maxblur: 0.006 })
+if (bokeh) composer.addPass(bokeh)
+const bloom: UnrealBloomPass | null = coarsePointer ? null : new UnrealBloomPass(new THREE.Vector2(256, 256), 0.1, 0.3, 2.4)
+if (bloom) composer.addPass(bloom)
 const finish = new ShaderPass(FinishShader)
 composer.addPass(finish)
 composer.addPass(new OutputPass())
@@ -161,7 +165,6 @@ composer.addPass(new OutputPass())
 type Quality = 'high' | 'low'
 type QualityPref = Quality | 'auto'
 const QUALITY_PREFS: Record<QualityPref, { name: string }> = { high: { name: '高' }, low: { name: '低' }, auto: { name: '自動' } }
-const coarsePointer = matchMedia('(pointer: coarse)').matches
 let qualityPref: QualityPref = 'auto'
 try {
   const saved = localStorage.getItem('pulsar-quality')
@@ -177,8 +180,8 @@ function applyQuality() {
   const dpr = Math.max(0.5, Math.min(window.devicePixelRatio, quality === 'high' ? 2 : 1.5) * (qualityPref === 'auto' ? autoScale : 1))
   renderer.setPixelRatio(dpr)
   composer.setPixelRatio(dpr)
-  bokeh.enabled = quality === 'high' && !coarsePointer
-  bloom.enabled = quality === 'high' && !coarsePointer
+  if (bokeh) bokeh.enabled = quality === 'high' && !coarsePointer
+  if (bloom) bloom.enabled = quality === 'high' && !coarsePointer
   world.setQuality(quality)
   const q = quality === 'high' ? '高' : '低'
   qualityBtn.textContent = `画質: ${qualityPref === 'auto' ? `自動(${q})` : q}`
@@ -1362,7 +1365,7 @@ function resize() {
   camera.lookAt(lookAt)
   camera.updateProjectionMatrix()
   // ピントは本体の位置に合わせる（カメラ距離 = dist + 0.5）
-  ;(bokeh.uniforms as Record<string, THREE.IUniform>).focus.value = dist + 0.5
+  if (bokeh) (bokeh.uniforms as Record<string, THREE.IUniform>).focus.value = dist + 0.5
   baseCam.copy(camera.position)
   // 全画面モード：4:3 を画面に収める（ドットは整数倍に近いサイズで）
   const a = w / h
@@ -1497,7 +1500,7 @@ renderer.setAnimationLoop((t) => {
     const e = ease(mode === 'entering' ? k : 1 - k)
     camera.position.lerpVectors(baseCam, near, e)
     camera.lookAt(lookAt.clone().lerp(screenPos, e))
-    ;(bokeh.uniforms as Record<string, THREE.IUniform>).focus.value = camera.position.distanceTo(screenPos)
+    if (bokeh) (bokeh.uniforms as Record<string, THREE.IUniform>).focus.value = camera.position.distanceTo(screenPos)
     if (k >= 1) {
       if (mode === 'entering') setMode('inside')
       else {
@@ -1508,6 +1511,7 @@ renderer.setAnimationLoop((t) => {
   }
   if (mode === 'inside') renderer.render(diveScene, diveCam)
   // 低画質ではボケ/ブルームが無効になり、色調整とビネットだけ残る
+  else if (coarsePointer || quality === 'low') renderer.render(scene, camera)
   else composer.render()
 
   // 最初の数フレームを描いたら、スプラッシュをどける。初めての人にはあそびかたを出す

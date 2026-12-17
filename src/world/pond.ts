@@ -74,36 +74,38 @@ export function bakePond(group: THREE.Object3D, heightAt: (x: number, z: number)
   const wet = (k: number) => level[k] > -Infinity
   const dIn = chamfer(N, (k) => !wet(k))
   const dOut = chamfer(N, wet)
-  // 3. 木の 高さ
+  // 3. 木の 高さ（高画質時のみ：モバイル低画質シェーダーは木反射を使わないため走査を丸ごとスキップ）
   const top = new Uint8Array(N * N)
   const bot = new Uint8Array(N * N)
-  const trees: { x: number; z: number; r: number; y0: number; y1: number }[] = []
-  group.traverse((o) => {
-    if (!o.userData.tree) return
-    box.setFromObject(o)
-    const h = box.max.y - box.min.y
-    trees.push({ x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, r: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2, y0: box.min.y + h * 0.32, y1: box.max.y })
-  })
-  for (const t of trees) {
-    // 水べから 遠い 木は 映らない
-    const ci = Math.floor((t.x - x0) / POND_CELL)
-    const cj = Math.floor((t.z - z0) / POND_CELL)
-    if (ci < 0 || cj < 0 || ci >= N || cj >= N || dOut[cj * N + ci] * POND_CELL > 9) continue
-    const rr = Math.ceil(t.r / POND_CELL)
-    for (let j = cj - rr; j <= cj + rr; j++)
-      for (let i = ci - rr; i <= ci + rr; i++) {
-        if (i < 0 || j < 0 || i >= N || j >= N) continue
-        const d = Math.hypot(i - ci, j - cj) * POND_CELL
-        if (d > t.r * 0.95) continue
-        const k = j * N + i
-        // まるい 葉の かたまり：ふちは 上と 下が せまく なる
-        const f = Math.sqrt(1 - (d / t.r) ** 2)
-        const mid = (t.y0 + t.y1) / 2
-        const hh = ((t.y1 - t.y0) / 2) * (0.35 + 0.65 * f)
-        top[k] = Math.max(top[k], Math.min(255, Math.round(((mid + hh) / H_SCALE) * 255)))
-        const b = Math.max(1, Math.round(((mid - hh) / H_SCALE) * 255))
-        bot[k] = bot[k] ? Math.min(bot[k], b) : b
-      }
+  if (high) {
+    const trees: { x: number; z: number; r: number; y0: number; y1: number }[] = []
+    group.traverse((o) => {
+      if (!o.userData.tree) return
+      box.setFromObject(o)
+      const h = box.max.y - box.min.y
+      trees.push({ x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, r: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2, y0: box.min.y + h * 0.32, y1: box.max.y })
+    })
+    for (const t of trees) {
+      // 水べから 遠い 木は 映らない
+      const ci = Math.floor((t.x - x0) / POND_CELL)
+      const cj = Math.floor((t.z - z0) / POND_CELL)
+      if (ci < 0 || cj < 0 || ci >= N || cj >= N || dOut[cj * N + ci] * POND_CELL > 9) continue
+      const rr = Math.ceil(t.r / POND_CELL)
+      for (let j = cj - rr; j <= cj + rr; j++)
+        for (let i = ci - rr; i <= ci + rr; i++) {
+          if (i < 0 || j < 0 || i >= N || j >= N) continue
+          const d = Math.hypot(i - ci, j - cj) * POND_CELL
+          if (d > t.r * 0.95) continue
+          const k = j * N + i
+          // まるい 葉の かたまり：ふちは 上と 下が せまく なる
+          const f = Math.sqrt(1 - (d / t.r) ** 2)
+          const mid = (t.y0 + t.y1) / 2
+          const hh = ((t.y1 - t.y0) / 2) * (0.35 + 0.65 * f)
+          top[k] = Math.max(top[k], Math.min(255, Math.round(((mid + hh) / H_SCALE) * 255)))
+          const b = Math.max(1, Math.round(((mid - hh) / H_SCALE) * 255))
+          bot[k] = bot[k] ? Math.min(bot[k], b) : b
+        }
+    }
   }
   const data = new Uint8Array(N * N * 4)
   for (let k = 0; k < N * N; k++) {
