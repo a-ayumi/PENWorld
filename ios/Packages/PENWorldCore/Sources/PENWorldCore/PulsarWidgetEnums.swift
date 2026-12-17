@@ -104,16 +104,25 @@ public enum PulsarEvolutionStage: String, Codable, Sendable, CaseIterable {
 
     public func walkFontName(colorMode: PendulumLCDColorMode) -> String {
         let prefix = (colorMode == .monochrome) ? "PulsarMono" : "PulsarWalk"
+        return "\(prefix)\(fontStageSuffix)"
+    }
+
+    public func islandFontName(rightSide: Bool) -> String {
+        let prefix = rightSide ? "PulsarIslandR" : "PulsarIslandL"
+        return "\(prefix)\(fontStageSuffix)"
+    }
+
+    private var fontStageSuffix: String {
         switch self {
-        case .egg: return "\(prefix)Egg"
-        case .baby: return "\(prefix)Baby"
-        case .rookie: return "\(prefix)Rookie"
-        case .championPower: return "\(prefix)Power"
-        case .championGuard: return "\(prefix)Guard"
-        case .cyberWolf: return "\(prefix)Wolf"
-        case .mechaKnight: return "\(prefix)Knight"
-        case .pixelDragon: return "\(prefix)Dragon"
-        case .phantomGhost: return "\(prefix)Ghost"
+        case .egg: "Egg"
+        case .baby: "Baby"
+        case .rookie: "Rookie"
+        case .championPower: "Power"
+        case .championGuard: "Guard"
+        case .cyberWolf: "Wolf"
+        case .mechaKnight: "Knight"
+        case .pixelDragon: "Dragon"
+        case .phantomGhost: "Ghost"
         }
     }
 }

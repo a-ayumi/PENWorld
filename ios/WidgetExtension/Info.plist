@@ -47,6 +47,24 @@
 		<string>PulsarMonoKnight.ttf</string>
 		<string>PulsarMonoDragon.ttf</string>
 		<string>PulsarMonoGhost.ttf</string>
+		<string>PulsarIslandLEgg.ttf</string>
+		<string>PulsarIslandLBaby.ttf</string>
+		<string>PulsarIslandLRookie.ttf</string>
+		<string>PulsarIslandLPower.ttf</string>
+		<string>PulsarIslandLGuard.ttf</string>
+		<string>PulsarIslandLWolf.ttf</string>
+		<string>PulsarIslandLKnight.ttf</string>
+		<string>PulsarIslandLDragon.ttf</string>
+		<string>PulsarIslandLGhost.ttf</string>
+		<string>PulsarIslandREgg.ttf</string>
+		<string>PulsarIslandRBaby.ttf</string>
+		<string>PulsarIslandRRookie.ttf</string>
+		<string>PulsarIslandRPower.ttf</string>
+		<string>PulsarIslandRGuard.ttf</string>
+		<string>PulsarIslandRWolf.ttf</string>
+		<string>PulsarIslandRKnight.ttf</string>
+		<string>PulsarIslandRDragon.ttf</string>
+		<string>PulsarIslandRGhost.ttf</string>
 	</array>
 </dict>
 </plist>

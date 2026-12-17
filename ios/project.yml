@@ -140,6 +140,24 @@ targets:
       - path: WidgetExtension/Resources/PulsarMonoKnight.ttf
       - path: WidgetExtension/Resources/PulsarMonoDragon.ttf
       - path: WidgetExtension/Resources/PulsarMonoGhost.ttf
+      - path: WidgetExtension/Resources/PulsarIslandLEgg.ttf
+      - path: WidgetExtension/Resources/PulsarIslandLBaby.ttf
+      - path: WidgetExtension/Resources/PulsarIslandLRookie.ttf
+      - path: WidgetExtension/Resources/PulsarIslandLPower.ttf
+      - path: WidgetExtension/Resources/PulsarIslandLGuard.ttf
+      - path: WidgetExtension/Resources/PulsarIslandLWolf.ttf
+      - path: WidgetExtension/Resources/PulsarIslandLKnight.ttf
+      - path: WidgetExtension/Resources/PulsarIslandLDragon.ttf
+      - path: WidgetExtension/Resources/PulsarIslandLGhost.ttf
+      - path: WidgetExtension/Resources/PulsarIslandREgg.ttf
+      - path: WidgetExtension/Resources/PulsarIslandRBaby.ttf
+      - path: WidgetExtension/Resources/PulsarIslandRRookie.ttf
+      - path: WidgetExtension/Resources/PulsarIslandRPower.ttf
+      - path: WidgetExtension/Resources/PulsarIslandRGuard.ttf
+      - path: WidgetExtension/Resources/PulsarIslandRWolf.ttf
+      - path: WidgetExtension/Resources/PulsarIslandRKnight.ttf
+      - path: WidgetExtension/Resources/PulsarIslandRDragon.ttf
+      - path: WidgetExtension/Resources/PulsarIslandRGhost.ttf
     entitlements:
       path: WidgetExtension/Entitlements/PENWorldWidgetExtension.entitlements
       properties:
@@ -171,6 +189,24 @@ targets:
           - PulsarMonoKnight.ttf
           - PulsarMonoDragon.ttf
           - PulsarMonoGhost.ttf
+          - PulsarIslandLEgg.ttf
+          - PulsarIslandLBaby.ttf
+          - PulsarIslandLRookie.ttf
+          - PulsarIslandLPower.ttf
+          - PulsarIslandLGuard.ttf
+          - PulsarIslandLWolf.ttf
+          - PulsarIslandLKnight.ttf
+          - PulsarIslandLDragon.ttf
+          - PulsarIslandLGhost.ttf
+          - PulsarIslandREgg.ttf
+          - PulsarIslandRBaby.ttf
+          - PulsarIslandRRookie.ttf
+          - PulsarIslandRPower.ttf
+          - PulsarIslandRGuard.ttf
+          - PulsarIslandRWolf.ttf
+          - PulsarIslandRKnight.ttf
+          - PulsarIslandRDragon.ttf
+          - PulsarIslandRGhost.ttf
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

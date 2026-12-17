@@ -11,6 +11,8 @@ struct ContentView: View {
     @State private var toastMessage: String?
     @State private var showControls = false
     @State private var userDisabledIsland = false
+    @State private var activeStage: PulsarEvolutionStage = .rookie
+    @State private var activeColorMode: PendulumLCDColorMode = .color
 
     private let store = PulsarSnapshotStore()
     private let notificationManager = CareNotificationManager()
@@ -23,6 +25,8 @@ struct ContentView: View {
                 }
                 .ignoresSafeArea(edges: .top)
                 .accessibilityIdentifier("penworld.webView")
+
+                IslandTopWalkerView(stage: activeStage, colorMode: activeColorMode)
 
                 VStack(alignment: .trailing, spacing: 6) {
                     Button {
@@ -160,6 +164,9 @@ struct ContentView: View {
             notificationManager.requestPermissionIfNeeded()
             notificationManager.cancelPendingReminders()
             let saved = store.loadSnapshot()
+            let care = store.loadCareState()
+            activeStage = care.evolutionStage
+            activeColorMode = care.colorMode
             latestSnapshot = saved
             if !userDisabledIsland {
                 liveActivityManager.startOrUpdate(with: saved ?? .sample())
@@ -183,6 +190,7 @@ struct ContentView: View {
     private func toggleWidgetColorMode() {
         var care = store.loadCareState()
         care.colorMode = (care.colorMode == .color) ? .monochrome : .color
+        activeColorMode = care.colorMode
         try? store.save(careState: care)
         WidgetCenter.shared.reloadAllTimelines()
         liveActivityManager.updateIfActive(with: latestSnapshot ?? store.loadSnapshot() ?? .sample())
@@ -197,6 +205,7 @@ struct ContentView: View {
         } else {
             care.customMonster = all.first
         }
+        activeStage = care.evolutionStage
         try? store.save(careState: care)
         WidgetCenter.shared.reloadAllTimelines()
         liveActivityManager.updateIfActive(with: latestSnapshot ?? store.loadSnapshot() ?? .sample())
