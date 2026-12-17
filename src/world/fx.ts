@@ -208,12 +208,8 @@ function fragmentPatch(o: FxOpt) {
             fxAdd += vec3(0.1, 0.14, 0.2) * fxPud * (1.0 - uNight * 0.7);
           }
         }
-        if (uCloud > 0.01 && uHigh > 0.5) {
-          vec2 cp = wp * 0.16 - uDrift * 0.4;
-          float cn = fxNoise(cp) * 0.65 + fxNoise(cp * 2.1 + 7.0) * 0.35;
-          float sh = smoothstep(0.58, 0.72, cn);
-          fxShade = floor(sh * 3.0 + 0.5) / 3.0 * 0.13 * uCloud;
-        }`
+        // ステージ影（雲の影含む）は無効化して明るく軽量に表示
+        fxShade = 0.0;`
             : ''
         }
         ${

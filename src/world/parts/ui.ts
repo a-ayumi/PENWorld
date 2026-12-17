@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { BUILD_SCALE, ERA_NAME, eraNextInfo } from '../eras'
 import { RES, SCENE } from '../psx'
+import { fxLod } from '../fxprops'
 import { FAMILY_NAME, LOOK_NAME, SPECIES, XP_NEED, familyOf, lookOf, portraitFor, type Care, type EggKind } from '../monsters'
 import { HALF, type Stage } from '../stages'
 import { STRUCTS, STRUCT_H, type StructKind } from '../structures'
@@ -1130,9 +1131,45 @@ export function drawShop(this: World) {
   )
 }
 
+let lastLodTier = -1
+let lodCullTick = 0
+
+/** カメラを離して全体を見る時（マイクラ風 LOD）：細かい装飾・遠方小物・高負荷水反射を間引いて軽量化 */
+function applyZoomLOD(w: World) {
+  const z = w.camZoom
+  const tier = z > 1.95 ? 2 : z > 1.35 ? 1 : 0
+  if (tier !== lastLodTier) {
+    lastLodTier = tier
+    fxLod(w.stage.group, w.high && tier === 0)
+    if (w.decor) w.decor.visible = tier === 0
+    w.wfx.group.visible = tier < 2
+    w.skyfx.group.visible = tier < 2
+  }
+  // 遠方カリング（毎6フレームだけ更新してCPU負荷ゼロに）
+  if (++lodCullTick % 6 !== 0) return
+  const lx = w.look.x
+  const lz = w.look.z
+  const resMaxDistSq = tier === 2 ? 12 * 12 : tier === 1 ? 20 * 20 : 9999
+  for (let i = 0; i < w.resources.length; i++) {
+    const r = w.resources[i]
+    const dx = r.x - lx
+    const dz = r.z - lz
+    r.mesh.visible = dx * dx + dz * dz <= resMaxDistSq
+  }
+  const shadowMaxDistSq = tier === 2 ? 14 * 14 : 9999
+  for (let i = 0; i < w.creatures.length; i++) {
+    const c = w.creatures[i]
+    if (c === w.pet) continue
+    const dx = c.x - lx
+    const dz = c.z - lz
+    c.shadow.visible = c.anim.sprite.visible && dx * dx + dz * dz <= shadowMaxDistSq
+  }
+}
+
 export function render(this: World, renderer: THREE.WebGLRenderer) {
   const s = this.stage
   const top = this.view === 'top'
+  applyZoomLOD(this)
   // 目線モードでは自分の体は映さない
   const self = this.pet.anim.sprite
   const was = self.visible
@@ -1140,9 +1177,10 @@ export function render(this: World, renderer: THREE.WebGLRenderer) {
     self.visible = false
     this.pet.shadow.visible = false
   }
+  // ステージ影（ディレクショナルシャドウマップ）はオフにして明るく軽量に
   this.diorama.render(renderer, this.scene, this.sun, this.hemi, {
     dt: 1 / 30, time: this.time, focus: top ? this.look : this.dioLook.set(this.pet.x, this.ground(this.pet), this.pet.z),
-    span: top ? Math.max(12, 11 * this.camZoom) : 14, shadows: true, shadowRes: this.high ? 1024 : 512,
+    span: top ? Math.max(12, 11 * this.camZoom) : 14, shadows: false, shadowRes: 512,
     sky: this.dioSky(s), night: this.night, haze: s.fog, flash: this.flash,
   }, this.rtOut, top ? undefined : this.camera)
   self.visible = was

@@ -19,7 +19,19 @@ const CSP = [
 
 export default defineConfig({
   base: './',
-  build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 1200,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-three', test: /node_modules[\\/]three/ },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     {
       name: 'pulsar-security-meta',

@@ -108,18 +108,23 @@ export class DioramaLook {
    */
   render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, hemi: THREE.HemisphereLight, opt: DioramaFrame, out: THREE.WebGLRenderTarget, camera?: THREE.PerspectiveCamera) {
     const cam: THREE.Camera = camera ?? this.cam
-    // 0.5 秒ごと（またはシーン直下の数が変わった時）に、影と背景（backdrop）をまとめて調べなおす
+    // シーン直下の数が変わった時（または 3 秒おき）だけ backdrop と影設定を更新（毎 0.5 秒の走査スパイクを排除）
     if ((this.shadowT -= opt.dt) <= 0 || scene.children.length !== this.lastChildren) {
-      this.shadowT = 0.5
+      this.shadowT = 3.0
       this.lastChildren = scene.children.length
       this.backdrops.length = 0
       scene.traverse((o) => {
         if (o.userData.backdrop) this.backdrops.push(o)
         const m = o as THREE.Mesh
         if (!m.isMesh) return
+        if (!opt.shadows) {
+          m.castShadow = false
+          m.receiveShadow = false
+          return
+        }
         const mat = m.material as THREE.Material
         const solid = !Array.isArray(mat) && !mat.transparent && !(mat as THREE.MeshBasicMaterial).isMeshBasicMaterial
-        m.castShadow = solid && opt.shadows && !m.userData.noShadow
+        m.castShadow = solid && !m.userData.noShadow
         m.receiveShadow = solid || Array.isArray(mat)
       })
     }

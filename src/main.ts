@@ -177,8 +177,8 @@ function applyQuality() {
   const dpr = Math.max(0.5, Math.min(window.devicePixelRatio, quality === 'high' ? 2 : 1.5) * (qualityPref === 'auto' ? autoScale : 1))
   renderer.setPixelRatio(dpr)
   composer.setPixelRatio(dpr)
-  bokeh.enabled = quality === 'high'
-  bloom.enabled = quality === 'high'
+  bokeh.enabled = quality === 'high' && !coarsePointer
+  bloom.enabled = quality === 'high' && !coarsePointer
   world.setQuality(quality)
   const q = quality === 'high' ? '高' : '低'
   qualityBtn.textContent = `画質: ${qualityPref === 'auto' ? `自動(${q})` : q}`
