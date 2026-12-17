@@ -11,7 +11,8 @@ import { SCENE, toonU } from './psx'
  *    色の調整（陰は紫、光は黄色へ）→ 色数をしぼって 4×4 ディザ → HUD を重ねる
  */
 const AZIMUTH = Math.PI / 4
-const ELEVATION = THREE.MathUtils.degToRad(30)
+/** 水平寄りの仰角（21°）：建物やお城の高さ・街の奥行き・冒険感をしっかり感じる角度 */
+const ELEVATION = THREE.MathUtils.degToRad(21)
 const DIST = 60
 /** 太陽の高さ（低いほど影が長い） */
 const SUN_ELEV = THREE.MathUtils.degToRad(58)

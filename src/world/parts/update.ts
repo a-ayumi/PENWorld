@@ -32,6 +32,7 @@ export function update(this: World, dt: number) {
   this.stage.cull?.(this.look.x, this.look.z, 18 + 16 * Math.max(1, this.camZoom))
   this.cullSmall(dt)
   this.updateLightPools(dt)
+  this.hero.update(dt, this)
   for (const c of this.creatures) (c.anim as { material?: THREE.SpriteMaterial }).material?.color.copy(this.creatureTint)
   for (const e of this.eggs) (e.anim as { material?: THREE.SpriteMaterial }).material?.color.copy(this.creatureTint)
 
@@ -1176,9 +1177,11 @@ export function updateCamera(this: World, dt: number) {
     return
   }
   if (this.view === 'top') {
-    const target = new THREE.Vector3(p.x, 0, p.z)
+    const focusX = this.heroFollow ? this.hero.x : p.x
+    const focusZ = this.heroFollow ? this.hero.z : p.z
+    const target = new THREE.Vector3(focusX, 0, focusZ)
     // 家（城）の 中で 寝ている 間は 見えないので、入口あたりで 止める。たたかいの 時は あいてとの まんなか
-    if (p.state === 'fight' && p.foe && Math.hypot(p.foe.x - p.x, p.foe.z - p.z) < 6) target.set((p.x + p.foe.x) / 2, 0, (p.z + p.foe.z) / 2)
+    if (!this.heroFollow && p.state === 'fight' && p.foe && Math.hypot(p.foe.x - p.x, p.foe.z - p.z) < 6) target.set((p.x + p.foe.x) / 2, 0, (p.z + p.foe.z) / 2)
     // 2 本指でずらした分を足す（ペットを追いかけつつ、見たい所を見られる）
     target.x += this.camPan.x
     target.z += this.camPan.y
@@ -1186,8 +1189,8 @@ export function updateCamera(this: World, dt: number) {
     target.x = THREE.MathUtils.clamp(target.x, -lim, lim)
     target.z = THREE.MathUtils.clamp(target.z, -lim, lim + 1)
     // 起伏に合わせて見る高さも変える
-    target.y = this.stage.heightAt(target.x, target.z) + 0.4
-    this.look.lerp(target, 1 - Math.exp(-dt * 3))
+    target.y = this.stage.heightAt(target.x, target.z) + (this.heroFollow ? 0.65 : 0.4)
+    this.look.lerp(target, 1 - Math.exp(-dt * (this.heroFollow ? 7 : 3)))
     this.camera.position.copy(this.look).addScaledVector(CAM_OFF, this.camZoom)
     this.camera.lookAt(this.look)
     if (this.diorama) {

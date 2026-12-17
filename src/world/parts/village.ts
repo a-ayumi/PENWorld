@@ -1748,7 +1748,7 @@ export function townLot(this: World, clear: number, outer = false, tight = false
   const hs = this.houses.filter((h) => h.stage === here)
   const bs = this.structs.filter((b) => b.stage === here && b.kind !== 'wall' && b.kind !== 'bridge')
   const h = this.stage.heightAt
-  const GAP = 3.0 * BUILD_SCALE
+  const GAP = 4.2 * BUILD_SCALE
   let n0 = 1
   if (outer) {
     let far = 0
@@ -1760,15 +1760,17 @@ export function townLot(this: World, clear: number, outer = false, tight = false
   for (let n = n0; n < 16; n++) {
     // tight（置き物）：輪と輪の あいだ（家の すきま）に 置く
     const r = (n + (tight ? 0.5 : 0)) * GAP
-    const cnt = Math.max(5, Math.round((Math.PI * 2 * r) / 3.1))
+    const cnt = Math.max(5, Math.round((Math.PI * 2 * r) / 4.4))
     // 輪ごとに 角度を ずらす（放射の 道が まっすぐ そろいすぎないように）
     const off = n * 2.399963
     for (let i = 0; i < cnt; i++) {
-      // 輪の中は まんなかに 近い 順ではなく、ひとつ とばしで うめる（すきまが 路地に なる）
+      // 輪の中は まんなかに 近い 順ではなく、ひとつ とばしで うめる（すきまが 広い路地に なる）
       const k = (i * 2) % cnt + (i * 2 >= cnt && cnt % 2 === 0 ? 1 : 0)
       const a = off + (k / cnt) * Math.PI * 2
       const x = c.x + Math.cos(a) * r
       const z = c.z + Math.sin(a) * r
+      // お城から東西へ抜ける広い大通り（幅 4.0 マス）を確保して冒険感を出す
+      if (!tight && Math.abs(z - c.z) < 2.0 && Math.abs(x - c.x) > 2.5) continue
       if (Math.abs(x) > HALF - 1.4 || Math.abs(z) > HALF - 1.4) continue
       if (Math.max(Math.abs(h(x + 0.6, z) - h(x - 0.6, z)), Math.abs(h(x, z + 0.6) - h(x, z - 0.6))) > 0.45) continue
       if (hs.some((o) => Math.hypot(o.x - x, o.z - z) < (tight ? 1.7 * BUILD_SCALE : Math.max(2.6 * BUILD_SCALE, clear)))) continue

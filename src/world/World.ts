@@ -12,6 +12,7 @@ import { DioramaLook } from './diorama'
 import { NavGrid } from './nav'
 import { Paths } from './paths'
 import { SkyFx } from './sky'
+import { TravelerHero } from './hero'
 import { SpriteAnim, iconSheet } from './sprites'
 import { EGG_COLORS, NEW_SKILLS, SPECIES, enemyFor, newSeed, type Care, type EggKind, type MonsterView, type Species, type SpeciesId } from './monsters'
 import { WeatherFx, fxLod } from './fxprops'
@@ -837,6 +838,9 @@ export class World {
   decor: THREE.Group | null = null
   /** 空の えんしゅつ（雲・陽の光・雷・光の柱。sky.ts） */
   readonly skyfx = new SkyFx()
+  /** プレイヤーが操作して街を歩ける主人公（ローブ＋ランタンの小さな旅人） */
+  readonly hero = new TravelerHero()
+  heroFollow = false
   boltT = 20
   decorKey = ''
   decorT = 0
@@ -1011,6 +1015,7 @@ export class World {
     this.wfx = new WeatherFx()
     this.scene.add(this.wfx.group)
     this.scene.add(this.skyfx.group)
+    this.scene.add(this.hero.group)
     syncSeasonShop(this.season)
     // 2026-11-15：大きな 世界（ひとつづきの 9 地方）が 本番。`?single=1` で 昔の 1 まいずつの ステージ
     this.worldMode = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('single'))

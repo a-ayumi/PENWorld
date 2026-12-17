@@ -1075,6 +1075,59 @@ document.getElementById('act-shop')!.addEventListener('click', () => world.run(5
 document.getElementById('act-status')!.addEventListener('click', () => world.run(3))
 document.getElementById('act-call')!.addEventListener('click', () => world.run(7))
 
+// 主人公（旅人）バーチャルジョイスティック ＆「なでる / しらべる」ボタン
+const heroStick = document.getElementById('hero-stick') as HTMLElement
+const heroKnob = document.getElementById('hero-knob') as HTMLElement
+const heroAct = document.getElementById('hero-act') as HTMLButtonElement
+let stickPid: number | null = null
+const updateStick = (clientX: number, clientY: number) => {
+  const rect = heroStick.getBoundingClientRect()
+  const cx = rect.left + rect.width / 2
+  const cy = rect.top + rect.height / 2
+  const maxR = rect.width * 0.36
+  let dx = clientX - cx
+  let dy = clientY - cy
+  const dist = Math.hypot(dx, dy)
+  if (dist > maxR) {
+    dx = (dx / dist) * maxR
+    dy = (dy / dist) * maxR
+  }
+  heroKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`
+  world.hero.setInput(dx / maxR, -dy / maxR)
+}
+const resetStick = () => {
+  stickPid = null
+  heroKnob.style.transform = 'translate(-50%, -50%)'
+  world.hero.setInput(0, 0)
+}
+heroStick.addEventListener('pointerdown', (e) => {
+  e.stopPropagation()
+  stickPid = e.pointerId
+  heroStick.setPointerCapture(e.pointerId)
+  updateStick(e.clientX, e.clientY)
+})
+heroStick.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== stickPid) return
+  e.stopPropagation()
+  updateStick(e.clientX, e.clientY)
+})
+heroStick.addEventListener('pointerup', (e) => {
+  if (e.pointerId !== stickPid) return
+  e.stopPropagation()
+  resetStick()
+})
+heroStick.addEventListener('pointercancel', resetStick)
+heroAct.addEventListener('click', (e) => {
+  e.stopPropagation()
+  world.hero.interact(world)
+})
+document.getElementById('cam-follow')?.addEventListener('click', () => {
+  world.heroFollow = false
+})
+document.getElementById('cam-auto')?.addEventListener('click', () => {
+  world.heroFollow = false
+})
+
 function setMode(m: Mode) {
   mode = m
   modeT = 0
@@ -1094,6 +1147,11 @@ function setMode(m: Mode) {
   if (m === 'inside') {
     dressPanel.hidden = dexPanel.hidden = missionPanel.hidden = true
     closeRoad()
+    if (!world.hero.userMoved) {
+      const sx = world.pet.x + 1.8
+      const sz = world.pet.z + 1.8
+      world.hero.placeNear(sx, sz, world.stage.heightAt(sx, sz))
+    }
   }
   document.getElementById('hint')!.hidden = m === 'inside'
 }
