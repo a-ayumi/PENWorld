@@ -140,8 +140,9 @@ case "${1:-help}" in
   sim-run)    cmd_sim_run ;;
   ui-tree)    cmd_ui_tree ;;
   screenshot) shift; cmd_screenshot "$@" ;;
+  qa)         "$ROOT_DIR/scripts/game-qa.sh" ;;
   verify)     cmd_verify ;;
   *)
-    echo "Usage: ./scripts/harness.sh {web-build|format|lint|unit-test|generate|build|sim-boot|sim-run|ui-tree|screenshot|verify}"
+    echo "Usage: ./scripts/harness.sh {web-build|format|lint|unit-test|generate|build|sim-boot|sim-run|ui-tree|screenshot|qa|verify}"
     ;;
 esac
