@@ -1049,7 +1049,7 @@ function nextGoalLine(): string {
     return `▶ 進化まで XP ${Math.floor(world.xp)}/${need}`
   }
   if (world.coins < 80) {
-    return `▶ ショップ建築まで あと ${Math.max(1, 80 - Math.floor(world.coins))} コイン`
+    return `▶ まちづくりまで あと ${Math.max(1, 80 - Math.floor(world.coins))} コイン`
   }
   const wl = world.warLine()
   if (wl) return `▶ ${wl.replace('きょてん ', 'きょてん制圧：')}`
@@ -1084,7 +1084,7 @@ function setMode(m: Mode) {
   qualityBtn.hidden = m === 'inside'
   dressBtn.hidden = m === 'inside'
   dexBtn.hidden = m === 'inside'
-  luckyUI.setInside(m === 'inside')
+  luckyUI.setInside(false)
   roadBtn.hidden = missionBtn.hidden = playBtn.hidden = !EXTRAS || m === 'inside'
   syncCamBar()
   enterBtn.hidden = m !== 'device'

@@ -138,9 +138,8 @@ body.clean #toolbar, body.clean #dress, body.clean #dress-panel, body.clean #dex
 #enter-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 body.clean #enter-btn { display: none !important; }
 
-/* うんだめし（ラッキー要素） */
-#lucky-btn { position: fixed; top: calc(env(safe-area-inset-top) + 264px); left: calc(env(safe-area-inset-left) + 12px); border: 0; border-radius: 999px;
-  padding: 8px 14px; font-size: 12px; font-weight: 700; color: var(--ink); background: var(--chip); backdrop-filter: blur(6px); cursor: pointer; z-index: 3; }
+/* うんだめし・賭け機能（App Store審査＆世界観統一のため非表示） */
+#lucky-btn, #lucky-panel, #bet-bar { display: none !important; }
 #lucky-panel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; max-height: 88%; overflow: auto; touch-action: pan-y; width: min(100%, 640px); margin: 0 auto;
   padding: 14px max(16px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 18px) max(16px, env(safe-area-inset-left));
   background: rgba(29, 26, 23, 0.92); backdrop-filter: blur(10px); border-radius: 18px 18px 0 0; color: var(--ink); }
