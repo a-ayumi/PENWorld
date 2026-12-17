@@ -185,6 +185,7 @@ struct ContentView: View {
         care.colorMode = (care.colorMode == .color) ? .monochrome : .color
         try? store.save(careState: care)
         WidgetCenter.shared.reloadAllTimelines()
+        liveActivityManager.updateIfActive(with: latestSnapshot ?? store.loadSnapshot() ?? .sample())
         showToast("液晶表現：\(care.colorMode.displayName)")
     }
 
@@ -198,8 +199,9 @@ struct ContentView: View {
         }
         try? store.save(careState: care)
         WidgetCenter.shared.reloadAllTimelines()
+        liveActivityManager.updateIfActive(with: latestSnapshot ?? store.loadSnapshot() ?? .sample())
         let label = care.customMonster?.displayName ?? "進化に合わせる"
-        showToast("ウィジェット表示：\(label)")
+        showToast("表示モンスター：\(label)")
     }
 
     private func syncPendingWidgetCareToWeb() {

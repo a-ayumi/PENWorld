@@ -77,7 +77,9 @@ struct PulsarLiveActivityWidget: Widget {
 
     @ViewBuilder
     private func petSprite(state: PulsarLiveActivityAttributes.ContentState, size: CGFloat, pose: PulsarWalkPose) -> some View {
-        let stage = store.loadCareState().evolutionStage
+        let care = store.loadCareState()
+        let stage = care.evolutionStage
+        let isMono = (care.colorMode == .monochrome)
         let bundledName = pose.useWalkFrame ? stage.walkResourceName : stage.idleResourceName
         let uiImage: UIImage? = if let url = Bundle.main.url(forResource: bundledName, withExtension: "png"),
                                    let bundled = UIImage(contentsOfFile: url.path)
@@ -94,12 +96,23 @@ struct PulsarLiveActivityWidget: Widget {
         }
 
         if let uiImg = uiImage {
-            Image(uiImage: uiImg)
-                .interpolation(.none)
-                .resizable()
-                .scaledToFit()
-                .frame(width: size, height: size)
-                .scaleEffect(x: pose.facingRight ? -1 : 1, y: 1)
+            if isMono {
+                Image(uiImage: uiImg)
+                    .renderingMode(.template)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(Color(red: 0.72, green: 0.84, blue: 0.62))
+                    .frame(width: size, height: size)
+                    .scaleEffect(x: pose.facingRight ? -1 : 1, y: 1)
+            } else {
+                Image(uiImage: uiImg)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: size, height: size)
+                    .scaleEffect(x: pose.facingRight ? -1 : 1, y: 1)
+            }
         } else {
             Image(systemName: "pawprint.fill")
                 .font(.system(size: size * 0.6))
