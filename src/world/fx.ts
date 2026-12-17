@@ -209,10 +209,10 @@ function fragmentPatch(o: FxOpt) {
           }
         }
         if (uCloud > 0.01 && uHigh > 0.5) {
-          vec2 cp = wp * 0.085 - uDrift * 0.5;
+          vec2 cp = wp * 0.16 - uDrift * 0.4;
           float cn = fxNoise(cp) * 0.65 + fxNoise(cp * 2.1 + 7.0) * 0.35;
-          float sh = smoothstep(0.5, 0.64, cn);
-          fxShade = floor(sh * 3.0 + 0.5) / 3.0 * 0.32 * uCloud;
+          float sh = smoothstep(0.58, 0.72, cn);
+          fxShade = floor(sh * 3.0 + 0.5) / 3.0 * 0.13 * uCloud;
         }`
             : ''
         }

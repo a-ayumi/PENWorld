@@ -297,10 +297,11 @@ export function journalFacts(this: World): Facts {
  * `run(ms)` を毎フレーム呼ぶと、時間予算のぶんだけ進めて、終わったら true を返す。
  */
 export function beginAway(this: World, sec: number, onStep?: (frac: number) => void) {
-  const total = Math.max(0, Math.min(sec, 8 * 3600))
+  const total = Math.max(0, Math.min(sec, 4 * 3600))
   const DT = 0.5
-  const steps = Math.min(1500, Math.floor(total / DT))
-  const rem = total - steps * DT
+  // 留守中の早送りは軽量・ゆったり（最大180ステップ＝起動0.3秒以内、お城や街が勝手に育ちすぎない）
+  const steps = Math.min(180, Math.floor((total * 0.25) / DT))
+  const rem = Math.max(0, total - steps * DT * 4)
   const sfx = this.onSfx
   const petAge = this.stats.petAge
   const armyCd = this.armyCd
@@ -346,19 +347,19 @@ export function compressAway(this: World, rem: number) {
   const allies = this.creatures.filter((c) => this.ally(c) && this.alive(c))
   const friends = allies.filter((c) => c.team === 'friend')
   if (rem > 0) {
-    // コイン：見守り収入の 3 割、300 まで
-    const ticks = Math.floor(rem / 20)
-    this.coins += Math.min(300, Math.floor(ticks * (1 + Math.floor(friends.length / 2) + this.vLv) * 0.3))
-    // 資材の補充
-    for (let i = 0, n = Math.min(8, Math.floor(rem / 30)); i < n; i++) this.spawnResource()
-    // たまご・こどもの成長
-    for (const e of this.eggs) e.t = e.t - rem <= 0 ? 0.05 : e.t - rem
-    for (const c of this.creatures) if (c.grow > 0) c.grow = Math.min(1, c.grow + rem / 150)
-    // 経験値（1 人 1 回。進化するのは多くて 1 段階）
-    const xp = Math.min(60, Math.floor(rem / 30) * 2)
+    // コイン：見守り収入の控えめ還元（最大 90 まで）
+    const ticks = Math.floor(rem / 45)
+    this.coins += Math.min(90, Math.floor(ticks * (1 + Math.floor(friends.length / 2) + this.vLv) * 0.14))
+    // 資材の補充（控えめ）
+    for (let i = 0, n = Math.min(4, Math.floor(rem / 180)); i < n; i++) this.spawnResource()
+    // たまご・こどもの成長（ゆったり）
+    for (const e of this.eggs) e.t = e.t - rem * 0.25 <= 0 ? 0.1 : e.t - rem * 0.25
+    for (const c of this.creatures) if (c.grow > 0) c.grow = Math.min(1, c.grow + rem / 480)
+    // 経験値（起動中に進化を見届けられるよう控えめに）
+    const xp = Math.min(20, Math.floor(rem / 120))
     if (xp > 0) for (const c of allies) if (c.grow === 0 && c.sp.tier > 0) this.gainXp(c, xp)
-    // 建築：家と建物を時間に比例して進める（かんせいの演出と文は ふだんの建て方と同じ）
-    const k = Math.min(6, Math.floor(rem / 150))
+    // 建築：お城や家が留守中に勝手に完成しすぎないよう最大 1 段階ずつに抑制
+    const k = Math.min(1, Math.floor(rem / 1800))
     for (const h of this.houses) {
       const by = h.owner && this.alive(h.owner) ? h.owner : this.pet
       if (h.stage === this.stageIndex && h.level < 4 && h.owner) for (let j = 0; j < k && h.level < 4; j++) this.addMaterial(h, by)

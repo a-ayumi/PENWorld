@@ -457,8 +457,8 @@ export interface Report {
   lines: string[]
   gift: number
 }
-export const MIN_AWAY = 5 * 60
-export const MAX_AWAY = 8 * 3600
+export const MIN_AWAY = 15 * 60
+export const MAX_AWAY = 4 * 3600
 
 /** おみやげ：留守が長いほど多いが、85 まで */
 export const giftFor = (sec: number) => Math.min(85, 5 + Math.floor((Math.min(sec, MAX_AWAY) / 3600) * 10))

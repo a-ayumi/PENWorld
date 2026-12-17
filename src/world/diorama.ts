@@ -119,7 +119,7 @@ export class DioramaLook {
         if (!m.isMesh) return
         const mat = m.material as THREE.Material
         const solid = !Array.isArray(mat) && !mat.transparent && !(mat as THREE.MeshBasicMaterial).isMeshBasicMaterial
-        m.castShadow = solid && opt.shadows
+        m.castShadow = solid && opt.shadows && !m.userData.noShadow
         m.receiveShadow = solid || Array.isArray(mat)
       })
     }

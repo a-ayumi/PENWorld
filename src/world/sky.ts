@@ -37,6 +37,7 @@ export class SkyFx {
       const n = 3 + Math.floor(r() * 3)
       for (let k = 0; k < n; k++) {
         const m = new THREE.Mesh(puff, this.cloudMat)
+        m.userData.noShadow = true
         const s = 0.8 + r() * 0.9
         m.scale.set(s * 1.5, s * 0.7, s)
         m.position.set((k - n / 2) * 1.3 + r() * 0.5, r() * 0.5, (r() - 0.5) * 1.2)
