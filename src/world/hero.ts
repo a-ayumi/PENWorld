@@ -29,6 +29,7 @@ export class TravelerHero {
   inputZ = 0
   private walkPhase = 0
   private hopT = 0
+  private treadT = 0
   private actionPose: 'wave' | 'inspect' | null = null
   private actionT = 0
   private initialized = false
@@ -124,7 +125,8 @@ export class TravelerHero {
       const dx = axes.r.x * this.inputX + axes.f.x * this.inputZ
       const dz = axes.r.z * this.inputX + axes.f.z * this.inputZ
       const len = Math.hypot(dx, dz) || 1
-      const speed = dashing ? 5.6 : 3.5
+      const roadBoost = 1 + world.paths.level(this.x, this.z) * 0.1
+      const speed = (dashing ? 5.6 : 3.5) * roadBoost
       const nx = this.x + (dx / len) * speed * Math.min(1, mag) * dt
       const nz = this.z + (dz / len) * speed * Math.min(1, mag) * dt
 
@@ -136,6 +138,11 @@ export class TravelerHero {
       if (Math.abs(nextH - curH) < 1.35) {
         this.x = clampedX
         this.z = clampedZ
+        this.treadT += dt
+        if (this.treadT >= 0.35) {
+          this.treadT = 0
+          world.paths.tread(this.x, this.z, 2)
+        }
       }
 
       if (Math.abs(this.inputX) > 0.15) {

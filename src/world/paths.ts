@@ -10,10 +10,11 @@ import { psx } from './psx'
  * 家と 畑と 森の あいだに 道が できていく（アリの 巣の 通り道と 同じ しくみ）。
  */
 export const PATH_CELL = 1
-/** うすい 道 / はっきりした 道 に なる ふんだ 数 */
+/** うすい 道（踏みあと）/ はっきりした 道（土の道）/ 石だたみ に なる ふんだ 数 */
 export const PATH_FAINT = 12
 export const PATH_CLEAR = 40
-const CAP = 220
+export const PATH_STONE = 95
+const CAP = 260
 const key = (ix: number, iz: number) => (ix + 1024) * 2048 + (iz + 1024)
 const unkey = (k: number) => [Math.floor(k / 2048) - 1024, (k % 2048) - 1024]
 
@@ -23,21 +24,22 @@ export class Paths {
   private sig = ''
   private mat: THREE.Material | null = null
 
-  /** その 場所の 道の 段（0 = 草 / 1 = うすい 道 / 2 = はっきりした 道） */
+  /** その 場所の 道の 段（0 = 草 / 1 = 踏みあと / 2 = 土の道 / 3 = 石だたみ） */
   level(x: number, z: number) {
     const v = this.traffic.get(key(Math.floor(x / PATH_CELL), Math.floor(z / PATH_CELL))) ?? 0
-    return v >= PATH_CLEAR ? 2 : v >= PATH_FAINT ? 1 : 0
+    return v >= PATH_STONE ? 3 : v >= PATH_CLEAR ? 2 : v >= PATH_FAINT ? 1 : 0
   }
 
-  tread(x: number, z: number) {
+  tread(x: number, z: number, weight = 1) {
     const k = key(Math.floor(x / PATH_CELL), Math.floor(z / PATH_CELL))
-    this.traffic.set(k, Math.min(CAP, (this.traffic.get(k) ?? 0) + 1))
+    this.traffic.set(k, Math.min(CAP, (this.traffic.get(k) ?? 0) + weight))
   }
 
-  /** 30 秒ごと：ふまれない 所は すこしずつ 草に もどる（半分に なるまで 45 分 ほど） */
+  /** 30 秒ごと：ふまれない 所は すこしずつ 草に もどる（石だたみは 丈夫で 長持ち） */
   decay() {
     for (const [k, v] of this.traffic) {
-      const n = v * 0.992
+      const rate = v >= PATH_STONE ? 0.9985 : 0.992
+      const n = v * rate
       if (n < 1) this.traffic.delete(k)
       else this.traffic.set(k, n)
     }
@@ -49,7 +51,7 @@ export class Paths {
     for (const [k, v] of this.traffic) {
       if (v < PATH_FAINT) continue
       const [ix, iz] = unkey(k)
-      cells.push([ix, iz, v >= PATH_CLEAR ? 2 : 1])
+      cells.push([ix, iz, v >= PATH_STONE ? 3 : v >= PATH_CLEAR ? 2 : 1])
     }
     const sig = cells.map((c) => c.join(',')).sort().join(';')
     if (sig === this.sig) return
@@ -62,21 +64,23 @@ export class Paths {
     if (!cells.length) return
     const pos: number[] = []
     const col: number[] = []
-    const faint = new THREE.Color('#9a8156')
-    const clear = new THREE.Color('#7a6142')
+    const faint = new THREE.Color('#a48b5e')
+    const clear = new THREE.Color('#7d6342')
+    const mortar = new THREE.Color('#6b6860')
+    const stone = new THREE.Color('#b4afa3')
     const tmp = new THREE.Color()
     for (const [ix, iz, lv] of cells) {
       const cx = (ix + 0.5) * PATH_CELL
       const cz = (iz + 0.5) * PATH_CELL
       if (skip(cx, cz)) continue
       // となりも 道なら つながるように 大きめ・うすい 道は 小さめで まだら
-      const r = (lv === 2 ? 0.78 : 0.56) * PATH_CELL
+      const r = (lv === 3 ? 0.84 : lv === 2 ? 0.78 : 0.56) * PATH_CELL
       const jx = (((ix * 73856093) ^ (iz * 19349663)) & 255) / 255 - 0.5
       const jz = (((ix * 83492791) ^ (iz * 2971215)) & 255) / 255 - 0.5
-      const x0 = cx + jx * 0.18
-      const z0 = cz + jz * 0.18
+      const x0 = cx + jx * (lv === 3 ? 0.08 : 0.18)
+      const z0 = cz + jz * (lv === 3 ? 0.08 : 0.18)
       const a = (jx + jz) * 0.8
-      // ひし形を すこし まわした 4 点 + まんなか（でこぼこの 地面に そわせる）
+      // ひし形を すこし まわした 6 点 + まんなか（でこぼこの 地面に そわせる）
       const pts: [number, number][] = []
       for (let i = 0; i < 6; i++) {
         const t = a + (i / 6) * Math.PI * 2
@@ -84,13 +88,36 @@ export class Paths {
         pts.push([x0 + Math.cos(t) * rr, z0 + Math.sin(t) * rr])
       }
       const y = (x: number, z: number) => heightAt(x, z) + 0.035
-      tmp.copy(lv === 2 ? clear : faint).offsetHSL(0, 0, jx * 0.04)
+      tmp.copy(lv === 3 ? mortar : lv === 2 ? clear : faint).offsetHSL(0, 0, jx * 0.04)
       const cy = y(x0, z0)
       for (let i = 0; i < 6; i++) {
         const [ax, az] = pts[i]
         const [bx, bz] = pts[(i + 1) % 6]
         pos.push(x0, cy, z0, bx, y(bx, bz), bz, ax, y(ax, az), az)
         for (let k = 0; k < 3; k++) col.push(tmp.r, tmp.g, tmp.b)
+      }
+      // Lv3（石だたみ）：目地の上に 4 枚の敷石タイルを重ねて RPG の街道感を演出
+      if (lv === 3) {
+        const offs: [number, number][] = [[-0.24, -0.24], [0.24, -0.22], [-0.22, 0.24], [0.24, 0.24]]
+        const hs = 0.19
+        for (let s = 0; s < offs.length; s++) {
+          const sx = cx + offs[s][0] + jx * 0.06
+          const sz = cz + offs[s][1] + jz * 0.06
+          const sy = (x: number, z: number) => heightAt(x, z) + 0.052
+          const shade = ((((ix * 31 + iz * 17 + s * 13) * 2654435761) >>> 24) / 255 - 0.5) * 0.12
+          tmp.copy(stone).offsetHSL(0, 0, shade)
+          const x1 = sx - hs
+          const x2 = sx + hs
+          const z1 = sz - hs
+          const z2 = sz + hs
+          const y11 = sy(x1, z1)
+          const y21 = sy(x2, z1)
+          const y22 = sy(x2, z2)
+          const y12 = sy(x1, z2)
+          pos.push(x1, y11, z1, x1, y12, z2, x2, y22, z2)
+          pos.push(x1, y11, z1, x2, y22, z2, x2, y21, z1)
+          for (let k = 0; k < 6; k++) col.push(tmp.r, tmp.g, tmp.b)
+        }
       }
     }
     if (!pos.length) return
