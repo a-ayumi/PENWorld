@@ -66,3 +66,36 @@ struct PendulumSlotOverlay: View {
         }
     }
 }
+
+/// ハートアイコン確定時に表示するレトロ液晶ステータス画面（Cボタンで戻る）
+struct PendulumStatusOverlay: View {
+    let care: PulsarPetCareState
+    let stage: PulsarEvolutionStage
+    let compact: Bool
+
+    var body: some View {
+        VStack(spacing: compact ? 3 : 5) {
+            Text(stage.displayName)
+                .font(.system(size: compact ? 9 : 11, weight: .black, design: .monospaced))
+                .foregroundStyle(PendulumTheme.lcdLight)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(PendulumTheme.lcdInk)
+
+            HStack(spacing: 8) {
+                Text("PWR:\(care.power)")
+                Text("CARE:\(care.careCount)")
+            }
+            .font(.system(size: compact ? 8.5 : 10, weight: .bold, design: .monospaced))
+            .foregroundStyle(PendulumTheme.lcdInk)
+
+            Text("MOOD \(String(repeating: "★", count: max(0, min(5, care.mood))))")
+                .font(.system(size: compact ? 8 : 9.5, weight: .bold, design: .monospaced))
+                .foregroundStyle(PendulumTheme.lcdInk)
+        }
+        .padding(.horizontal, compact ? 6 : 10)
+        .padding(.vertical, compact ? 4 : 6)
+        .background(PendulumTheme.lcdLight.opacity(0.95))
+        .overlay(Rectangle().stroke(PendulumTheme.lcdInk, lineWidth: 1.5))
+    }
+}

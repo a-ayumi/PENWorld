@@ -84,7 +84,7 @@ struct GameQualitySoakTests {
         #expect(state.mood >= 3)
     }
 
-    @Test("成熟期への進化分岐（パワー系 vs ガード系）と着せ替えスキンを検証")
+    @Test("成熟期への進化分岐・全9種モンスター・モノクロ液晶フォント名を検証")
     func evolutionBranchingAndSkins() {
         let powerPet = PulsarPetCareState(power: 32, feedCount: 2, trainCount: 5)
         #expect(powerPet.evolutionStage == .championPower)
@@ -93,6 +93,40 @@ struct GameQualitySoakTests {
         #expect(guardPet.evolutionStage == .championGuard)
 
         #expect(PendulumShellSkin.allCases.count == 5)
+        #expect(PulsarEvolutionStage.allCases.count == 9)
+        #expect(PulsarEvolutionStage.cyberWolf.walkFontName(colorMode: .color) == "PulsarWalkWolf")
+        #expect(PulsarEvolutionStage.cyberWolf.walkFontName(colorMode: .monochrome) == "PulsarMonoWolf")
+    }
+
+    @Test("本家3ボタン操作（上=メニュー選択 / 中=確定 / 下=戻る）が仕様通り動く")
+    func threeButtonVPetNavigation() {
+        let now = Date(timeIntervalSince1970: 1_760_000_000)
+        var state = PulsarPetCareState(hunger: 3, lastUpdatedAt: now)
+
+        // 上ボタン1回: ステータス選択 → 中ボタンでステータス表示 → 下ボタンで戻る
+        state.handleButton(.menuSelect, now: now)
+        #expect(state.selectedMenu == .status)
+        state.handleButton(.confirm, now: now.addingTimeInterval(1))
+        #expect(state.showingStatus == true)
+        state.handleButton(.cancel, now: now.addingTimeInterval(2))
+        #expect(state.showingStatus == false)
+        #expect(state.selectedMenu == nil)
+
+        // 上ボタン2回: ごはん選択 → 中ボタンでごはん実行
+        state.handleButton(.menuSelect, now: now.addingTimeInterval(3))
+        state.handleButton(.menuSelect, now: now.addingTimeInterval(4))
+        #expect(state.selectedMenu == .feed)
+        state.handleButton(.confirm, now: now.addingTimeInterval(5))
+        #expect(state.hunger == 5)
+
+        // 上ボタン1回: 特訓選択 → 中ボタンでスロット開始 → 下ボタンでキャンセル復帰
+        state.handleButton(.menuSelect, now: now.addingTimeInterval(6))
+        #expect(state.selectedMenu == .train)
+        state.handleButton(.confirm, now: now.addingTimeInterval(7))
+        #expect(state.slotPhase == 1)
+        state.handleButton(.cancel, now: now.addingTimeInterval(8))
+        #expect(state.slotPhase == 0)
+        #expect(state.selectedMenu == nil)
     }
 
     @Test("歩行ポーズとシーンシミュレータの境界値・文字化け耐性を検証")

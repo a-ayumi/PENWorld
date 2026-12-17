@@ -50,6 +50,14 @@ public struct PulsarSnapshotStore: Sendable {
         return state
     }
 
+    @discardableResult
+    public func performButton(_ input: PendulumButtonInput, now: Date = Date()) throws -> PulsarPetCareState {
+        var state = loadCareState()
+        state.handleButton(input, now: now)
+        try save(careState: state)
+        return state
+    }
+
     public func drainPendingAppActions() -> [PulsarPendingAction] {
         var state = loadCareState()
         guard !state.pendingAppActions.isEmpty else { return [] }

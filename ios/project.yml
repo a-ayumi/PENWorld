@@ -39,6 +39,14 @@ targets:
       - path: App/Resources/evo_power_walk.png
       - path: App/Resources/evo_guard_idle.png
       - path: App/Resources/evo_guard_walk.png
+      - path: App/Resources/sp_wolf_idle.png
+      - path: App/Resources/sp_wolf_walk.png
+      - path: App/Resources/sp_knight_idle.png
+      - path: App/Resources/sp_knight_walk.png
+      - path: App/Resources/sp_dragon_idle.png
+      - path: App/Resources/sp_dragon_walk.png
+      - path: App/Resources/sp_ghost_idle.png
+      - path: App/Resources/sp_ghost_walk.png
       - path: App/Resources/WebDist
         type: folder
     entitlements:
@@ -106,11 +114,32 @@ targets:
       - path: WidgetExtension/Resources/evo_power_walk.png
       - path: WidgetExtension/Resources/evo_guard_idle.png
       - path: WidgetExtension/Resources/evo_guard_walk.png
+      - path: WidgetExtension/Resources/sp_wolf_idle.png
+      - path: WidgetExtension/Resources/sp_wolf_walk.png
+      - path: WidgetExtension/Resources/sp_knight_idle.png
+      - path: WidgetExtension/Resources/sp_knight_walk.png
+      - path: WidgetExtension/Resources/sp_dragon_idle.png
+      - path: WidgetExtension/Resources/sp_dragon_walk.png
+      - path: WidgetExtension/Resources/sp_ghost_idle.png
+      - path: WidgetExtension/Resources/sp_ghost_walk.png
       - path: WidgetExtension/Resources/PulsarWalkEgg.ttf
       - path: WidgetExtension/Resources/PulsarWalkBaby.ttf
       - path: WidgetExtension/Resources/PulsarWalkRookie.ttf
       - path: WidgetExtension/Resources/PulsarWalkPower.ttf
       - path: WidgetExtension/Resources/PulsarWalkGuard.ttf
+      - path: WidgetExtension/Resources/PulsarWalkWolf.ttf
+      - path: WidgetExtension/Resources/PulsarWalkKnight.ttf
+      - path: WidgetExtension/Resources/PulsarWalkDragon.ttf
+      - path: WidgetExtension/Resources/PulsarWalkGhost.ttf
+      - path: WidgetExtension/Resources/PulsarMonoEgg.ttf
+      - path: WidgetExtension/Resources/PulsarMonoBaby.ttf
+      - path: WidgetExtension/Resources/PulsarMonoRookie.ttf
+      - path: WidgetExtension/Resources/PulsarMonoPower.ttf
+      - path: WidgetExtension/Resources/PulsarMonoGuard.ttf
+      - path: WidgetExtension/Resources/PulsarMonoWolf.ttf
+      - path: WidgetExtension/Resources/PulsarMonoKnight.ttf
+      - path: WidgetExtension/Resources/PulsarMonoDragon.ttf
+      - path: WidgetExtension/Resources/PulsarMonoGhost.ttf
     entitlements:
       path: WidgetExtension/Entitlements/PENWorldWidgetExtension.entitlements
       properties:
@@ -129,6 +158,19 @@ targets:
           - PulsarWalkRookie.ttf
           - PulsarWalkPower.ttf
           - PulsarWalkGuard.ttf
+          - PulsarWalkWolf.ttf
+          - PulsarWalkKnight.ttf
+          - PulsarWalkDragon.ttf
+          - PulsarWalkGhost.ttf
+          - PulsarMonoEgg.ttf
+          - PulsarMonoBaby.ttf
+          - PulsarMonoRookie.ttf
+          - PulsarMonoPower.ttf
+          - PulsarMonoGuard.ttf
+          - PulsarMonoWolf.ttf
+          - PulsarMonoKnight.ttf
+          - PulsarMonoDragon.ttf
+          - PulsarMonoGhost.ttf
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

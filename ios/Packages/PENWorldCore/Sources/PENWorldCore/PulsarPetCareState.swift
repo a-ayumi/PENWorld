@@ -1,104 +1,5 @@
 import Foundation
 
-public enum PulsarCareActionKind: String, Codable, Sendable {
-    case feed
-    case train
-    case trainJackpot
-    case clean
-
-    public var sfSymbol: String {
-        switch self {
-        case .feed: "fork.knife"
-        case .train, .trainJackpot: "bolt.fill"
-        case .clean: "sparkles"
-        }
-    }
-}
-
-public enum PulsarEvolutionStage: String, Codable, Sendable, CaseIterable {
-    case egg
-    case baby
-    case rookie
-    case championPower
-    case championGuard
-
-    public var idleResourceName: String {
-        switch self {
-        case .egg: "evo_egg_idle"
-        case .baby: "evo_baby_idle"
-        case .rookie: "monster_idle"
-        case .championPower: "evo_power_idle"
-        case .championGuard: "evo_guard_idle"
-        }
-    }
-
-    public var walkResourceName: String {
-        switch self {
-        case .egg: "evo_egg_walk"
-        case .baby: "evo_baby_walk"
-        case .rookie: "monster_walk"
-        case .championPower: "evo_power_walk"
-        case .championGuard: "evo_guard_walk"
-        }
-    }
-
-    public var walkFontName: String {
-        switch self {
-        case .egg: "PulsarWalkEgg"
-        case .baby: "PulsarWalkBaby"
-        case .rookie: "PulsarWalkRookie"
-        case .championPower: "PulsarWalkPower"
-        case .championGuard: "PulsarWalkGuard"
-        }
-    }
-}
-
-public enum PendulumShellSkin: String, Codable, Sendable, CaseIterable {
-    case steelBlue
-    case clearIce
-    case retroIvory
-    case crimson
-    case stealthBlack
-
-    public var displayName: String {
-        switch self {
-        case .steelBlue: "初代スチール"
-        case .clearIce: "クリアスケルトン"
-        case .retroIvory: "レトロアイボリー"
-        case .crimson: "クリムゾン"
-        case .stealthBlack: "ステルスブラック"
-        }
-    }
-}
-
-public enum PulsarSlotSymbol: Int, Codable, Sendable, CaseIterable {
-    case seven = 0
-    case star = 1
-    case heart = 2
-    case meat = 3
-    case shield = 4
-
-    public var glyph: String {
-        switch self {
-        case .seven: "7"
-        case .star: "★"
-        case .heart: "♥"
-        case .meat: "M"
-        case .shield: "D"
-        }
-    }
-}
-
-public struct PulsarPendingAction: Codable, Sendable, Equatable {
-    public let kind: PulsarCareActionKind
-    public let at: Date
-
-    public init(kind: PulsarCareActionKind, at: Date = Date()) {
-        self.kind = kind
-        self.at = at
-    }
-}
-
 /// ウィジェット & Dynamic Island で育てるペンデュラム風育成ステート
 public struct PulsarPetCareState: Codable, Sendable, Equatable {
     public var hunger: Int
@@ -123,8 +24,14 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
     /// トイレ水流し演出トリガー時刻
     public var flushTriggeredAt: Date?
 
-    /// 筐体着せ替えスキン
+    /// 上=メニュー選択 / 中=確定 / 下=戻る の状態
+    public var selectedMenu: PendulumMenuItem?
+    public var showingStatus: Bool
+
+    /// 着せ替え＆表示カスタマイズ
     public var shellSkin: PendulumShellSkin
+    public var colorMode: PendulumLCDColorMode
+    public var customMonster: PulsarEvolutionStage?
 
     public init(
         hunger: Int = 4,
@@ -144,7 +51,11 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
         slotResultLabel: String = "",
         slotUpdatedAt: Date? = nil,
         flushTriggeredAt: Date? = nil,
-        shellSkin: PendulumShellSkin = .steelBlue
+        selectedMenu: PendulumMenuItem? = nil,
+        showingStatus: Bool = false,
+        shellSkin: PendulumShellSkin = .steelBlue,
+        colorMode: PendulumLCDColorMode = .color,
+        customMonster: PulsarEvolutionStage? = nil
     ) {
         self.hunger = hunger
         self.mood = mood
@@ -163,7 +74,11 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
         self.slotResultLabel = slotResultLabel
         self.slotUpdatedAt = slotUpdatedAt
         self.flushTriggeredAt = flushTriggeredAt
+        self.selectedMenu = selectedMenu
+        self.showingStatus = showingStatus
         self.shellSkin = shellSkin
+        self.colorMode = colorMode
+        self.customMonster = customMonster
     }
 
     public init(from decoder: any Decoder) throws {
@@ -185,11 +100,16 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
         slotResultLabel = try container.decodeIfPresent(String.self, forKey: .slotResultLabel) ?? ""
         slotUpdatedAt = try container.decodeIfPresent(Date.self, forKey: .slotUpdatedAt)
         flushTriggeredAt = try container.decodeIfPresent(Date.self, forKey: .flushTriggeredAt)
+        selectedMenu = try container.decodeIfPresent(PendulumMenuItem.self, forKey: .selectedMenu)
+        showingStatus = try container.decodeIfPresent(Bool.self, forKey: .showingStatus) ?? false
         shellSkin = try container.decodeIfPresent(PendulumShellSkin.self, forKey: .shellSkin) ?? .steelBlue
+        colorMode = try container.decodeIfPresent(PendulumLCDColorMode.self, forKey: .colorMode) ?? .color
+        customMonster = try container.decodeIfPresent(PulsarEvolutionStage.self, forKey: .customMonster)
     }
 
-    /// 育成進行に応じた現在の進化段階（4段階＋成熟期2分岐）
+    /// 育成進行またはカスタム指定に応じた表示モンスター
     public var evolutionStage: PulsarEvolutionStage {
+        if let customMonster { return customMonster }
         if power >= 30 {
             return trainCount >= feedCount ? .championPower : .championGuard
         }
@@ -216,12 +136,65 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
         if elapsedHours >= 2.5 {
             copy.needsClean = true
         }
-        // スロット表示は45秒経過で通常LCDへ自動復帰
         if copy.slotPhase > 0, let slotTime = copy.slotUpdatedAt, now.timeIntervalSince(slotTime) > 45 {
             copy.slotPhase = 0
             copy.slotResultLabel = ""
         }
         return copy
+    }
+
+    /// 本家ペンデュラムの 3 ボタン操作（上=選択 / 中=確定 / 下=戻る）
+    public mutating func handleButton(_ input: PendulumButtonInput, now: Date = Date()) {
+        let current = aged(to: now)
+        hunger = current.hunger
+        mood = current.mood
+        needsClean = current.needsClean
+        slotPhase = current.slotPhase
+
+        switch input {
+        case .menuSelect:
+            showingStatus = false
+            slotPhase = 0
+            slotResultLabel = ""
+            selectedMenu = selectedMenu?.next ?? .status
+            walkStep += 1
+            lastUpdatedAt = now
+        case .confirm:
+            handleConfirmButton(now: now)
+        case .cancel:
+            showingStatus = false
+            slotPhase = 0
+            slotResultLabel = ""
+            selectedMenu = nil
+            lastUpdatedAt = now
+        }
+    }
+
+    private mutating func handleConfirmButton(now: Date) {
+        if slotPhase > 0, slotPhase < 4 {
+            apply(.train, now: now)
+            return
+        }
+        guard let menu = selectedMenu else {
+            selectedMenu = .feed
+            lastUpdatedAt = now
+            return
+        }
+        switch menu {
+        case .status:
+            showingStatus.toggle()
+            lastUpdatedAt = now
+        case .feed:
+            showingStatus = false
+            apply(.feed, now: now)
+        case .train:
+            showingStatus = false
+            apply(.train, now: now)
+        case .clean:
+            showingStatus = false
+            apply(.clean, now: now)
+            selectedMenu = nil
+        }
     }
 
     public mutating func apply(_ action: PulsarCareActionKind, now: Date = Date()) {
@@ -260,15 +233,11 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
         lastUpdatedAt = now
     }
 
-    /// 押すたびに左→中→右と止まる3連スロット特訓
     private mutating func applySlotStep(now: Date) {
         let symbolCount = PulsarSlotSymbol.allCases.count
-        if slotReels.count != 3 {
-            slotReels = [0, 1, 2]
-        }
+        if slotReels.count != 3 { slotReels = [0, 1, 2] }
 
         if slotPhase == 0 || slotPhase >= 4 {
-            // おなか 0 では特訓不可（連打エクスプロイト防止）
             guard hunger > 0 else {
                 slotPhase = 0
                 slotResultLabel = "HUNGRY"
@@ -295,9 +264,7 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
             slotUpdatedAt = now
             return
         }
-
         if slotPhase == 2 {
-            // 少し揃いやすい気持ちいい補正（30% で左リールに吸着）
             slotReels[1] = (abs(seed / 7) % 10 < 3) ? slotReels[0] : rolled
             slotPhase = 3
             slotResultLabel = "STOP 3"
@@ -305,9 +272,7 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
             return
         }
 
-        // slotPhase == 3: 3本目停止＆判定
-        let thirdRoll = (slotReels[0] == slotReels[1] && abs(seed / 13) % 10 < 3) ? slotReels[0] : rolled
-        slotReels[2] = thirdRoll
+        slotReels[2] = (slotReels[0] == slotReels[1] && abs(seed / 13) % 10 < 3) ? slotReels[0] : rolled
         slotPhase = 4
         slotUpdatedAt = now
         trainCount += 1
@@ -345,7 +310,6 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
         }
     }
 
-    /// 掃除水流しアニメーションの進行度（0〜3、非アクティブなら nil）
     public func flushWaveFrame(at now: Date) -> Int? {
         guard let triggered = flushTriggeredAt else { return nil }
         let elapsed = now.timeIntervalSince(triggered)

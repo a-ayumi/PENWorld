@@ -235,6 +235,8 @@ struct PendulumLCDWindow: View {
     let entryDate: Date
     let compact: Bool
     let palette: PendulumShellPalette
+    let monster: PulsarEvolutionStage
+    let colorMode: PendulumLCDColorMode
     let store: PulsarSnapshotStore
 
     var body: some View {
@@ -254,11 +256,13 @@ struct PendulumLCDWindow: View {
 
                 if care.slotPhase > 0 {
                     PendulumSlotOverlay(care: care, compact: compact)
+                } else if care.showingStatus {
+                    PendulumStatusOverlay(care: care, stage: monster, compact: compact)
                 } else {
                     walkingMonsterArea(size: geo.size, pose: pose)
                 }
 
-                if care.needsClean, flushFrame == nil, care.slotPhase == 0 {
+                if care.needsClean, flushFrame == nil, care.slotPhase == 0, !care.showingStatus {
                     PixelBitmapIcon(kind: .poop, pixelSize: compact ? 2.4 : 3.2, active: true)
                         .position(x: geo.size.width * 0.84, y: geo.size.height * 0.69)
                 }
@@ -287,35 +291,56 @@ struct PendulumLCDWindow: View {
     private var topIconBar: some View {
         let px: CGFloat = compact ? 1.3 : 1.8
         return HStack {
-            PixelBitmapIcon(kind: .heart, pixelSize: px, active: care.hunger <= 2)
+            menuIconCell(kind: .heart, item: .status, px: px, active: care.selectedMenu == .status || care.showingStatus)
             Spacer()
-            PixelBitmapIcon(kind: .meat, pixelSize: px, active: care.lastAction == .feed)
+            menuIconCell(kind: .meat, item: .feed, px: px, active: care.selectedMenu == .feed || care.lastAction == .feed)
             Spacer()
-            PixelBitmapIcon(kind: .dumbbell, pixelSize: px, active: care.slotPhase > 0 || care.lastAction == .train)
+            menuIconCell(
+                kind: .dumbbell,
+                item: .train,
+                px: px,
+                active: care.selectedMenu == .train || care.slotPhase > 0
+            )
             Spacer()
-            PixelBitmapIcon(kind: .flush, pixelSize: px, active: care.needsClean || care.lastAction == .clean)
+            menuIconCell(
+                kind: .flush,
+                item: .clean,
+                px: px,
+                active: care.selectedMenu == .clean || care.needsClean
+            )
         }
-        .padding(.horizontal, compact ? 8 : 14)
-        .padding(.top, compact ? 5 : 7)
+        .padding(.horizontal, compact ? 7 : 12)
+        .padding(.top, compact ? 4 : 6)
+    }
+
+    private func menuIconCell(kind: PixelIconKind, item: PendulumMenuItem, px: CGFloat, active: Bool) -> some View {
+        let isSelected = (care.selectedMenu == item)
+        return PixelBitmapIcon(kind: kind, pixelSize: px, active: active || isSelected)
+            .padding(.horizontal, 3)
+            .padding(.vertical, 2)
+            .overlay(
+                Rectangle()
+                    .stroke(PendulumTheme.lcdInk, lineWidth: isSelected ? 1.4 : 0)
+            )
     }
 
     private func walkingMonsterArea(size: CGSize, pose: PulsarWalkPose) -> some View {
-        let stage = care.evolutionStage
+        let fontName = monster.walkFontName(colorMode: colorMode)
         let spriteH: CGFloat = compact ? 44 : 66
         let groundY = size.height * 0.77
         let centerY = groundY - spriteH * 0.48
         let canvasW = spriteH * (160.0 / 72.0)
 
         return ZStack {
-            // 1fps OS ネイティブタイマー駆動の sbix カラー歩行フォント（省略記号化を防ぎつつ1秒桁のみ右端クリップ）
-            if UIFont(name: stage.walkFontName, size: spriteH) != nil {
+            // 1fps OS ネイティブタイマー駆動の sbix 歩行フォント（カラー / モノクロ黒インク切替対応）
+            if UIFont(name: fontName, size: spriteH) != nil {
                 Text(
                     timerInterval: entryDate ... entryDate.addingTimeInterval(3600),
                     pauseTime: nil,
                     countsDown: false,
                     showsHours: false
                 )
-                .font(.custom(stage.walkFontName, size: spriteH))
+                .font(.custom(fontName, size: spriteH))
                 .lineLimit(1)
                 .multilineTextAlignment(.trailing)
                 .frame(width: canvasW * 4, height: spriteH, alignment: .trailing)
@@ -323,7 +348,7 @@ struct PendulumLCDWindow: View {
                 .clipped()
                 .position(x: size.width / 2, y: centerY)
             } else {
-                fallbackStaticSprite(stage: stage, size: spriteH, pose: pose)
+                fallbackStaticSprite(stage: monster, size: spriteH, pose: pose)
                     .position(x: size.width / 2 + CGFloat(pose.offsetX) * (size.width * 0.42), y: centerY)
             }
         }

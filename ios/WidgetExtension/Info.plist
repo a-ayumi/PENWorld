@@ -34,6 +34,19 @@
 		<string>PulsarWalkRookie.ttf</string>
 		<string>PulsarWalkPower.ttf</string>
 		<string>PulsarWalkGuard.ttf</string>
+		<string>PulsarWalkWolf.ttf</string>
+		<string>PulsarWalkKnight.ttf</string>
+		<string>PulsarWalkDragon.ttf</string>
+		<string>PulsarWalkGhost.ttf</string>
+		<string>PulsarMonoEgg.ttf</string>
+		<string>PulsarMonoBaby.ttf</string>
+		<string>PulsarMonoRookie.ttf</string>
+		<string>PulsarMonoPower.ttf</string>
+		<string>PulsarMonoGuard.ttf</string>
+		<string>PulsarMonoWolf.ttf</string>
+		<string>PulsarMonoKnight.ttf</string>
+		<string>PulsarMonoDragon.ttf</string>
+		<string>PulsarMonoGhost.ttf</string>
 	</array>
 </dict>
 </plist>

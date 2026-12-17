@@ -5,12 +5,7 @@ import WidgetKit
 
 /// ウィジェット長押し「ウィジェットを編集」から選べる着せ替えカラー
 enum WidgetShellSkinOption: String, AppEnum {
-    case appDefault
-    case steelBlue
-    case clearIce
-    case retroIvory
-    case crimson
-    case stealthBlack
+    case appDefault, steelBlue, clearIce, retroIvory, crimson, stealthBlack
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "筐体カラー" }
 
@@ -37,12 +32,78 @@ enum WidgetShellSkinOption: String, AppEnum {
     }
 }
 
+/// ウィジェット編集から選べる表示モンスター（進化連動＋全9種）
+enum WidgetMonsterOption: String, AppEnum {
+    case auto, egg, baby, rookie, championPower, championGuard, cyberWolf, mechaKnight, pixelDragon, phantomGhost
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "モンスター" }
+
+    static var caseDisplayRepresentations: [WidgetMonsterOption: DisplayRepresentation] {
+        [
+            .auto: "進化・アプリ設定に合わせる",
+            .egg: "デジたまご",
+            .baby: "ベビディノ",
+            .rookie: "サイバーディノ",
+            .championPower: "メカティラノ",
+            .championGuard: "サイバートリケラ",
+            .cyberWolf: "サイバーウルフ",
+            .mechaKnight: "メカナイト",
+            .pixelDragon: "ピクセルドラゴン",
+            .phantomGhost: "ファントムゴースト",
+        ]
+    }
+
+    func resolved(fallback: PulsarEvolutionStage) -> PulsarEvolutionStage {
+        switch self {
+        case .auto: fallback
+        case .egg: .egg
+        case .baby: .baby
+        case .rookie: .rookie
+        case .championPower: .championPower
+        case .championGuard: .championGuard
+        case .cyberWolf: .cyberWolf
+        case .mechaKnight: .mechaKnight
+        case .pixelDragon: .pixelDragon
+        case .phantomGhost: .phantomGhost
+        }
+    }
+}
+
+/// ウィジェット編集から選べる液晶カラー表現（カラー / モノクロ黒インク）
+enum WidgetColorModeOption: String, AppEnum {
+    case appDefault, color, monochrome
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "モンスター色表現" }
+
+    static var caseDisplayRepresentations: [WidgetColorModeOption: DisplayRepresentation] {
+        [
+            .appDefault: "アプリ設定に合わせる",
+            .color: "カラー表示",
+            .monochrome: "モノクロ液晶（初代黒）",
+        ]
+    }
+
+    func resolved(fallback: PendulumLCDColorMode) -> PendulumLCDColorMode {
+        switch self {
+        case .appDefault: fallback
+        case .color: .color
+        case .monochrome: .monochrome
+        }
+    }
+}
+
 struct PendulumWidgetConfigIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource { "ペンデュラム着せ替え" }
-    static var description: IntentDescription { "ウィジェットの筐体カラーを選びます。" }
+    static var title: LocalizedStringResource { "ペンデュラム設定" }
+    static var description: IntentDescription { "筐体カラー・モンスター種族・モノクロ液晶表示をカスタマイズします。" }
 
     @Parameter(title: "筐体カラー", default: .appDefault)
     var skin: WidgetShellSkinOption
+
+    @Parameter(title: "モンスター", default: .auto)
+    var monster: WidgetMonsterOption
+
+    @Parameter(title: "モンスター色表現", default: .appDefault)
+    var colorMode: WidgetColorModeOption
 }
 
 struct PulsarDioramaEntry: TimelineEntry {
@@ -52,6 +113,8 @@ struct PulsarDioramaEntry: TimelineEntry {
     let care: PulsarPetCareState
     let walkStep: Int
     let skin: PendulumShellSkin
+    let monster: PulsarEvolutionStage
+    let colorMode: PendulumLCDColorMode
 }
 
 struct PulsarDioramaProvider: AppIntentTimelineProvider {
@@ -67,7 +130,9 @@ struct PulsarDioramaProvider: AppIntentTimelineProvider {
             scene: simulator.simulate(snapshot: sample, at: now),
             care: PulsarPetCareState(),
             walkStep: 0,
-            skin: .steelBlue
+            skin: .steelBlue,
+            monster: .rookie,
+            colorMode: .color
         )
     }
 
@@ -76,14 +141,15 @@ struct PulsarDioramaProvider: AppIntentTimelineProvider {
         let snapshot = store.loadSnapshot() ?? (context.isPreview ? PulsarWidgetSnapshot.sample() : nil)
         let scene = snapshot.map { simulator.simulate(snapshot: $0, at: now) }
         let care = store.loadCareState().aged(to: now)
-        let resolvedSkin = configuration.skin.resolved(fallback: care.shellSkin)
         return PulsarDioramaEntry(
             date: now,
             snapshot: snapshot,
             scene: scene,
             care: care,
             walkStep: care.walkStep,
-            skin: resolvedSkin
+            skin: configuration.skin.resolved(fallback: care.shellSkin),
+            monster: configuration.monster.resolved(fallback: care.evolutionStage),
+            colorMode: configuration.colorMode.resolved(fallback: care.colorMode)
         )
     }
 
@@ -91,16 +157,14 @@ struct PulsarDioramaProvider: AppIntentTimelineProvider {
         let now = Date()
         let snapshot = store.loadSnapshot()
         let baseCare = store.loadCareState()
-        let resolvedSkin = configuration.skin.resolved(fallback: baseCare.shellSkin)
+        let skin = configuration.skin.resolved(fallback: baseCare.shellSkin)
+        let monster = configuration.monster.resolved(fallback: baseCare.evolutionStage)
+        let colorMode = configuration.colorMode.resolved(fallback: baseCare.colorMode)
 
         guard let snapshot else {
             let entry = PulsarDioramaEntry(
-                date: now,
-                snapshot: nil,
-                scene: nil,
-                care: baseCare.aged(to: now),
-                walkStep: baseCare.walkStep,
-                skin: resolvedSkin
+                date: now, snapshot: nil, scene: nil, care: baseCare.aged(to: now),
+                walkStep: baseCare.walkStep, skin: skin, monster: monster, colorMode: colorMode
             )
             let next = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
             return Timeline(entries: [entry], policy: .after(next))
@@ -108,34 +172,34 @@ struct PulsarDioramaProvider: AppIntentTimelineProvider {
 
         var entries: [PulsarDioramaEntry] = []
 
-        // トイレ掃除直後は 0.7 秒刻みで 4 コマの水流しアニメーションタイムラインを投入
         if let flushAt = baseCare.flushTriggeredAt, now.timeIntervalSince(flushAt) < 2.5 {
             for frame in 0 ..< 5 {
-                let frameDate = flushAt.addingTimeInterval(Double(frame) * 0.7)
-                if frameDate >= now.addingTimeInterval(-0.6) {
-                    entries.append(PulsarDioramaEntry(
-                        date: max(now, frameDate),
-                        snapshot: snapshot,
-                        scene: simulator.simulate(snapshot: snapshot, at: max(now, frameDate)),
-                        care: baseCare.aged(to: max(now, frameDate)),
-                        walkStep: baseCare.walkStep + frame,
-                        skin: resolvedSkin
-                    ))
-                }
+                let frameDate = max(now, flushAt.addingTimeInterval(Double(frame) * 0.7))
+                entries.append(PulsarDioramaEntry(
+                    date: frameDate,
+                    snapshot: snapshot,
+                    scene: simulator.simulate(snapshot: snapshot, at: frameDate),
+                    care: baseCare.aged(to: frameDate),
+                    walkStep: baseCare.walkStep + frame,
+                    skin: skin,
+                    monster: monster,
+                    colorMode: colorMode
+                ))
             }
         }
 
         let startOffset: TimeInterval = entries.isEmpty ? 0 : 4
         for step in 0 ..< 24 {
             let entryDate = now.addingTimeInterval(startOffset + Double(step) * 3 * 60)
-            let scene = simulator.simulate(snapshot: snapshot, at: entryDate)
             entries.append(PulsarDioramaEntry(
                 date: entryDate,
                 snapshot: snapshot,
-                scene: scene,
+                scene: simulator.simulate(snapshot: snapshot, at: entryDate),
                 care: baseCare.aged(to: entryDate),
                 walkStep: baseCare.walkStep + step,
-                skin: resolvedSkin
+                skin: skin,
+                monster: monster,
+                colorMode: colorMode
             ))
         }
 
@@ -171,55 +235,58 @@ struct PulsarDioramaWidgetView: View {
         .containerBackground(palette.shellBottom, for: .widget)
     }
 
+    private func lcdWindow(
+        snapshot: PulsarWidgetSnapshot,
+        scene: PulsarSimulatedScene,
+        compact: Bool,
+        palette: PendulumShellPalette
+    ) -> some View {
+        PendulumLCDWindow(
+            snapshot: snapshot,
+            scene: scene,
+            care: entry.care,
+            walkStep: entry.walkStep,
+            entryDate: entry.date,
+            compact: compact,
+            palette: palette,
+            monster: entry.monster,
+            colorMode: entry.colorMode,
+            store: store
+        )
+    }
+
     private func smallBody(
         snapshot: PulsarWidgetSnapshot,
         scene: PulsarSimulatedScene,
         palette: PendulumShellPalette
     ) -> some View {
         VStack(spacing: 7) {
-            PendulumLCDWindow(
-                snapshot: snapshot,
-                scene: scene,
-                care: entry.care,
-                walkStep: entry.walkStep,
-                entryDate: entry.date,
-                compact: true,
-                palette: palette,
-                store: store
-            )
+            lcdWindow(snapshot: snapshot, scene: scene, compact: true, palette: palette)
 
             HStack(spacing: 16) {
-                PendulumPhysicalButton(intent: FeedPetIntent(), actionLabel: "ごはん", size: 22, palette: palette)
-                PendulumPhysicalButton(intent: TrainPetIntent(), actionLabel: "スロット特訓", size: 22, palette: palette)
-                PendulumPhysicalButton(intent: CleanPetIntent(), actionLabel: "おそうじ", size: 22, palette: palette)
+                PendulumPhysicalButton(intent: PendulumSelectIntent(), actionLabel: "メニュー選択", size: 22, palette: palette)
+                PendulumPhysicalButton(intent: PendulumConfirmIntent(), actionLabel: "決定", size: 22, palette: palette)
+                PendulumPhysicalButton(intent: PendulumCancelIntent(), actionLabel: "もどる", size: 22, palette: palette)
             }
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 10)
     }
 
+    /// 本家ペンデュラム操作：上=メニュー選択 / 中=確定 / 下=戻る
     private func mediumBody(
         snapshot: PulsarWidgetSnapshot,
         scene: PulsarSimulatedScene,
         palette: PendulumShellPalette
     ) -> some View {
         HStack(spacing: 12) {
-            PendulumLCDWindow(
-                snapshot: snapshot,
-                scene: scene,
-                care: entry.care,
-                walkStep: entry.walkStep,
-                entryDate: entry.date,
-                compact: false,
-                palette: palette,
-                store: store
-            )
-            .frame(maxWidth: .infinity)
+            lcdWindow(snapshot: snapshot, scene: scene, compact: false, palette: palette)
+                .frame(maxWidth: .infinity)
 
             VStack(spacing: 11) {
-                PendulumPhysicalButton(intent: FeedPetIntent(), actionLabel: "ごはん", size: 26, palette: palette)
-                PendulumPhysicalButton(intent: TrainPetIntent(), actionLabel: "スロット特訓", size: 26, palette: palette)
-                PendulumPhysicalButton(intent: CleanPetIntent(), actionLabel: "おそうじ", size: 26, palette: palette)
+                PendulumPhysicalButton(intent: PendulumSelectIntent(), actionLabel: "メニュー選択", size: 26, palette: palette)
+                PendulumPhysicalButton(intent: PendulumConfirmIntent(), actionLabel: "決定", size: 26, palette: palette)
+                PendulumPhysicalButton(intent: PendulumCancelIntent(), actionLabel: "もどる", size: 26, palette: palette)
             }
             .frame(width: 40)
         }
@@ -233,23 +300,14 @@ struct PulsarDioramaWidgetView: View {
         palette: PendulumShellPalette
     ) -> some View {
         VStack(spacing: 16) {
-            PendulumLCDWindow(
-                snapshot: snapshot,
-                scene: scene,
-                care: entry.care,
-                walkStep: entry.walkStep,
-                entryDate: entry.date,
-                compact: false,
-                palette: palette,
-                store: store
-            )
-            .frame(maxWidth: .infinity)
-            .frame(height: 244)
+            lcdWindow(snapshot: snapshot, scene: scene, compact: false, palette: palette)
+                .frame(maxWidth: .infinity)
+                .frame(height: 244)
 
             HStack(spacing: 28) {
-                PendulumPhysicalButton(intent: FeedPetIntent(), actionLabel: "ごはん", size: 36, palette: palette)
-                PendulumPhysicalButton(intent: TrainPetIntent(), actionLabel: "スロット特訓", size: 36, palette: palette)
-                PendulumPhysicalButton(intent: CleanPetIntent(), actionLabel: "おそうじ", size: 36, palette: palette)
+                PendulumPhysicalButton(intent: PendulumSelectIntent(), actionLabel: "メニュー選択", size: 36, palette: palette)
+                PendulumPhysicalButton(intent: PendulumConfirmIntent(), actionLabel: "決定", size: 36, palette: palette)
+                PendulumPhysicalButton(intent: PendulumCancelIntent(), actionLabel: "もどる", size: 36, palette: palette)
             }
             .padding(.bottom, 4)
         }
@@ -274,7 +332,7 @@ struct PulsarDioramaWidget: Widget {
             PulsarDioramaWidgetView(entry: entry)
         }
         .configurationDisplayName("PULSAR ペンデュラム")
-        .description("1fps歩行・目押しスロット特訓・着せ替え対応の携帯液晶ウィジェット。")
+        .description("上=選択・中=決定・下=戻る。全9種モンスター・モノクロ液晶・着せ替え対応。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }

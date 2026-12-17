@@ -41,55 +41,86 @@ struct ContentView: View {
                     .accessibilityLabel("iOS ウィジェット・Dynamic Island メニュー")
 
                     if showControls {
-                        HStack(spacing: 0) {
-                            Button {
-                                bridgeController.requestSnapshot()
-                                showToast("ウィジェットを更新中…")
-                            } label: {
-                                Text("ウィジェット同期")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(Color(red: 0.11, green: 0.07, blue: 0.02))
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 8)
-                                    .background(Color(red: 0.85, green: 0.58, blue: 0.13))
-                            }
-                            .accessibilityIdentifier("ios.syncWidgetButton")
-                            .accessibilityLabel("ウィジェットを更新")
-
-                            Button {
-                                cycleWidgetShellSkin()
-                            } label: {
-                                Text("筐体着せ替え")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 8)
-                                    .background(Color(red: 0.22, green: 0.27, blue: 0.35))
-                            }
-                            .accessibilityIdentifier("ios.cycleShellSkinButton")
-                            .accessibilityLabel("ウィジェット筐体の着せ替え")
-
-                            Button {
-                                if liveActivityManager.isActive {
-                                    userDisabledIsland = true
-                                    liveActivityManager.stopAll()
-                                } else {
-                                    userDisabledIsland = false
-                                    liveActivityManager.startOrUpdate(with: latestSnapshot ?? store.loadSnapshot() ?? .sample())
+                        VStack(alignment: .trailing, spacing: 0) {
+                            HStack(spacing: 0) {
+                                Button {
+                                    bridgeController.requestSnapshot()
+                                    showToast("ウィジェットを更新中…")
+                                } label: {
+                                    Text("同期")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(Color(red: 0.11, green: 0.07, blue: 0.02))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 8)
+                                        .background(Color(red: 0.85, green: 0.58, blue: 0.13))
                                 }
-                                if !liveActivityManager.lastStatusMessage.isEmpty {
-                                    showToast(liveActivityManager.lastStatusMessage)
+                                .accessibilityIdentifier("ios.syncWidgetButton")
+                                .accessibilityLabel("ウィジェットを更新")
+
+                                Button {
+                                    cycleWidgetShellSkin()
+                                } label: {
+                                    Text("筐体色")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 8)
+                                        .background(Color(red: 0.22, green: 0.27, blue: 0.35))
                                 }
-                            } label: {
-                                Text(liveActivityManager.isActive ? "Island 停止" : "Island 起動")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 8)
-                                    .background(Color(red: 0.14, green: 0.13, blue: 0.12))
+                                .accessibilityIdentifier("ios.cycleShellSkinButton")
+                                .accessibilityLabel("ウィジェット筐体の着せ替え")
+
+                                Button {
+                                    toggleWidgetColorMode()
+                                } label: {
+                                    Text("液晶色")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 8)
+                                        .background(Color(red: 0.20, green: 0.30, blue: 0.22))
+                                }
+                                .accessibilityIdentifier("ios.toggleColorModeButton")
+                                .accessibilityLabel("ウィジェットのカラー・モノクロ切替")
                             }
-                            .accessibilityIdentifier("ios.liveActivityButton")
-                            .accessibilityLabel(liveActivityManager.isActive ? "Dynamic Island を終了" : "Dynamic Island に表示")
+
+                            HStack(spacing: 0) {
+                                Button {
+                                    cycleWidgetMonster()
+                                } label: {
+                                    Text("モンスター切替")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 8)
+                                        .background(Color(red: 0.30, green: 0.22, blue: 0.18))
+                                }
+                                .accessibilityIdentifier("ios.cycleMonsterButton")
+                                .accessibilityLabel("ウィジェット表示モンスター切替")
+
+                                Button {
+                                    if liveActivityManager.isActive {
+                                        userDisabledIsland = true
+                                        liveActivityManager.stopAll()
+                                    } else {
+                                        userDisabledIsland = false
+                                        liveActivityManager
+                                            .startOrUpdate(with: latestSnapshot ?? store.loadSnapshot() ?? .sample())
+                                    }
+                                    if !liveActivityManager.lastStatusMessage.isEmpty {
+                                        showToast(liveActivityManager.lastStatusMessage)
+                                    }
+                                } label: {
+                                    Text(liveActivityManager.isActive ? "Island 停止" : "Island 起動")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 8)
+                                        .background(Color(red: 0.14, green: 0.13, blue: 0.12))
+                                }
+                                .accessibilityIdentifier("ios.liveActivityButton")
+                                .accessibilityLabel(liveActivityManager.isActive ? "Dynamic Island を終了" : "Dynamic Island に表示")
+                            }
                         }
                         .overlay(Rectangle().stroke(.white.opacity(0.28), lineWidth: 1))
                         .transition(.opacity)
@@ -147,6 +178,28 @@ struct ContentView: View {
         try? store.save(careState: care)
         WidgetCenter.shared.reloadAllTimelines()
         showToast("ウィジェット筐体：\(care.shellSkin.displayName)")
+    }
+
+    private func toggleWidgetColorMode() {
+        var care = store.loadCareState()
+        care.colorMode = (care.colorMode == .color) ? .monochrome : .color
+        try? store.save(careState: care)
+        WidgetCenter.shared.reloadAllTimelines()
+        showToast("液晶表現：\(care.colorMode.displayName)")
+    }
+
+    private func cycleWidgetMonster() {
+        var care = store.loadCareState()
+        let all = PulsarEvolutionStage.allCases
+        if let current = care.customMonster, let idx = all.firstIndex(of: current) {
+            care.customMonster = (idx + 1 < all.count) ? all[idx + 1] : nil
+        } else {
+            care.customMonster = all.first
+        }
+        try? store.save(careState: care)
+        WidgetCenter.shared.reloadAllTimelines()
+        let label = care.customMonster?.displayName ?? "進化に合わせる"
+        showToast("ウィジェット表示：\(label)")
     }
 
     private func syncPendingWidgetCareToWeb() {
