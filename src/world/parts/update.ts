@@ -33,7 +33,9 @@ export function update(this: World, dt: number) {
   this.cullSmall(dt)
   this.updateLightPools(dt)
   this.hero.update(dt, this)
-  for (const c of this.creatures) (c.anim as { material?: THREE.SpriteMaterial }).material?.color.copy(this.creatureTint)
+  for (const c of this.creatures) {
+    if (c.anim.sprite.visible) (c.anim as { material?: THREE.SpriteMaterial }).material?.color.copy(this.creatureTint)
+  }
   for (const e of this.eggs) (e.anim as { material?: THREE.SpriteMaterial }).material?.color.copy(this.creatureTint)
 
   if (this.warp > 0) {
@@ -134,7 +136,29 @@ export function update(this: World, dt: number) {
     }
   }
 
-  for (const c of [...this.creatures]) this.updateCreature(c, dt)
+  // 遠方 AI 間引き（24m 以上は 4Hz / 48m 以上は ~1.6Hz に落とし、さらに画面外遠くのスプライトは非表示）
+  const lx = this.look.x
+  const lz = this.look.z
+  const visR = 26 + 18 * Math.max(1, this.camZoom)
+  for (const c of [...this.creatures]) {
+    const dist = Math.hypot(c.x - lx, c.z - lz)
+    if (c === this.pet || dist <= 24) {
+      c.aiAcc = 0
+      this.updateCreature(c, dt)
+    } else {
+      const step = dist <= 48 ? 0.25 : 0.6
+      c.aiAcc = (c.aiAcc ?? 0) + dt
+      if (c.aiAcc >= step) {
+        const acc = Math.min(c.aiAcc, 0.8)
+        c.aiAcc = 0
+        this.updateCreature(c, acc)
+      }
+      if (dist > visR && c.anim.sprite.visible) {
+        c.anim.sprite.visible = false
+        c.shadow.visible = false
+      }
+    }
+  }
   this.updateSkills(dt)
   this.updateResources(dt)
   this.updateHouses(dt)
@@ -1420,6 +1444,13 @@ export function cullSmall(this: World, dt: number) {
   const lx = this.look.x
   const lz = this.look.z
   for (const s of this.small) s.o.visible = r > 0 && Math.abs(s.x - lx) < r && Math.abs(s.z - lz) < r
+  // 20x20 チャンク距離ベースの動的オブジェクト（アイテム・食べ物・資材・家・施設）カリング
+  const dynR = 24 + 18 * Math.max(1, this.camZoom)
+  for (const it of this.items) if (it.stage === this.stageIndex && it.mesh) it.mesh.visible = Math.abs(it.x - lx) < dynR && Math.abs(it.z - lz) < dynR
+  for (const f of this.foods) f.mesh.visible = Math.abs(f.x - lx) < dynR && Math.abs(f.z - lz) < dynR
+  for (const res of this.resources) res.mesh.visible = Math.abs(res.x - lx) < dynR && Math.abs(res.z - lz) < dynR
+  for (const h of this.houses) if (h.mesh) h.mesh.visible = Math.abs(h.x - lx) < dynR + 6 && Math.abs(h.z - lz) < dynR + 6
+  for (const st of this.structs) if (st.mesh) st.mesh.visible = Math.abs(st.x - lx) < dynR + 6 && Math.abs(st.z - lz) < dynR + 6
 }
 
 /**

@@ -119,6 +119,8 @@ export interface Creature {
   fav?: boolean
   /** 住民どうしの ふきだし会話（セーブしない） */
   chat?: { text: string; start: number; until: number }
+  /** 遠方 AI 間引き用の蓄積 delta（セーブしない） */
+  aiAcc?: number
   tendTo: Struct | null
   /** あそびば（frolic）の場所 / おまつり（dance）の輪の角度と半径 */
   spot: Struct | null

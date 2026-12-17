@@ -324,11 +324,34 @@ export function buildWorldMap(): Stage {
   for (let i = foodSpots.length - 1; i >= 0; i--) if (Math.hypot(foodSpots[i].x - start.x, foodSpots[i].z - start.z) < CLEAR) foodSpots.splice(i, 1)
   const foeStart = { x: ruins.ox + 1.2, z: ruins.oz + 1.2 }
   const home = forest.s
+
+  // 20x20 ワールド空間チャンク分割（描画カリング高速化：タイル単位36x36より細かく描画を間引く）
+  const CHUNK = 20
+  type Chunk = { cx: number; cz: number; tileIdx: number; vis: boolean; items: THREE.Object3D[] }
+  const chunkMap = new Map<string, Chunk>()
+  tiles.forEach((t, ti) => {
+    for (const c of t.s.group.children) {
+      if (!c.visible || c.userData.backdrop || c.name || (c as THREE.Points).isPoints) continue
+      if ((c as THREE.Mesh).geometry?.type?.includes('Plane')) continue
+      const wx = c.position.x + t.ox
+      const wz = c.position.z + t.oz
+      const gx = Math.floor(wx / CHUNK)
+      const gz = Math.floor(wz / CHUNK)
+      const key = `${ti}:${gx},${gz}`
+      let ch = chunkMap.get(key)
+      if (!ch) {
+        ch = { cx: (gx + 0.5) * CHUNK, cz: (gz + 0.5) * CHUNK, tileIdx: ti, vis: true, items: [] }
+        chunkMap.set(key, ch)
+      }
+      ch.items.push(c)
+    }
+  })
+  const chunks = Array.from(chunkMap.values())
+
   return {
     id: 0, name: 'ひとつづきの世界', sub: 'ONE WORLD (PROTOTYPE)', group, heightAt, obstacles, foodSpots, treasures, start, foeStart,
     /**
-     * 読みこみ範囲（重さ対策）：見ている 所から 遠い 地方は 描かない。近くは 今の 見た目の まま。
-     * 地方の 小物の 箱と 地面を、見える 範囲 r に かからなければ かくす
+     * 読みこみ範囲（重さ対策）：20x20 チャンクと地方地面を見える範囲 r でカリングする
      */
     tiles: tiles.map((t) => ({ ox: t.ox, oz: t.oz, name: t.s.name })),
     region(x: number, z: number) {
@@ -340,13 +363,26 @@ export function buildWorldMap(): Stage {
       return { id: n === -1 ? 0 : n === SEA ? 2 : n, name: t.name, sub: t.sub, family: (n === -1 ? 'bird' : n === SEA ? 'water' : REGION_FAMILY[n]) as EggKind }
     },
     cull(x: number, z: number, r: number) {
+      const tileVis: boolean[] = []
       tiles.forEach((t, i) => {
         const dx = Math.max(0, Math.abs(x - t.ox) - TILE / 2 - BLEND)
         const dz = Math.max(0, Math.abs(z - t.oz) - TILE / 2 - BLEND)
         const vis = Math.hypot(dx, dz) < r
+        tileVis[i] = vis
         t.s.group.visible = vis
         if (grounds[i]) grounds[i]!.visible = vis
       })
+      const halfC = CHUNK / 2
+      for (let i = 0; i < chunks.length; i++) {
+        const ch = chunks[i]
+        const dx = Math.max(0, Math.abs(x - ch.cx) - halfC)
+        const dz = Math.max(0, Math.abs(z - ch.cz) - halfC)
+        const vis = tileVis[ch.tileIdx] && Math.hypot(dx, dz) < r
+        if (ch.vis !== vis) {
+          ch.vis = vis
+          for (let j = 0; j < ch.items.length; j++) ch.items[j].visible = vis
+        }
+      }
     },
     // 森の ほかの 地方には その 地方の 敵（2 ひきまで）
     regionResidents: tiles.flatMap((t, i) => {
@@ -357,7 +393,7 @@ export function buildWorldMap(): Stage {
     fogRange: [30, 90],
     update(t, night) {
       inTile(() => {
-        for (const k of tiles) k.s.update(t, night)
+        for (const k of tiles) if (k.s.group.visible) k.s.update(t, night)
       })
     },
     dispose() {
