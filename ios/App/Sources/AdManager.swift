@@ -9,8 +9,12 @@ import SwiftUI
 /// Google AdMob / App Tracking Transparency (ATT) の管理
 /// 本番リリース時は `productionAppID` / `productionBannerUnitID` を AdMob コンソールの実 ID に差し替える
 enum AdConfiguration {
-    /// Google 公式 iOS テスト用バナー広告ユニット ID（リリース前に本番 ID へ切替）
-    static let bannerUnitID = "ca-app-pub-3940256099942544/2435281174"
+    // Debug 時は Google 公式テスト ID（アカウント停止防止）、Release / TestFlight は本番バナー ID を使用
+    #if DEBUG
+        static let bannerUnitID = "ca-app-pub-3940256099942544/2435281174"
+    #else
+        static let bannerUnitID = "ca-app-pub-7161014104627069/1231219287"
+    #endif
     static let rewardedUnitID = "ca-app-pub-3940256099942544/1712485313"
     static let bannerHeight: CGFloat = 50
 }
