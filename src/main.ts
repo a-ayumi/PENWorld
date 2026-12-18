@@ -1030,6 +1030,46 @@ const enterBtn = document.getElementById('enter-btn') as HTMLButtonElement
 // ---------------- 画面の まわり（ようす・できごとの ログ・こうどう） ----------------
 const sideLog = document.getElementById('side-log') as HTMLOListElement
 const sideStat = document.getElementById('side-stat') as HTMLDivElement
+const orderQueueEl = document.getElementById('order-queue') as HTMLDivElement
+let orderQueueSig = ''
+function updateOrderQueue() {
+  const names = world.orderNames()
+  const sig = mode === 'inside' ? names.join('|') : ''
+  if (sig === orderQueueSig) return
+  orderQueueSig = sig
+  orderQueueEl.hidden = mode !== 'inside' || names.length === 0
+  if (orderQueueEl.hidden) return
+  const nodes = names.map((name, idx) => {
+    const wrap = document.createElement('span')
+    wrap.className = 'oq-item'
+    const label = document.createElement('span')
+    label.textContent = `${idx + 1}.${name}`
+    wrap.append(label)
+    if (idx > 0) {
+      const up = document.createElement('button')
+      up.type = 'button'
+      up.textContent = '▲'
+      up.title = '先頭へ'
+      up.addEventListener('click', () => {
+        world.promoteOrder(idx)
+        updateOrderQueue()
+      })
+      wrap.append(up)
+    }
+    const del = document.createElement('button')
+    del.type = 'button'
+    del.className = 'oq-del'
+    del.textContent = '×'
+    del.title = 'とりけし（返金）'
+    del.addEventListener('click', () => {
+      world.cancelOrder(idx)
+      updateOrderQueue()
+    })
+    wrap.append(del)
+    return wrap
+  })
+  orderQueueEl.replaceChildren(...nodes)
+}
 const LOG_TAG = { self: 'じぶん', friend: 'なかま', foe: 'てき', town: 'まち' } as const
 world.onLog = (text, kind) => {
   const li = document.createElement('li')
@@ -1070,7 +1110,10 @@ function updateSideStat() {
   const goalEl = Object.assign(document.createElement('span'), { className: 'goal-chip', textContent: goal })
   sideStat.replaceChildren(...nodes, goalEl)
 }
-setInterval(updateSideStat, 500)
+setInterval(() => {
+  updateSideStat()
+  updateOrderQueue()
+}, 500)
 document.getElementById('act-shop')!.addEventListener('click', () => world.run(5))
 document.getElementById('act-status')!.addEventListener('click', () => world.run(3))
 document.getElementById('act-call')!.addEventListener('click', () => world.run(7))

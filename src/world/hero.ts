@@ -222,7 +222,27 @@ export class TravelerHero {
       return
     }
 
-    // 2. 近くの建物・お城を調べる（ランタンを掲げるポーズ）
+    // 2. 近くの果樹（成長した木）や畑を収穫する
+    const tree = world.items.find(
+      (it) => it.stage === world.stageIndex && it.kind === 'sapling' && it.grow >= 1 && Math.hypot(it.x - this.x, it.z - this.z) < 3.0,
+    )
+    const farm = world.structs.find(
+      (b) => b.stage === world.stageIndex && b.kind === 'farm' && world.structDone(b) && Math.hypot(b.x - this.x, b.z - this.z) < 3.4,
+    )
+    if (tree || farm) {
+      const tx = tree ? tree.x : farm!.x
+      const tz = tree ? tree.z : farm!.z
+      this.facingRight = tx >= this.x
+      this.actionPose = 'inspect'
+      this.actionT = 0.85
+      world.dropFood(tx + (Math.random() - 0.5) * 0.8, tz + 0.6, 1.5)
+      world.burst(tx, world.stage.heightAt(tx, tz) + 0.9, tz, 'spark', 6, 1.4)
+      world.say(tree ? 'かじゅを ゆらして 実りを しゅうかくした！' : 'はたけの 実りを しゅうかくした！')
+      world.onSfx('ok')
+      return
+    }
+
+    // 3. 近くの建物・お城を調べる（ランタンを掲げるポーズ）
     this.actionPose = 'inspect'
     this.actionT = 1.05
     const center = world.townCenter()

@@ -611,6 +611,8 @@ export class World {
   pendingOf = Ui.pendingOf
   updateOrders = Vi.updateOrders
   orderNames = Vi.orderNames
+  promoteOrder = Vi.promoteOrder
+  cancelOrder = Vi.cancelOrder
   settle = Vi.settle
   mountItem = Vi.mountItem
   unmountItem = Vi.unmountItem

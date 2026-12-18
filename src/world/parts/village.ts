@@ -1086,6 +1086,14 @@ export function updateStructs(this: World, dt: number) {
             this.dropFood(b.x + (Math.random() - 0.5) * 1.2, b.z + 0.9, 1.4)
             this.burst(b.x, this.stage.heightAt(b.x, b.z) + 0.5, b.z, 'spark', 4, 1.2)
           }
+          // 収穫した実りを一番近い「ごはんや倉庫」へ自動備蓄（食料自給ループ）
+          const dn = this.structs
+            .filter((s) => s.stage === this.stageIndex && s.kind === 'diner' && this.structDone(s) && (s.stock ?? 0) < DINER_MAX)
+            .sort((a, c) => Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z))[0]
+          if (dn) {
+            dn.stock = Math.min(DINER_MAX, (dn.stock ?? 0) + 1)
+            this.burst(dn.x, this.stage.heightAt(dn.x, dn.z) + 0.9, dn.z, 'spark', 3, 1.0)
+          }
         }
         break
       case 'well':
@@ -1923,6 +1931,39 @@ export function orderNames(this: World) {
   return this.orders.filter((o) => o.stage === this.stageIndex).map((o) => SHOP.find((s) => s.id === o.id)?.name ?? '？')
 }
 
+/** 予約キューの並べ替え：指定番目の注文を最優先（先頭）へ移動する */
+export function promoteOrder(this: World, idxInStage: number) {
+  const indices: number[] = []
+  this.orders.forEach((o, i) => {
+    if (o.stage === this.stageIndex) indices.push(i)
+  })
+  if (idxInStage <= 0 || idxInStage >= indices.length) return false
+  const from = indices[idxInStage]
+  const to = indices[0]
+  const [picked] = this.orders.splice(from, 1)
+  this.orders.splice(to, 0, picked)
+  const name = SHOP.find((s) => s.id === picked.id)?.name ?? 'ちゅうもん'
+  this.say(`「${name}」を さいゆうせん（先頭）に した！`)
+  this.onSfx('select')
+  return true
+}
+
+/** 予約キューのキャンセル：注文を取り消してコインを全額返金する */
+export function cancelOrder(this: World, idxInStage: number) {
+  const indices: number[] = []
+  this.orders.forEach((o, i) => {
+    if (o.stage === this.stageIndex) indices.push(i)
+  })
+  if (idxInStage < 0 || idxInStage >= indices.length) return false
+  const [removed] = this.orders.splice(indices[idxInStage], 1)
+  const item = SHOP.find((s) => s.id === removed.id)
+  const refund = item?.price ?? 0
+  if (refund > 0) this.coins += refund
+  this.say(`「${item?.name ?? 'ちゅうもん'}」を とりけした${refund > 0 ? `（+${refund}コイン へんきん）` : ''}`)
+  this.onSfx('select')
+  return true
+}
+
 /**
  * ちゅうもんの列を すすめる。いちどに 進める 現場は「1 + 村のレベル」まで。
  * 場所は 人ではなく 住民が 決める（村の まんなかの まわり）。置き物は 組み立て場（crate）を へて できあがる
@@ -2404,7 +2445,7 @@ export function layWall(this: World, ring: TownRing, n: number) {
 }
 
 /** ごはんやに ためられる たべものの 数 */
-export const DINER_MAX = 8
+export const DINER_MAX = 16
 
 /** ごはんやの 店先に たべものを 1 つ 出す（ためてある分から） */
 export function dinerServe(this: World, dn: Struct): Food | null {
