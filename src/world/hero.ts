@@ -126,7 +126,7 @@ export class TravelerHero {
       const dz = axes.r.z * this.inputX + axes.f.z * this.inputZ
       const len = Math.hypot(dx, dz) || 1
       const roadBoost = 1 + world.paths.level(this.x, this.z) * 0.1
-      const speed = (dashing ? 5.6 : 3.5) * roadBoost
+      const speed = (dashing ? 2.75 : 1.75) * roadBoost
       const nx = this.x + (dx / len) * speed * Math.min(1, mag) * dt
       const nz = this.z + (dz / len) * speed * Math.min(1, mag) * dt
 
@@ -148,8 +148,8 @@ export class TravelerHero {
       if (Math.abs(this.inputX) > 0.15) {
         this.facingRight = this.inputX > 0
       }
-      this.walkPhase += dt * (dashing ? 11 : 7.5)
-      this.hopT += dt * (dashing ? 12 : 8)
+      this.walkPhase += dt * (dashing ? 7.6 : 5.2)
+      this.hopT += dt * (dashing ? 8.5 : 6.0)
     } else {
       this.hopT = 0
     }
@@ -181,7 +181,7 @@ export class TravelerHero {
     }
 
     const groundY = world.stage.heightAt(this.x, this.z)
-    const bobY = moving ? Math.abs(Math.sin(this.hopT)) * (dashing ? 0.28 : 0.14) : Math.sin(world.time * 2.5) * 0.03
+    const bobY = moving ? Math.abs(Math.sin(this.hopT)) * (dashing ? 0.10 : 0.055) : Math.sin(world.time * 2.5) * 0.015
     this.group.position.set(this.x, groundY, this.z)
     this.sprite.position.y = Math.max(0, bobY)
 

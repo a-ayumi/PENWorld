@@ -1259,7 +1259,7 @@ export function updateCamera(this: World, dt: number) {
 /** ピンチ：f < 1 で寄る、f > 1 で引く */
 export function zoomBy(this: World, f: number) {
   // 島が広いほど 大きく引ける（島ぜんたいが見えるまで）
-  this.camZoom = THREE.MathUtils.clamp(this.camZoom * f, 0.45, 2.3 * Math.max(1, SIZE / 20))
+  this.camZoom = THREE.MathUtils.clamp(this.camZoom * f, 0.22, 2.3 * Math.max(1, SIZE / 20))
 }
 
 /** 2 本指ドラッグ（画面の高さに対する割合） */

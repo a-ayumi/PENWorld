@@ -12,7 +12,7 @@ import { SCENE, toonU } from './psx'
  */
 const AZIMUTH = Math.PI / 4
 /** 水平寄りの仰角（21°）：建物やお城の高さ・街の奥行き・冒険感をしっかり感じる角度 */
-const ELEVATION = THREE.MathUtils.degToRad(21)
+const ELEVATION = THREE.MathUtils.degToRad(13)
 const DIST = 60
 /** 太陽の高さ（低いほど影が長い） */
 const SUN_ELEV = THREE.MathUtils.degToRad(58)
