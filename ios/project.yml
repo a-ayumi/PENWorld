@@ -1,6 +1,6 @@
 name: PENWorld
 options:
-  bundleIdPrefix: com.ayumi
+  bundleIdPrefix: com.daso
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
@@ -53,7 +53,7 @@ targets:
       path: App/Entitlements/PENWorld.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.ayumi.penworld
+          - group.com.daso.penworld
     info:
       path: App/Info.plist
       properties:
@@ -82,12 +82,12 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         CFBundleURLTypes:
-          - CFBundleURLName: com.ayumi.penworld
+          - CFBundleURLName: com.daso.penworld
             CFBundleURLSchemes:
               - penworld
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.ayumi.penworld
+        PRODUCT_BUNDLE_IDENTIFIER: com.daso.penworld
         PRODUCT_NAME: PENWorld
         CODE_SIGN_ENTITLEMENTS: App/Entitlements/PENWorld.entitlements
         MARKETING_VERSION: "0.1.0"
@@ -162,7 +162,7 @@ targets:
       path: WidgetExtension/Entitlements/PENWorldWidgetExtension.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.ayumi.penworld
+          - group.com.daso.penworld
     info:
       path: WidgetExtension/Info.plist
       properties:
@@ -211,7 +211,7 @@ targets:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.ayumi.penworld.widget
+        PRODUCT_BUNDLE_IDENTIFIER: com.daso.penworld.widget
         PRODUCT_NAME: PENWorldWidgetExtension
         CODE_SIGN_ENTITLEMENTS: WidgetExtension/Entitlements/PENWorldWidgetExtension.entitlements
         SKIP_INSTALL: YES

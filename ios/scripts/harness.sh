@@ -8,7 +8,7 @@ cd "$ROOT_DIR"
 
 PROJECT_NAME="PENWorld"
 SCHEME="PENWorld"
-BUNDLE_ID="com.ayumi.penworld"
+BUNDLE_ID="com.daso.penworld"
 DERIVED_DATA="${DERIVED_DATA:-$ROOT_DIR/DerivedData}"
 ARTIFACTS_DIR="$ROOT_DIR/.harness-artifacts"
 SIMULATOR_NAME="${SIMULATOR_NAME:-iPhone 17 Pro}"

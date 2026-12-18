@@ -32,7 +32,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.ayumi.penworld</string>
+			<string>com.daso.penworld</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>penworld</string>

@@ -1,7 +1,7 @@
 import Foundation
 
 public enum PulsarConstants {
-    public static let appGroupID = "group.com.ayumi.penworld"
+    public static let appGroupID = "group.com.daso.penworld"
     public static let widgetKind = "PulsarDioramaWidget"
     public static let snapshotFileName = "pulsar-widget-snapshot.json"
     public static let careStateFileName = "pulsar-pet-care.json"
