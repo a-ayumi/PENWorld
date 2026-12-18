@@ -1318,10 +1318,13 @@ export function buildStructModel(kind: StructKind, ctx: ModelCtx, len = 3, era: 
   return g
 }
 
-/** 建設中の足場：杭・横木・ななめの木・資材の山・旗。進み具合 p（0〜1）で高くなる */
+/** 建設中の 3 段階表現：地ならし(p<0.25) → 足場(0.25<=p<0.55) → 骨組み(0.55<=p<1) */
 export function buildScaffold(kind: StructKind, ctx: ModelCtx, p: number, len = 3): THREE.Group {
   const g = new THREE.Group()
   const wood = ctx.lam(ctx.style.wall, ctx.bark)
+  const ropeMat = ctx.lam('#d8c49a')
+  const dirtMat = ctx.lam('#8c7450')
+  const stoneMat = ctx.lam(ctx.style.stone, ctx.rock)
   if (kind === 'bridge') {
     for (const x of [-len / 2, len / 2])
       for (const z of [-0.55, 0.55]) g.add(cyl(0.03, 0.04, 0.5, 5, wood, x, 0.25, z))
@@ -1330,19 +1333,8 @@ export function buildScaffold(kind: StructKind, ctx: ModelCtx, p: number, len = 
   const spec = STRUCTS[kind]
   const w = spec.foot ? spec.foot * 0.9 + 0.2 : Math.max(0.8, spec.r + 0.35)
   const d = w * 0.8
-  // 足場は 中の 箱ごと 1.5 倍に なるので、高さは 元の 大きさで 数える
-  const H = Math.max(0.55, (STRUCT_H[kind][2] / (STRUCT_SCALED(kind) ? BUILD_SCALE : 1)) * 0.85 * (0.3 + 0.7 * p) + 0.25)
-  for (const [x, z] of [[-w, -d], [w, -d], [-w, d], [w, d]]) g.add(box(0.05, H, 0.05, wood, x, H / 2, z))
-  const levels = H > 1.2 ? [0.4, 0.78] : [0.55]
-  for (const k of levels) {
-    for (const z of [-d, d]) g.add(box(w * 2, 0.04, 0.04, wood, 0, H * k, z))
-    for (const x of [-w, w]) g.add(box(0.04, 0.04, d * 2, wood, x, H * k, 0))
-  }
-  // 正面のななめの木
-  const brace = box(0.035, Math.hypot(w * 2, H * 0.4), 0.035, wood, 0, H * 0.2, d)
-  brace.rotation.z = -Math.atan2(w * 2, H * 0.4)
-  g.add(brace)
-  // 資材の山（木 3 本と石 2 こ）
+
+  // 共通：資材の山（木 3 本と石 2 こ）
   const bx = w * 0.55
   const bz = d + 0.5
   for (let i = 0; i < 3; i++) {
@@ -1350,8 +1342,54 @@ export function buildScaffold(kind: StructKind, ctx: ModelCtx, p: number, len = 
     lg.rotation.z = Math.PI / 2
     g.add(lg)
   }
-  for (let i = 0; i < 2; i++) g.add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), ctx.lam(ctx.style.stone, ctx.rock)).translateX(bx - 0.4 - i * 0.2).translateY(0.1).translateZ(bz))
-  // てっぺんの小さな旗
+  for (let i = 0; i < 2; i++) g.add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), stoneMat).translateX(bx - 0.4 - i * 0.2).translateY(0.1).translateZ(bz))
+
+  // Stage 0: 地ならし（整地パッド＋四隅の杭＋測量なわ）
+  if (p < 0.25) {
+    g.add(box(w * 2.05, 0.05, d * 2.05, dirtMat, 0, 0.025, 0))
+    for (const [x, z] of [[-w, -d], [w, -d], [-w, d], [w, d]]) g.add(cyl(0.035, 0.045, 0.42, 5, wood, x, 0.21, z))
+    for (const z of [-d, d]) g.add(box(w * 2, 0.025, 0.025, ropeMat, 0, 0.34, z))
+    for (const x of [-w, w]) g.add(box(0.025, 0.025, d * 2, ropeMat, x, 0.34, 0))
+    return g
+  }
+
+  // Stage 1: 足場（石の土台＋木組み足場＋作業板＋滑車クレーン）
+  // Stage 2: 骨組み（さらに棟木・垂木の骨組み＋上段足場＋旗）
+  const H = Math.max(0.65, (STRUCT_H[kind][2] / (STRUCT_SCALED(kind) ? BUILD_SCALE : 1)) * 0.85 * (0.35 + 0.65 * p) + 0.25)
+  g.add(box(w * 1.92, 0.18, d * 1.92, stoneMat, 0, 0.09, 0))
+  for (const [x, z] of [[-w, -d], [w, -d], [-w, d], [w, d]]) g.add(box(0.055, H, 0.055, wood, x, H / 2, z))
+  const levels = p >= 0.55 || H > 1.2 ? [0.42, 0.82] : [0.55]
+  for (const k of levels) {
+    for (const z of [-d, d]) g.add(box(w * 2, 0.045, 0.045, wood, 0, H * k, z))
+    for (const x of [-w, w]) g.add(box(0.045, 0.045, d * 2, wood, x, H * k, 0))
+  }
+  // 作業足場板（正面）
+  g.add(box(w * 1.85, 0.035, 0.22, ctx.lam('#b99768', ctx.bark), 0, H * levels[0] + 0.03, d + 0.08))
+  // 正面のななめの筋交い
+  const brace = box(0.038, Math.hypot(w * 2, H * 0.42), 0.038, wood, 0, H * 0.22, d)
+  brace.rotation.z = -Math.atan2(w * 2, H * 0.42)
+  g.add(brace)
+
+  if (p < 0.55) {
+    // 簡易クレーン（滑車柱＋吊りロープ）
+    g.add(box(0.06, H + 0.45, 0.06, wood, w * 0.65, (H + 0.45) / 2, -d * 0.6))
+    g.add(box(0.75, 0.05, 0.05, wood, w * 0.3, H + 0.4, -d * 0.6))
+    g.add(box(0.02, 0.45, 0.02, ropeMat, w * 0.0, H + 0.18, -d * 0.6))
+  } else {
+    // Stage 2: 骨組み（屋根の棟木＆垂木フレーム）
+    const ridgeY = H + 0.35
+    g.add(box(w * 1.7, 0.06, 0.06, wood, 0, ridgeY, 0))
+    for (const x of [-w * 0.75, 0, w * 0.75]) {
+      for (const s of [-1, 1]) {
+        const rafterLen = Math.hypot(d, 0.38)
+        const raf = box(0.045, 0.045, rafterLen, wood, x, H + 0.18, s * d * 0.48)
+        raf.rotation.x = s * Math.atan2(0.38, d)
+        g.add(raf)
+      }
+    }
+  }
+
+  // てっぺんの小さな建設旗
   const pv = new THREE.Group()
   pv.name = 'flag'
   pv.position.set(-w, H, -d)

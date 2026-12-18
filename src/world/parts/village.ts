@@ -513,7 +513,10 @@ export function mountHouse(this: World, h: House) {
   const stone = this.lam(st.stone, { map: this.rock() })
   const wood = this.lam(st.wall, { map: this.bark() })
   if (h.level === 0) {
-    // 建てる場所の目印：杭と なわ、運びこまれた資材の山
+    // Stage 0（地ならし）：整地パッド・杭となわ・運びこまれた資材の山
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.05, 1.35), this.lam('#8c7450'))
+    pad.position.y = 0.025
+    inner.add(pad)
     for (const [x, z] of [[-0.7, -0.6], [0.7, -0.6], [-0.7, 0.6], [0.7, 0.6]]) {
       const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.4, 5), wood)
       stake.position.set(x, 0.2, z)
@@ -531,9 +534,20 @@ export function mountHouse(this: World, h: House) {
     }
   }
   if (h.level === 1) {
+    // Stage 1（足場）：石の土台＋四隅の木組み足場＋横木
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.22, 1.3), stone)
     base.position.y = 0.11
     inner.add(base)
+    for (const [x, z] of [[-0.82, -0.72], [0.82, -0.72], [-0.82, 0.72], [0.82, 0.72]]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.05, 0.05), wood)
+      post.position.set(x, 0.52, z)
+      inner.add(post)
+    }
+    for (const z of [-0.72, 0.72]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.04, 0.04), wood)
+      rail.position.set(0, 0.78, z)
+      inner.add(rail)
+    }
   }
   const wins: THREE.Mesh[] = []
   if (h.level >= 2) {
@@ -814,8 +828,12 @@ export function mountStruct(this: World, b: Struct) {
   g.add(inner)
   inner.add(model)
   if (p < 1) {
-    // 建設中：低く育っていく + 足場（杭・横木・資材の山・旗）
-    model.scale.y = 0.3 + 0.7 * p
+    // 建築 4 段階：地ならし(p<0.25) → 足場(p<0.55) → 骨組み(p<1) → 完成
+    if (p < 0.55) {
+      model.visible = false
+    } else {
+      model.scale.y = 0.52 + 0.48 * ((p - 0.55) / 0.45)
+    }
     inner.add(buildScaffold(b.kind, ctx, p, b.len || 3))
   } else if (b.remodel && b.remodel > 0) {
     // 時代アップの 建てかえ中：まわりに 足場を 立てて 改装の 経過を 見せる
@@ -1386,12 +1404,34 @@ export function mountKeep(this: World) {
 /** 中心の 建物を 1 つ 置く（味方・敵 共通） */
 export function mountKeepAt(this: World, st: { x: number; z: number }, era: Era, rooms = 0) {
   const ctx = this.eraCtx()
-  // 部屋が ふえると 城が 大きく なる：天守 + まわりの はなれの 棟（部屋 2 つで 1 棟・8 棟まで）+ 5 部屋ごとに すみの 塔
+  // 部屋が ふえると 城が 大きく なる：天守拡張 + まわりの はなれの 棟 + すみの 塔 + 正面見張り台＆門番
   const raw = new THREE.Group()
+  const keepScale = 1 + Math.min(rooms, 20) * 0.022
   const keep = eraKeep(era, ctx, 0)
-  keep.scale.setScalar(1 + Math.min(rooms, 16) * 0.012)
+  keep.scale.setScalar(keepScale)
   raw.add(keep)
   const core = keepRadius(era, 0) / BUILD_SCALE
+
+  // 部屋 6 以上：天守の上に「展望天守尖塔＋黄金の旗」を増築して成長を実感させる
+  if (rooms >= 6) {
+    const upperY = 2.65 * keepScale
+    const spireMat = ctx.lam('#5f6c7b')
+    const goldMat = ctx.lam('#d9b148')
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.82, 0.92), spireMat)
+    upper.position.set(0, upperY + 0.41, 0)
+    raw.add(upper)
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.84, 0.78, 4), ctx.lam('#8e3d32'))
+    roof.rotation.y = Math.PI / 4
+    roof.position.set(0, upperY + 1.18, 0)
+    raw.add(roof)
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.65, 5), goldMat)
+    pole.position.set(0, upperY + 1.75, 0)
+    raw.add(pole)
+    const banner = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.03), ctx.basic('#ffd24d'))
+    banner.position.set(0.22, upperY + 1.94, 0)
+    raw.add(banner)
+  }
+
   const wings = Math.min(8, Math.floor(rooms / 2))
   // 正面（門の 向き = +z の 前）は あけて、うしろと 横に ならべる
   const slots = [Math.PI, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 0.5, Math.PI * 1.5, Math.PI * 0.3, Math.PI * 1.7, Math.PI * 0.12]
@@ -1410,6 +1450,57 @@ export function mountKeepAt(this: World, st: { x: number; z: number }, era: Era,
     t.scale.setScalar(0.8)
     t.position.set(Math.sin(a) * (core + 1.7), 0, Math.cos(a) * (core + 1.7))
     raw.add(t)
+  }
+
+  // 正面見張り台（部屋 10 以上で城門両脇に双子の見張り台＋かがり火）
+  if (rooms >= 10) {
+    const gateZ = core + 1.45
+    for (const sx of [-1.25, 1.25]) {
+      const wt = eraTower(era, ctx, 0, sx < 0 ? 71 : 73)
+      wt.scale.setScalar(0.68)
+      wt.position.set(sx, 0, gateZ)
+      raw.add(wt)
+      const fire = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), ctx.basic('#ffb84d'))
+      fire.position.set(sx, 2.05, gateZ + 0.25)
+      raw.add(fire)
+    }
+  }
+
+  // 門番（部屋 2 以上で正面入口の両脇に鎧の門番＋槍・盾、部屋 4 以上で門アーチ追加）
+  if (rooms >= 2) {
+    const gateZ = core + 0.92
+    const armorMat = ctx.lam('#506173')
+    const helmMat = ctx.lam('#c9a23f')
+    const spearMat = ctx.lam('#5c4128')
+    const bladeMat = ctx.lam('#d8e2ec')
+    for (const sx of [-0.68, 0.68]) {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.18), armorMat)
+      body.position.set(sx, 0.24, gateZ)
+      raw.add(body)
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), helmMat)
+      head.position.set(sx, 0.5, gateZ)
+      raw.add(head)
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.03), ctx.basic('#7ef5ff'))
+      visor.position.set(sx, 0.51, gateZ + 0.1)
+      raw.add(visor)
+      const shield = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.28, 0.05), ctx.lam('#8e3d32'))
+      shield.position.set(sx * 0.82, 0.26, gateZ + 0.12)
+      raw.add(shield)
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.92, 5), spearMat)
+      shaft.position.set(sx * 1.18, 0.46, gateZ + 0.04)
+      raw.add(shaft)
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.18, 4), bladeMat)
+      tip.position.set(sx * 1.18, 0.98, gateZ + 0.04)
+      raw.add(tip)
+    }
+    if (rooms >= 4) {
+      const arch = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.18, 0.24), ctx.lam('#68737f'))
+      arch.position.set(0, 1.08, gateZ - 0.1)
+      raw.add(arch)
+      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.06), ctx.basic('#ffd24d'))
+      crest.position.set(0, 1.08, gateZ + 0.04)
+      raw.add(crest)
+    }
   }
   raw.scale.setScalar(BUILD_SCALE)
   const g = mergeStatic(raw)
