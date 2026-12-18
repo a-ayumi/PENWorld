@@ -54,10 +54,10 @@ export class TravelerHero {
     })
     this.sprite = new THREE.Sprite(mat)
     this.sprite.center.set(0.5, 0.04)
-    this.sprite.scale.set(2.15, 2.15, 1)
+    this.sprite.scale.set(0.75, 0.75, 1)
     this.group.add(this.sprite)
 
-    const shadowGeo = new THREE.CircleGeometry(0.46, 12)
+    const shadowGeo = new THREE.CircleGeometry(0.24, 12)
     shadowGeo.rotateX(-Math.PI / 2)
     this.shadow = new THREE.Mesh(
       shadowGeo,

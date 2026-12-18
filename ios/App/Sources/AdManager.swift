@@ -92,6 +92,11 @@ struct AdBannerSlotView: View {
         func makeUIView(context: Context) -> BannerView {
             let banner = BannerView(adSize: AdSizeBanner)
             banner.adUnitID = unitID
+            banner.rootViewController = UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .flatMap(\.windows)
+                .first(where: \.isKeyWindow)?
+                .rootViewController
             banner.load(Request())
             return banner
         }
