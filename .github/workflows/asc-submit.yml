@@ -1,0 +1,165 @@
+name: App Store Connect Build Swap & Submit
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: "App Store Connect App Apple ID"
+        type: string
+        default: "6849202466"
+      build_number:
+        description: "Target build number (e.g. 2). Leave empty for latest VALID build."
+        type: string
+        default: ""
+      submit:
+        description: "Submit to App Review after attaching build"
+        type: boolean
+        default: true
+
+jobs:
+  submit:
+    name: Attach Build & Submit via ASC API
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Python JWT dependencies
+        run: python3 -m pip install --quiet "PyJWT[crypto]" requests
+
+      - name: Attach Build & Submit to App Review
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          APP_ID: ${{ inputs.app_id }}
+          TARGET_BUILD: ${{ inputs.build_number }}
+          DO_SUBMIT: ${{ inputs.submit }}
+        run: |
+          python3 - <<'PY'
+          import os, sys, time, json, jwt, requests
+
+          key_id = os.environ["ASC_KEY_ID"].strip()
+          issuer_id = os.environ["ASC_ISSUER_ID"].strip()
+          private_key = os.environ["ASC_PRIVATE_KEY"].strip()
+          app_id = os.environ["APP_ID"].strip()
+          target_build = os.environ.get("TARGET_BUILD", "").strip()
+          do_submit = os.environ.get("DO_SUBMIT", "true").lower() == "true"
+
+          now = int(time.time())
+          token = jwt.encode(
+              {"iss": issuer_id, "iat": now, "exp": now + 1100, "aud": "appstoreconnect-v1"},
+              private_key,
+              algorithm="ES256",
+              headers={"kid": key_id, "typ": "JWT"},
+          )
+          BASE = "https://api.appstoreconnect.apple.com/v1"
+          HDR = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+
+          def req(method, path, payload=None, ok_codes=(200, 201, 204)):
+              r = requests.request(method, BASE + path, headers=HDR, json=payload, timeout=30)
+              if r.status_code not in ok_codes:
+                  print(f"ERROR {method} {path} -> HTTP {r.status_code}")
+                  print(r.text[:2000])
+                  sys.exit(1)
+              return r.json() if r.text.strip() else {}
+
+          # 1. Inspect recent builds
+          builds = req("GET", f"/builds?filter[app]={app_id}&sort=-uploadedDate&limit=10").get("data", [])
+          print("Recent builds:")
+          for b in builds:
+              a = b["attributes"]
+              print(f"  id={b['id']} version={a.get('version')} state={a.get('processingState')} uploaded={a.get('uploadedDate')}")
+
+          chosen = None
+          for b in builds:
+              a = b["attributes"]
+              if target_build and str(a.get("version")) != target_build:
+                  continue
+              if a.get("processingState") == "VALID":
+                  chosen = b
+                  break
+          if not chosen:
+              print(f"No VALID build found matching target_build='{target_build}'. Wait a few minutes if still PROCESSING.")
+              sys.exit(1)
+          print(f"Selected build: version={chosen['attributes']['version']} id={chosen['id']}")
+
+          # 2. Find editable iOS App Store version
+          vers = req("GET", f"/apps/{app_id}/appStoreVersions?filter[platform]=IOS&limit=10").get("data", [])
+          print("App Store versions:")
+          for v in vers:
+              a = v["attributes"]
+              print(f"  id={v['id']} version={a.get('versionString')} state={a.get('appStoreState')}")
+
+          editable_states = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
+          ver = next((v for v in vers if v["attributes"].get("appStoreState") in editable_states), None)
+
+          # If currently WAITING_FOR_REVIEW, cancel active reviewSubmission first so we can swap build
+          if not ver:
+              subs = req("GET", f"/apps/{app_id}/reviewSubmissions?filter[platform]=IOS&limit=5").get("data", [])
+              for s in subs:
+                  st = s["attributes"].get("state")
+                  print(f"  existing reviewSubmission id={s['id']} state={st}")
+                  if st in {"WAITING_FOR_REVIEW", "IN_REVIEW", "UNRESOLVED_ISSUES", "READY_FOR_REVIEW"}:
+                      print(f"Canceling active reviewSubmission {s['id']} to allow build swap...")
+                      req("PATCH", f"/reviewSubmissions/{s['id']}", {
+                          "data": {"type": "reviewSubmissions", "id": s["id"], "attributes": {"canceled": True}}
+                      })
+                      time.sleep(3)
+              vers = req("GET", f"/apps/{app_id}/appStoreVersions?filter[platform]=IOS&limit=10").get("data", [])
+              ver = next((v for v in vers if v["attributes"].get("appStoreState") in editable_states), None)
+
+          if not ver:
+              print("No editable iOS App Store version found.")
+              sys.exit(1)
+
+          ver_id = ver["id"]
+          print(f"Target version: id={ver_id} version={ver['attributes']['versionString']} state={ver['attributes']['appStoreState']}")
+
+          # 3. Attach chosen build to version
+          req("PATCH", f"/appStoreVersions/{ver_id}/relationships/build", {
+              "data": {"type": "builds", "id": chosen["id"]}
+          })
+          print(f"Attached build {chosen['attributes']['version']} to version {ver['attributes']['versionString']}.")
+
+          if not do_submit:
+              print("submit=false; stopping after attaching build.")
+              sys.exit(0)
+
+          # 4. Reuse READY_FOR_REVIEW submission or create new reviewSubmission & submit
+          subs = req("GET", f"/apps/{app_id}/reviewSubmissions?filter[platform]=IOS&limit=5").get("data", [])
+          sub = next((s for s in subs if s["attributes"].get("state") in {"READY_FOR_REVIEW", "UNRESOLVED_ISSUES"}), None)
+          if not sub:
+              sub = req("POST", "/reviewSubmissions", {
+                  "data": {
+                      "type": "reviewSubmissions",
+                      "attributes": {"platform": "IOS"},
+                      "relationships": {"app": {"data": {"type": "apps", "id": app_id}}},
+                  }
+              })["data"]
+          sub_id = sub["id"]
+          print(f"Using reviewSubmission id={sub_id}")
+
+          items = req("GET", f"/reviewSubmissions/{sub_id}/items").get("data", [])
+          has_ver = any(
+              it.get("relationships", {}).get("appStoreVersion", {}).get("data", {}).get("id") == ver_id
+              for it in items
+          )
+          if not has_ver:
+              req("POST", "/reviewSubmissionItems", {
+                  "data": {
+                      "type": "reviewSubmissionItems",
+                      "relationships": {
+                          "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub_id}},
+                          "appStoreVersion": {"data": {"type": "appStoreVersions", "id": ver_id}},
+                      },
+                  }
+              })
+              print(f"Added version {ver_id} to reviewSubmission {sub_id}.")
+
+          res = req("PATCH", f"/reviewSubmissions/{sub_id}", {
+              "data": {
+                  "type": "reviewSubmissions",
+                  "id": sub_id,
+                  "attributes": {"submitted": True},
+              }
+          })
+          print("SUBMITTED SUCCESSFULLY! New submission state:", res.get("data", {}).get("attributes", {}).get("state"))
+          PY
