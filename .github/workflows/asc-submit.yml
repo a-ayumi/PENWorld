@@ -123,9 +123,17 @@ jobs:
               print("submit=false; stopping after attaching build.")
               sys.exit(0)
 
-          # 4. Reuse READY_FOR_REVIEW submission or create new reviewSubmission & submit
+          # 4. Cancel any UNRESOLVED_ISSUES submission, then reuse READY_FOR_REVIEW or create new & submit
           subs = req("GET", f"/apps/{app_id}/reviewSubmissions?filter[platform]=IOS&limit=5").get("data", [])
-          sub = next((s for s in subs if s["attributes"].get("state") in {"READY_FOR_REVIEW", "UNRESOLVED_ISSUES"}), None)
+          for s in subs:
+              if s["attributes"].get("state") == "UNRESOLVED_ISSUES":
+                  print(f"Canceling UNRESOLVED_ISSUES submission {s['id']}...")
+                  req("PATCH", f"/reviewSubmissions/{s['id']}", {
+                      "data": {"type": "reviewSubmissions", "id": s["id"], "attributes": {"canceled": True}}
+                  })
+                  time.sleep(2)
+          subs = req("GET", f"/apps/{app_id}/reviewSubmissions?filter[platform]=IOS&limit=5").get("data", [])
+          sub = next((s for s in subs if s["attributes"].get("state") == "READY_FOR_REVIEW"), None)
           if not sub:
               sub = req("POST", "/reviewSubmissions", {
                   "data": {
