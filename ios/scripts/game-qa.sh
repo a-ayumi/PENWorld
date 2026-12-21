@@ -90,6 +90,22 @@ else
   ok "Apple DEVELOPMENT_TEAM 設定済み"
 fi
 
+if python3 -c '
+import struct, glob, sys
+files = glob.glob("'"$IOS_DIR"'/WidgetExtension/Resources/*.ttf")
+if not files: sys.exit(1)
+for p in files:
+    d = open(p, "rb").read()
+    n = struct.unpack(">H", d[4:6])[0]
+    ts = {struct.unpack(">4sIII", d[12+i*16:28+i*16])[0]: struct.unpack(">4sIII", d[12+i*16:28+i*16])[3] for i in range(n)}
+    if ts.get(b"post", 0) < 32 or ts.get(b"OS/2", 0) < 96:
+        sys.exit(2)
+' 2>/dev/null; then
+  ok "カスタム sbix フォント全件 OpenType テーブル検証済み (post>=32B, OS/2>=96B)"
+else
+  fail "カスタム TTF フォントの post/OS/2 テーブルが不正です（ITMS-90853 原因）"
+fi
+
 echo ""
 echo "4. Typography Mojibake & Accessibility Audit"
 if grep -rnE "⚡|✨|🍙|💩|⟲|⟳" "$IOS_DIR/WidgetExtension/Sources" "$IOS_DIR/App/Sources" "$ROOT_DIR/index.html" >/dev/null 2>&1; then
