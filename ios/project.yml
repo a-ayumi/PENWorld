@@ -59,7 +59,7 @@ targets:
       properties:
         CFBundleDisplayName: PULSAR
         CFBundleShortVersionString: "1.0.0"
-        CFBundleVersion: "2"
+        CFBundleVersion: "3"
         ITSAppUsesNonExemptEncryption: false
         NSUserTrackingUsageDescription: "お客様の関心に合わせた広告を表示するために使用します。"
         GADApplicationIdentifier: ca-app-pub-7161014104627069~5553607670
@@ -90,7 +90,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: App/Entitlements/PENWorld.entitlements
         MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: "2"
+        CURRENT_PROJECT_VERSION: "3"
         OTHER_LDFLAGS:
           - "$(inherited)"
           - "-ObjC"
@@ -172,7 +172,7 @@ targets:
       properties:
         CFBundleDisplayName: PULSAR Widget
         CFBundleShortVersionString: "1.0.0"
-        CFBundleVersion: "2"
+        CFBundleVersion: "3"
         ITSAppUsesNonExemptEncryption: false
         UIAppFonts:
           - PulsarWalkEgg.ttf
@@ -220,7 +220,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: WidgetExtension/Entitlements/PENWorldWidgetExtension.entitlements
         SKIP_INSTALL: YES
         MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: "2"
+        CURRENT_PROJECT_VERSION: "3"
     dependencies:
       - package: PENWorldCore
         product: PENWorldCore
