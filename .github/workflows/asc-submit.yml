@@ -19,6 +19,10 @@ on:
         description: "Read-only status check (no changes or cancellations)"
         type: boolean
         default: false
+      set_advertising:
+        description: "Set Age Rating 'advertising' descriptor to true before submitting"
+        type: boolean
+        default: false
 
 jobs:
   submit:
@@ -37,6 +41,7 @@ jobs:
           TARGET_BUILD: ${{ inputs.build_number }}
           DO_SUBMIT: ${{ inputs.submit }}
           CHECK_ONLY: ${{ inputs.check_only }}
+          SET_ADVERTISING: ${{ inputs.set_advertising }}
         run: |
           python3 - <<'PY'
           import os, sys, time, json, jwt, requests
@@ -48,6 +53,7 @@ jobs:
           target_build = os.environ.get("TARGET_BUILD", "").strip()
           do_submit = os.environ.get("DO_SUBMIT", "true").lower() == "true"
           check_only = os.environ.get("CHECK_ONLY", "false").lower() == "true"
+          set_advertising = os.environ.get("SET_ADVERTISING", "false").lower() == "true"
 
           now = int(time.time())
           token = jwt.encode(
@@ -133,11 +139,39 @@ jobs:
           })
           print(f"Attached build {chosen['attributes']['version']} to version {ver['attributes']['versionString']}.")
 
+          # 3.5 Optional: update Age Rating Declaration (advertising = True)
+          if set_advertising:
+              infos = req("GET", f"/apps/{app_id}/appInfos?limit=5").get("data", [])
+              decl = None
+              for info in infos:
+                  st = info["attributes"].get("appStoreState")
+                  print(f"  appInfo id={info['id']} state={st}")
+                  r = requests.get(f"{BASE}/appInfos/{info['id']}/ageRatingDeclaration", headers=HDR, timeout=30)
+                  if r.status_code == 200 and r.json().get("data"):
+                      decl = r.json()["data"]
+                      break
+              if not decl:
+                  r = requests.get(f"{BASE}/appStoreVersions/{ver_id}/ageRatingDeclaration", headers=HDR, timeout=30)
+                  if r.status_code == 200 and r.json().get("data"):
+                      decl = r.json()["data"]
+              if not decl:
+                  print("ERROR: Could not locate ageRatingDeclaration.")
+                  sys.exit(1)
+              print("Current ageRatingDeclaration:", json.dumps(decl["attributes"], ensure_ascii=False))
+              req("PATCH", f"/ageRatingDeclarations/{decl['id']}", {
+                  "data": {
+                      "type": "ageRatingDeclarations",
+                      "id": decl["id"],
+                      "attributes": {"advertising": True},
+                  }
+              })
+              print(f"Updated ageRatingDeclaration {decl['id']}: advertising=True.")
+
           if not do_submit:
               print("submit=false; stopping after attaching build.")
               sys.exit(0)
 
-          # 4. Cancel any UNRESOLVED_ISSUES submission, then reuse READY_FOR_REVIEW or create new & submit
+          # 4. Cancel any UNRESOLVED_ISSUES submission and wait until Apple releases the version
           subs = req("GET", f"/apps/{app_id}/reviewSubmissions?filter[platform]=IOS&limit=5").get("data", [])
           for s in subs:
               if s["attributes"].get("state") == "UNRESOLVED_ISSUES":
@@ -145,7 +179,12 @@ jobs:
                   req("PATCH", f"/reviewSubmissions/{s['id']}", {
                       "data": {"type": "reviewSubmissions", "id": s["id"], "attributes": {"canceled": True}}
                   })
-                  time.sleep(2)
+                  for _ in range(12):
+                      time.sleep(2)
+                      cur = req("GET", f"/reviewSubmissions/{s['id']}").get("data", {}).get("attributes", {}).get("state")
+                      print(f"  cancel state={cur}")
+                      if cur in {"COMPLETE", "CANCELED"}:
+                          break
           subs = req("GET", f"/apps/{app_id}/reviewSubmissions?filter[platform]=IOS&limit=5").get("data", [])
           sub = next((s for s in subs if s["attributes"].get("state") == "READY_FOR_REVIEW"), None)
           if not sub:
