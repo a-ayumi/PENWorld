@@ -23,6 +23,10 @@ on:
         description: "Set Age Rating 'advertising' descriptor to true before submitting"
         type: boolean
         default: false
+      disable_xcode_cloud:
+        description: "Disable all Xcode Cloud workflows for this app and exit"
+        type: boolean
+        default: false
 
 jobs:
   submit:
@@ -42,6 +46,7 @@ jobs:
           DO_SUBMIT: ${{ inputs.submit }}
           CHECK_ONLY: ${{ inputs.check_only }}
           SET_ADVERTISING: ${{ inputs.set_advertising }}
+          DISABLE_XC_CLOUD: ${{ inputs.disable_xcode_cloud }}
         run: |
           python3 - <<'PY'
           import os, sys, time, json, jwt, requests
@@ -54,6 +59,7 @@ jobs:
           do_submit = os.environ.get("DO_SUBMIT", "true").lower() == "true"
           check_only = os.environ.get("CHECK_ONLY", "false").lower() == "true"
           set_advertising = os.environ.get("SET_ADVERTISING", "false").lower() == "true"
+          disable_xc_cloud = os.environ.get("DISABLE_XC_CLOUD", "false").lower() == "true"
 
           now = int(time.time())
           token = jwt.encode(
@@ -72,6 +78,25 @@ jobs:
                   print(r.text[:2000])
                   sys.exit(1)
               return r.json() if r.text.strip() else {}
+
+          if disable_xc_cloud:
+              r = requests.get(f"{BASE}/apps/{app_id}/ciProduct", headers=HDR, timeout=30)
+              if r.status_code != 200 or not r.json().get("data"):
+                  print("No Xcode Cloud ciProduct found for this app.")
+                  sys.exit(0)
+              prod = r.json()["data"]
+              print(f"Found ciProduct id={prod['id']} name={prod['attributes'].get('name')}")
+              wfs = req("GET", f"/ciProducts/{prod['id']}/workflows?limit=20").get("data", [])
+              for wf in wfs:
+                  wa = wf["attributes"]
+                  print(f"  workflow id={wf['id']} name={wa.get('name')} isEnabled={wa.get('isEnabled')}")
+                  if wa.get("isEnabled"):
+                      req("PATCH", f"/ciWorkflows/{wf['id']}", {
+                          "data": {"type": "ciWorkflows", "id": wf["id"], "attributes": {"isEnabled": False}}
+                      })
+                      print(f"  -> Disabled workflow {wf['id']}")
+              print("Xcode Cloud workflows disabled successfully.")
+              sys.exit(0)
 
           # 1. Inspect recent builds
           builds = req("GET", f"/builds?filter[app]={app_id}&sort=-uploadedDate&limit=10").get("data", [])
