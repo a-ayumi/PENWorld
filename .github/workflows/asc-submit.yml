@@ -15,6 +15,10 @@ on:
         description: "Submit to App Review after attaching build"
         type: boolean
         default: true
+      check_only:
+        description: "Read-only status check (no changes or cancellations)"
+        type: boolean
+        default: false
 
 jobs:
   submit:
@@ -32,6 +36,7 @@ jobs:
           APP_ID: ${{ inputs.app_id }}
           TARGET_BUILD: ${{ inputs.build_number }}
           DO_SUBMIT: ${{ inputs.submit }}
+          CHECK_ONLY: ${{ inputs.check_only }}
         run: |
           python3 - <<'PY'
           import os, sys, time, json, jwt, requests
@@ -42,6 +47,7 @@ jobs:
           app_id = os.environ["APP_ID"].strip()
           target_build = os.environ.get("TARGET_BUILD", "").strip()
           do_submit = os.environ.get("DO_SUBMIT", "true").lower() == "true"
+          check_only = os.environ.get("CHECK_ONLY", "false").lower() == "true"
 
           now = int(time.time())
           token = jwt.encode(
@@ -87,6 +93,14 @@ jobs:
           for v in vers:
               a = v["attributes"]
               print(f"  id={v['id']} version={a.get('versionString')} state={a.get('appStoreState')}")
+
+          if check_only:
+              subs = req("GET", f"/apps/{app_id}/reviewSubmissions?filter[platform]=IOS&limit=5").get("data", [])
+              print("Review submissions:")
+              for s in subs:
+                  a = s["attributes"]
+                  print(f"  id={s['id']} state={a.get('state')} submittedDate={a.get('submittedDate')}")
+              sys.exit(0)
 
           editable_states = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
           ver = next((v for v in vers if v["attributes"].get("appStoreState") in editable_states), None)
