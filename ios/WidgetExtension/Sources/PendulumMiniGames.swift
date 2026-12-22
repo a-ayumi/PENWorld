@@ -83,8 +83,8 @@ struct PendulumStatusOverlay: View {
                 .background(PendulumTheme.lcdInk)
 
             HStack(spacing: 8) {
-                Text("PWR:\(care.power)")
-                Text("CARE:\(care.careCount)")
+                Text(care.powerProgressText)
+                Text("F:\(care.feedCount) T:\(care.trainCount)")
             }
             .font(.system(size: compact ? 8.5 : 10, weight: .bold, design: .monospaced))
             .foregroundStyle(PendulumTheme.lcdInk)

@@ -162,12 +162,7 @@ struct PulsarDioramaProvider: AppIntentTimelineProvider {
         let colorMode = configuration.colorMode.resolved(fallback: baseCare.colorMode)
 
         guard let snapshot else {
-            let entry = PulsarDioramaEntry(
-                date: now, snapshot: nil, scene: nil, care: baseCare.aged(to: now),
-                walkStep: baseCare.walkStep, skin: skin, monster: monster, colorMode: colorMode
-            )
-            let next = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
-            return Timeline(entries: [entry], policy: .after(next))
+            return standaloneTimeline(now: now, baseCare: baseCare, skin: skin, monster: monster, colorMode: colorMode)
         }
 
         var entries: [PulsarDioramaEntry] = []
@@ -205,6 +200,29 @@ struct PulsarDioramaProvider: AppIntentTimelineProvider {
 
         return Timeline(entries: entries, policy: .atEnd)
     }
+
+    private func standaloneTimeline(
+        now: Date,
+        baseCare: PulsarPetCareState,
+        skin: PendulumShellSkin,
+        monster: PulsarEvolutionStage,
+        colorMode: PendulumLCDColorMode
+    ) -> Timeline<PulsarDioramaEntry> {
+        let entries = (0 ..< 12).map { step -> PulsarDioramaEntry in
+            let entryDate = now.addingTimeInterval(Double(step) * 5 * 60)
+            return PulsarDioramaEntry(
+                date: entryDate,
+                snapshot: nil,
+                scene: nil,
+                care: baseCare.aged(to: entryDate),
+                walkStep: baseCare.walkStep + step,
+                skin: skin,
+                monster: monster,
+                colorMode: colorMode
+            )
+        }
+        return Timeline(entries: entries, policy: .atEnd)
+    }
 }
 
 struct PulsarDioramaWidgetView: View {
@@ -218,17 +236,13 @@ struct PulsarDioramaWidgetView: View {
         ZStack {
             PendulumShellBackground(palette: palette)
 
-            if let snapshot = entry.snapshot, let scene = entry.scene {
-                switch family {
-                case .systemSmall:
-                    smallBody(snapshot: snapshot, scene: scene, palette: palette)
-                case .systemLarge:
-                    largeBody(snapshot: snapshot, scene: scene, palette: palette)
-                default:
-                    mediumBody(snapshot: snapshot, scene: scene, palette: palette)
-                }
-            } else {
-                emptyView
+            switch family {
+            case .systemSmall:
+                smallBody(snapshot: entry.snapshot, scene: entry.scene, palette: palette)
+            case .systemLarge:
+                largeBody(snapshot: entry.snapshot, scene: entry.scene, palette: palette)
+            default:
+                mediumBody(snapshot: entry.snapshot, scene: entry.scene, palette: palette)
             }
         }
         .widgetURL(PulsarConstants.deepLinkURL)
@@ -236,8 +250,8 @@ struct PulsarDioramaWidgetView: View {
     }
 
     private func lcdWindow(
-        snapshot: PulsarWidgetSnapshot,
-        scene: PulsarSimulatedScene,
+        snapshot: PulsarWidgetSnapshot?,
+        scene: PulsarSimulatedScene?,
         compact: Bool,
         palette: PendulumShellPalette
     ) -> some View {
@@ -256,58 +270,124 @@ struct PulsarDioramaWidgetView: View {
     }
 
     private func smallBody(
-        snapshot: PulsarWidgetSnapshot,
-        scene: PulsarSimulatedScene,
+        snapshot: PulsarWidgetSnapshot?,
+        scene: PulsarSimulatedScene?,
         palette: PendulumShellPalette
     ) -> some View {
-        VStack(spacing: 7) {
+        let thirdIcon: PixelIconKind = entry.care.needsClean ? .flush : .heart
+        return VStack(spacing: 4) {
             lcdWindow(snapshot: snapshot, scene: scene, compact: true, palette: palette)
 
-            HStack(spacing: 16) {
-                PendulumPhysicalButton(intent: PendulumSelectIntent(), actionLabel: "メニュー選択", size: 22, palette: palette)
-                PendulumPhysicalButton(intent: PendulumConfirmIntent(), actionLabel: "決定", size: 22, palette: palette)
-                PendulumPhysicalButton(intent: PendulumCancelIntent(), actionLabel: "もどる", size: 22, palette: palette)
+            HStack(spacing: 4) {
+                PendulumPhysicalButton(
+                    intent: FeedPetIntent(),
+                    actionLabel: "ごはん",
+                    icon: .meat,
+                    size: 26,
+                    palette: palette,
+                    highlight: entry.care.hunger <= 2
+                )
+                PendulumPhysicalButton(
+                    intent: TrainPetIntent(),
+                    actionLabel: "とっくん",
+                    icon: .dumbbell,
+                    size: 26,
+                    palette: palette,
+                    highlight: entry.care.slotPhase > 0
+                )
+                PendulumPhysicalButton(
+                    intent: CleanPetIntent(),
+                    actionLabel: "そうじ・ステータス",
+                    icon: thirdIcon,
+                    size: 26,
+                    palette: palette,
+                    highlight: entry.care.needsClean
+                )
             }
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 8)
     }
 
-    /// 本家ペンデュラム操作：上=メニュー選択 / 中=確定 / 下=戻る
+    /// 1タップ即実行の3連ボタン（上=ごはん / 中=スロット特訓 / 下=そうじ・ステータス）＋44pt当たり判定
     private func mediumBody(
-        snapshot: PulsarWidgetSnapshot,
-        scene: PulsarSimulatedScene,
+        snapshot: PulsarWidgetSnapshot?,
+        scene: PulsarSimulatedScene?,
         palette: PendulumShellPalette
     ) -> some View {
-        HStack(spacing: 12) {
+        let thirdIcon: PixelIconKind = entry.care.needsClean ? .flush : .heart
+        return HStack(spacing: 8) {
             lcdWindow(snapshot: snapshot, scene: scene, compact: false, palette: palette)
                 .frame(maxWidth: .infinity)
 
-            VStack(spacing: 11) {
-                PendulumPhysicalButton(intent: PendulumSelectIntent(), actionLabel: "メニュー選択", size: 26, palette: palette)
-                PendulumPhysicalButton(intent: PendulumConfirmIntent(), actionLabel: "決定", size: 26, palette: palette)
-                PendulumPhysicalButton(intent: PendulumCancelIntent(), actionLabel: "もどる", size: 26, palette: palette)
+            VStack(spacing: 2) {
+                PendulumPhysicalButton(
+                    intent: FeedPetIntent(),
+                    actionLabel: "ごはん",
+                    icon: .meat,
+                    size: 30,
+                    palette: palette,
+                    highlight: entry.care.hunger <= 2
+                )
+                PendulumPhysicalButton(
+                    intent: TrainPetIntent(),
+                    actionLabel: "とっくん",
+                    icon: .dumbbell,
+                    size: 30,
+                    palette: palette,
+                    highlight: entry.care.slotPhase > 0
+                )
+                PendulumPhysicalButton(
+                    intent: CleanPetIntent(),
+                    actionLabel: "そうじ・ステータス",
+                    icon: thirdIcon,
+                    size: 30,
+                    palette: palette,
+                    highlight: entry.care.needsClean
+                )
             }
-            .frame(width: 40)
+            .frame(width: 48)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
     }
 
     private func largeBody(
-        snapshot: PulsarWidgetSnapshot,
-        scene: PulsarSimulatedScene,
+        snapshot: PulsarWidgetSnapshot?,
+        scene: PulsarSimulatedScene?,
         palette: PendulumShellPalette
     ) -> some View {
-        VStack(spacing: 16) {
+        let thirdIcon: PixelIconKind = entry.care.needsClean ? .flush : .heart
+        return VStack(spacing: 14) {
             lcdWindow(snapshot: snapshot, scene: scene, compact: false, palette: palette)
                 .frame(maxWidth: .infinity)
                 .frame(height: 244)
 
-            HStack(spacing: 28) {
-                PendulumPhysicalButton(intent: PendulumSelectIntent(), actionLabel: "メニュー選択", size: 36, palette: palette)
-                PendulumPhysicalButton(intent: PendulumConfirmIntent(), actionLabel: "決定", size: 36, palette: palette)
-                PendulumPhysicalButton(intent: PendulumCancelIntent(), actionLabel: "もどる", size: 36, palette: palette)
+            HStack(spacing: 24) {
+                PendulumPhysicalButton(
+                    intent: FeedPetIntent(),
+                    actionLabel: "ごはん",
+                    icon: .meat,
+                    size: 38,
+                    palette: palette,
+                    highlight: entry.care.hunger <= 2
+                )
+                PendulumPhysicalButton(
+                    intent: TrainPetIntent(),
+                    actionLabel: "とっくん",
+                    icon: .dumbbell,
+                    size: 38,
+                    palette: palette,
+                    highlight: entry.care.slotPhase > 0
+                )
+                PendulumPhysicalButton(
+                    intent: CleanPetIntent(),
+                    actionLabel: "そうじ・ステータス",
+                    icon: thirdIcon,
+                    size: 38,
+                    palette: palette,
+                    highlight: entry.care.needsClean
+                )
             }
             .padding(.bottom, 4)
         }

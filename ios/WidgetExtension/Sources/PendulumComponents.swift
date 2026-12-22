@@ -41,12 +41,13 @@ struct PixelBitmapIcon: View {
     let kind: PixelIconKind
     let pixelSize: CGFloat
     let active: Bool
+    var inkColor: Color = PendulumTheme.lcdInk
 
     var body: some View {
         let rows = kind.rows
         let cols = rows.first?.count ?? 7
         Canvas { ctx, _ in
-            let color = PendulumTheme.lcdInk.opacity(active ? 0.92 : 0.20)
+            let color = inkColor.opacity(active ? 0.94 : 0.20)
             for (rowIdx, row) in rows.enumerated() {
                 for (colIdx, char) in row.enumerated() where char == "#" {
                     let rect = CGRect(
@@ -228,8 +229,8 @@ struct PendulumLCDBackgroundPattern: View {
 }
 
 struct PendulumLCDWindow: View {
-    let snapshot: PulsarWidgetSnapshot
-    let scene: PulsarSimulatedScene
+    let snapshot: PulsarWidgetSnapshot?
+    let scene: PulsarSimulatedScene?
     let care: PulsarPetCareState
     let walkStep: Int
     let entryDate: Date
@@ -267,6 +268,16 @@ struct PendulumLCDWindow: View {
                         .position(x: geo.size.width * 0.84, y: geo.size.height * 0.69)
                 }
 
+                if let feedback = care.activeFeedback(at: entryDate), care.slotPhase == 0, !care.showingStatus {
+                    Text(feedback)
+                        .font(.system(size: compact ? 8 : 9.5, weight: .black, design: .monospaced))
+                        .foregroundStyle(PendulumTheme.lcdLight)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(PendulumTheme.lcdInk.opacity(0.92))
+                        .position(x: geo.size.width * 0.5, y: compact ? 22 : 27)
+                }
+
                 if let frame = flushFrame {
                     PendulumFlushWaveOverlay(frameIndex: frame)
                 }
@@ -289,39 +300,18 @@ struct PendulumLCDWindow: View {
     }
 
     private var topIconBar: some View {
-        let px: CGFloat = compact ? 1.3 : 1.8
-        return HStack {
-            menuIconCell(kind: .heart, item: .status, px: px, active: care.selectedMenu == .status || care.showingStatus)
+        let px: CGFloat = compact ? 1.3 : 1.7
+        return HStack(spacing: 4) {
+            PixelBitmapIcon(kind: .meat, pixelSize: px, active: care.hunger <= 2 || care.lastAction == .feed)
             Spacer()
-            menuIconCell(kind: .meat, item: .feed, px: px, active: care.selectedMenu == .feed || care.lastAction == .feed)
+            PixelBitmapIcon(kind: .dumbbell, pixelSize: px, active: care.slotPhase > 0 || care.lastAction == .train)
             Spacer()
-            menuIconCell(
-                kind: .dumbbell,
-                item: .train,
-                px: px,
-                active: care.selectedMenu == .train || care.slotPhase > 0
-            )
+            PixelBitmapIcon(kind: .flush, pixelSize: px, active: care.needsClean)
             Spacer()
-            menuIconCell(
-                kind: .flush,
-                item: .clean,
-                px: px,
-                active: care.selectedMenu == .clean || care.needsClean
-            )
+            PixelBitmapIcon(kind: .heart, pixelSize: px, active: care.showingStatus || care.mood >= 4)
         }
         .padding(.horizontal, compact ? 7 : 12)
         .padding(.top, compact ? 4 : 6)
-    }
-
-    private func menuIconCell(kind: PixelIconKind, item: PendulumMenuItem, px: CGFloat, active: Bool) -> some View {
-        let isSelected = (care.selectedMenu == item)
-        return PixelBitmapIcon(kind: kind, pixelSize: px, active: active || isSelected)
-            .padding(.horizontal, 3)
-            .padding(.vertical, 2)
-            .overlay(
-                Rectangle()
-                    .stroke(PendulumTheme.lcdInk, lineWidth: isSelected ? 1.4 : 0)
-            )
     }
 
     private func walkingMonsterArea(size: CGSize, pose: PulsarWalkPose) -> some View {
@@ -365,7 +355,7 @@ struct PendulumLCDWindow: View {
                 PixelBitmapIcon(kind: .call, pixelSize: px, active: care.needsClean || care.hunger <= 1)
                 Spacer()
             }
-            Text("P:\(care.power)")
+            Text(compact ? "P:\(care.power)" : care.powerProgressText)
                 .font(.system(size: compact ? 8.5 : 10.5, weight: .black, design: .monospaced))
                 .foregroundStyle(PendulumTheme.lcdInk)
         }
@@ -450,12 +440,14 @@ struct PendulumCageFrame: View {
     }
 }
 
-/// 実機ペンデュラムと同じ単色マットラバーの物理ボタン（文字刻印なし・着せ替え連動）
+/// 1タップ即実行の物理ボタン（44pt当たり判定＋直感1-bitアイコン刻印で誤タップ防止）
 struct PendulumPhysicalButton<I: AppIntent>: View {
     let intent: I
     let actionLabel: String
+    let icon: PixelIconKind
     let size: CGFloat
     var palette: PendulumShellPalette = .forSkin(.steelBlue)
+    var highlight: Bool = false
 
     var body: some View {
         Button(intent: intent) {
@@ -463,7 +455,10 @@ struct PendulumPhysicalButton<I: AppIntent>: View {
                 Circle()
                     .fill(Color.black.opacity(0.55))
                     .frame(width: size + 6, height: size + 6)
-                    .overlay(Circle().stroke(palette.cageMetal.opacity(0.32), lineWidth: 0.9))
+                    .overlay(Circle().stroke(
+                        highlight ? Color(red: 0.96, green: 0.78, blue: 0.28) : palette.cageMetal.opacity(0.38),
+                        lineWidth: highlight ? 1.6 : 0.9
+                    ))
 
                 Circle()
                     .fill(
@@ -475,9 +470,18 @@ struct PendulumPhysicalButton<I: AppIntent>: View {
                     )
                     .frame(width: size, height: size)
                     .overlay(Circle().stroke(Color.black.opacity(0.78), lineWidth: 1.2))
-                    .overlay(Circle().stroke(Color.white.opacity(0.20), lineWidth: 0.8).padding(1.5))
+                    .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.8).padding(1.5))
                     .shadow(color: .black.opacity(0.5), radius: 1.5, x: 0, y: 1.5)
+
+                PixelBitmapIcon(
+                    kind: icon,
+                    pixelSize: size >= 34 ? 2.1 : (size >= 28 ? 1.7 : 1.4),
+                    active: true,
+                    inkColor: highlight ? Color(red: 1.0, green: 0.86, blue: 0.36) : Color(red: 0.94, green: 0.92, blue: 0.84)
+                )
             }
+            .frame(width: max(44, size + 10), height: max(40, size + 10))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(actionLabel)

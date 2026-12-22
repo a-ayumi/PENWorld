@@ -19,10 +19,28 @@ struct PulsarLiveActivityWidget: Widget {
                     walkingMonster(state: context.state, care: care, size: 52, travelWidth: 44)
                 }
                 Spacer()
-                HStack(spacing: 12) {
-                    PendulumPhysicalButton(intent: PendulumSelectIntent(), actionLabel: "メニュー選択", size: 26)
-                    PendulumPhysicalButton(intent: PendulumConfirmIntent(), actionLabel: "決定", size: 26)
-                    PendulumPhysicalButton(intent: PendulumCancelIntent(), actionLabel: "もどる", size: 26)
+                HStack(spacing: 8) {
+                    PendulumPhysicalButton(
+                        intent: FeedPetIntent(),
+                        actionLabel: "ごはん",
+                        icon: .meat,
+                        size: 28,
+                        highlight: care.hunger <= 2
+                    )
+                    PendulumPhysicalButton(
+                        intent: TrainPetIntent(),
+                        actionLabel: "とっくん",
+                        icon: .dumbbell,
+                        size: 28,
+                        highlight: care.slotPhase > 0
+                    )
+                    PendulumPhysicalButton(
+                        intent: CleanPetIntent(),
+                        actionLabel: "そうじ・ステータス",
+                        icon: care.needsClean ? .flush : .heart,
+                        size: 28,
+                        highlight: care.needsClean
+                    )
                 }
             }
             .padding(.horizontal, 16)
@@ -69,12 +87,30 @@ struct PulsarLiveActivityWidget: Widget {
                 }
 
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(spacing: 24) {
-                        PendulumPhysicalButton(intent: PendulumSelectIntent(), actionLabel: "メニュー選択", size: 26)
-                        PendulumPhysicalButton(intent: PendulumConfirmIntent(), actionLabel: "決定", size: 26)
-                        PendulumPhysicalButton(intent: PendulumCancelIntent(), actionLabel: "もどる", size: 26)
+                    HStack(spacing: 18) {
+                        PendulumPhysicalButton(
+                            intent: FeedPetIntent(),
+                            actionLabel: "ごはん",
+                            icon: .meat,
+                            size: 28,
+                            highlight: care.hunger <= 2
+                        )
+                        PendulumPhysicalButton(
+                            intent: TrainPetIntent(),
+                            actionLabel: "とっくん",
+                            icon: .dumbbell,
+                            size: 28,
+                            highlight: care.slotPhase > 0
+                        )
+                        PendulumPhysicalButton(
+                            intent: CleanPetIntent(),
+                            actionLabel: "そうじ・ステータス",
+                            icon: care.needsClean ? .flush : .heart,
+                            size: 28,
+                            highlight: care.needsClean
+                        )
                     }
-                    .padding(.top, 4)
+                    .padding(.top, 2)
                 }
             } compactLeading: {
                 // 左から顔出し→カメラ裏へ通り抜ける 1fps 同期アニメ

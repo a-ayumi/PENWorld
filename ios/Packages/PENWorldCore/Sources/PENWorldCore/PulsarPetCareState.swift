@@ -33,6 +33,10 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
     public var colorMode: PendulumLCDColorMode
     public var customMonster: PulsarEvolutionStage?
 
+    /// 1タップ操作の即時フィードバック表示（レトロ液晶トースト）
+    public var lastFeedbackText: String
+    public var feedbackAt: Date?
+
     public init(
         hunger: Int = 4,
         mood: Int = 4,
@@ -55,7 +59,9 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
         showingStatus: Bool = false,
         shellSkin: PendulumShellSkin = .steelBlue,
         colorMode: PendulumLCDColorMode = .color,
-        customMonster: PulsarEvolutionStage? = nil
+        customMonster: PulsarEvolutionStage? = nil,
+        lastFeedbackText: String = "",
+        feedbackAt: Date? = nil
     ) {
         self.hunger = hunger
         self.mood = mood
@@ -79,6 +85,8 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
         self.shellSkin = shellSkin
         self.colorMode = colorMode
         self.customMonster = customMonster
+        self.lastFeedbackText = lastFeedbackText
+        self.feedbackAt = feedbackAt
     }
 
     public init(from decoder: any Decoder) throws {
@@ -105,21 +113,8 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
         shellSkin = try container.decodeIfPresent(PendulumShellSkin.self, forKey: .shellSkin) ?? .steelBlue
         colorMode = try container.decodeIfPresent(PendulumLCDColorMode.self, forKey: .colorMode) ?? .color
         customMonster = try container.decodeIfPresent(PulsarEvolutionStage.self, forKey: .customMonster)
-    }
-
-    /// 育成進行またはカスタム指定に応じた表示モンスター
-    public var evolutionStage: PulsarEvolutionStage {
-        if let customMonster { return customMonster }
-        if power >= 30 {
-            return trainCount >= feedCount ? .championPower : .championGuard
-        }
-        if power >= 14 || careCount >= 4 {
-            return .rookie
-        }
-        if careCount >= 2 {
-            return .baby
-        }
-        return .rookie
+        lastFeedbackText = try container.decodeIfPresent(String.self, forKey: .lastFeedbackText) ?? ""
+        feedbackAt = try container.decodeIfPresent(Date.self, forKey: .feedbackAt)
     }
 
     public func aged(to now: Date) -> PulsarPetCareState {
@@ -198,6 +193,7 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
     }
 
     public mutating func apply(_ action: PulsarCareActionKind, now: Date = Date()) {
+        let beforeStage = evolutionStage
         let current = aged(to: now)
         hunger = current.hunger
         mood = current.mood
@@ -206,31 +202,64 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
 
         switch action {
         case .feed:
+            showingStatus = false
             slotPhase = 0
             slotResultLabel = ""
             hunger = min(5, hunger + 2)
             mood = min(5, mood + 1)
             feedCount += 1
+            if feedCount % 2 == 0 {
+                power = min(999, power + 1)
+            }
             lastActionMark = "♥"
             lastAction = .feed
+            lastFeedbackText = "FEED +2"
+            feedbackAt = now
             appendPending(.feed, at: now)
         case .train, .trainJackpot:
+            showingStatus = false
             applySlotStep(now: now)
         case .clean:
-            slotPhase = 0
-            slotResultLabel = ""
-            let wasDirty = needsClean
-            needsClean = false
-            flushTriggeredAt = now
-            mood = min(5, mood + (wasDirty ? 2 : 1))
-            lastActionMark = "♪"
-            lastAction = .clean
-            appendPending(.clean, at: now)
+            applyCleanAction(now: now)
         }
 
         careCount += 1
         walkStep += 1
         lastUpdatedAt = now
+
+        if evolutionStage != beforeStage {
+            lastFeedbackText = "EVOLVED!"
+            feedbackAt = now
+        }
+    }
+
+    private mutating func applyCleanAction(now: Date) {
+        if slotPhase > 0 {
+            slotPhase = 0
+            slotResultLabel = ""
+            lastFeedbackText = "CLOSE"
+            feedbackAt = now
+        } else if needsClean {
+            showingStatus = false
+            needsClean = false
+            flushTriggeredAt = now
+            mood = min(5, mood + 2)
+            power = min(999, power + 1)
+            lastActionMark = "♪"
+            lastAction = .clean
+            lastFeedbackText = "CLEAN +1"
+            feedbackAt = now
+            appendPending(.clean, at: now)
+        } else {
+            showingStatus.toggle()
+            flushTriggeredAt = now
+            mood = min(5, mood + 1)
+            lastActionMark = "♪"
+            lastAction = .clean
+            lastFeedbackText = showingStatus ? "STATUS" : "PET +1"
+            feedbackAt = now
+            appendPending(.clean, at: now)
+        }
     }
 
     private mutating func applySlotStep(now: Date) {
@@ -320,5 +349,49 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
     public var hungerHearts: String {
         let filled = max(0, min(5, hunger))
         return String(repeating: "♥", count: filled) + String(repeating: "♡", count: 5 - filled)
+    }
+}
+
+public extension PulsarPetCareState {
+    /// 育成進行またはカスタム指定に応じた表示モンスター（ウィジェット単体で究極体まで進化完結）
+    var evolutionStage: PulsarEvolutionStage {
+        if let customMonster { return customMonster }
+        if power >= 60 {
+            return trainCount >= feedCount ? .pixelDragon : .phantomGhost
+        }
+        if power >= 30 {
+            return trainCount >= feedCount ? .championPower : .championGuard
+        }
+        if power >= 14 || careCount >= 4 {
+            return .rookie
+        }
+        if careCount >= 1 {
+            return .baby
+        }
+        return .rookie
+    }
+
+    /// 次の進化に必要なパワー目標（究極体は nil）
+    var nextEvolutionPower: Int? {
+        if customMonster != nil { return nil }
+        if power < 14 { return 14 }
+        if power < 30 { return 30 }
+        if power < 60 { return 60 }
+        return nil
+    }
+
+    /// 液晶下部に表示する進化進捗テキスト
+    var powerProgressText: String {
+        if let target = nextEvolutionPower {
+            return "P:\(power)/\(target)"
+        }
+        return "P:\(power) MAX"
+    }
+
+    /// 直近の操作フィードバック（10秒間のみ液晶表示）
+    func activeFeedback(at now: Date) -> String? {
+        guard !lastFeedbackText.isEmpty, let at = feedbackAt, now.timeIntervalSince(at) >= 0,
+              now.timeIntervalSince(at) < 10 else { return nil }
+        return lastFeedbackText
     }
 }
