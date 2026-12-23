@@ -1168,6 +1168,15 @@ heroAct.addEventListener('click', (e) => {
   e.stopPropagation()
   world.hero.interact(world)
 })
+// ボタンの 文字：いま 押したら 何を するか
+setInterval(() => {
+  if (mode !== 'inside') return
+  const l = world.hero.target(world).label
+  if (heroAct.textContent !== l) {
+    heroAct.textContent = l
+    heroAct.setAttribute('aria-label', l)
+  }
+}, 200)
 document.getElementById('cam-follow')?.addEventListener('click', () => {
   world.heroFollow = false
 })

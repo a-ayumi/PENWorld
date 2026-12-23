@@ -17,6 +17,7 @@ import { EXTRAS, Creature, FOODS, CARE_NAME, FX_SHEETS, CAM_OFF, HOUSE_STEPS, MA
 export function update(this: World, dt: number) {
   this.obsFrame++
   this.pathBudget = 4
+  this.faceR = this.moveAxes().r
   const rawDt = dt
   if (this.hitStop > 0) {
     this.hitStop -= dt
@@ -345,7 +346,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
         this.setState(c, 'idle', 0.6)
         break
       }
-      c.anim.facing = f.x > c.x ? 1 : -1
+      this.turnTo(c, f.x - c.x, f.z - c.z)
       const d = Math.hypot(f.x - c.x, f.z - c.z)
       if (d > 1.1) {
         this.moveTo(c, f.x, f.z, sp.speed, dt)
@@ -370,7 +371,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
       }
       const d = this.moveTo(c, f.x + (c.x < f.x ? -0.9 : 0.9), f.z + 0.3, sp.speed * 1.2, dt)
       anim = d > 0.3 ? 'walk' : c.lunge > 0 ? 'attack' : 'idle'
-      if (d < 0.5) c.anim.facing = f.x > c.x ? 1 : -1
+      if (d < 0.5) this.turnTo(c, f.x - c.x, f.z - c.z)
       if (c.cd <= 0 && Math.hypot(f.x - c.x, f.z - c.z) < 1.4) {
         if (this.canHeal(c) && this.creatures.some((o) => this.alive(o) && this.ally(o) && o.hp < o.maxHp * 0.4 && Math.hypot(o.x - c.x, o.z - c.z) < 3.5)) this.castHeal(c)
         else if (this.canSkill(c)) this.useSkill(c, f)
@@ -403,7 +404,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
       if (f && this.foods.includes(f)) {
         f.bite += dt
         f.mesh.scale.setScalar(Math.max(0.2, 1 - f.bite / 2.4))
-        c.anim.facing = f.x > c.x ? 1 : -1
+        this.turnTo(c, f.x - c.x, f.z - c.z)
       }
       if (c.t <= 0) {
         const kind = f?.kind ?? 'stage'
@@ -542,7 +543,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
         const around = this.itemLocal(toy, Math.sin(c.phase * 3) * 0.55, 0.7)
         if (this.moveTo(c, around.x, around.z, sp.speed, dt, true) < 0.35) {
           anim = c.jy > 0 ? 'happy' : 'idle'
-          c.anim.facing = toy.x > c.x ? 1 : -1
+          this.turnTo(c, toy.x - c.x, toy.z - c.z)
           if (c.cd <= 0) {
             c.vy = 2.3
             c.cd = 1.1
@@ -613,7 +614,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
       if (site) {
         const off = STRUCTS[site.kind].r + 0.75
         if (this.moveTo(c, site.x + (c.x < site.x ? -1 : 1) * 0.6, site.z + off, sp.speed * 0.9, dt) < 0.5) {
-          c.anim.facing = site.x > c.x ? 1 : -1
+          this.turnTo(c, site.x - c.x, site.z - c.z)
           c.finish = () => {
             this.dropCarry(c, false)
             if (this.structs.includes(site)) {
@@ -668,7 +669,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
         break
       }
       if (this.moveTo(c, to.x, to.z, sp.speed * 1.1, dt, true) < 1.6) {
-        c.anim.facing = to.x > c.x ? 1 : -1
+        this.turnTo(c, to.x - c.x, to.z - c.z)
         c.healTo = null
         this.castHeal(c)
         this.setState(c, 'happy', 0.9)
@@ -679,7 +680,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
       // 城攻め：敵の 城の かべを たたく（けずる 量は updateWar が 1 秒ごとに 数える）
       const fs = this.stage.foeStart
       anim = c.jy > 0 ? 'attack' : 'idle'
-      if (fs) c.anim.facing = fs.x > c.x ? 1 : -1
+      if (fs) this.turnTo(c, fs.x - c.x, fs.z - c.z)
       if (c.cd <= 0) {
         c.cd = 0.55 + Math.random() * 0.3
         c.vy = 2.2
@@ -818,7 +819,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
         break
       }
       if (this.moveTo(c, b.x + 0.2, b.z + 1.1, sp.speed * 0.9, dt) < 0.5) {
-        c.anim.facing = b.x > c.x ? 1 : -1
+        this.turnTo(c, b.x - c.x, b.z - c.z)
         c.tendTo = null
         c.finish = () => {
           if (this.structs.includes(b)) {
@@ -845,7 +846,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
       const near = Math.hypot(tg.x - c.x, tg.z - c.z) < tg.r + 1.2
       this.moveTo(c, tg.x, tg.z + 0.2, sp.speed * 1.05, dt, near)
       if (Math.hypot(tg.x - c.x, tg.z - c.z) < tg.r + 0.95) {
-        c.anim.facing = tg.x > c.x ? 1 : -1
+        this.turnTo(c, tg.x - c.x, tg.z - c.z)
         anim = c.lunge > 0 ? 'attack' : 'idle'
         if (c.cd <= 0) {
           c.lunge = 0.22
@@ -870,7 +871,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
       const d = this.moveTo(c, h.x + side * 1.15, h.z + 0.2, sp.speed * 1.1, dt, Math.hypot(h.x - c.x, h.z - c.z) < 1.6)
       anim = d > 0.3 ? 'walk' : c.lunge > 0 ? 'attack' : 'idle'
       if (d < 0.5) {
-        c.anim.facing = h.x > c.x ? 1 : -1
+        this.turnTo(c, h.x - c.x, h.z - c.z)
         if (c.cd <= 0) {
           c.lunge = 0.22
           c.cd = 1.4 / sp.speed
@@ -897,7 +898,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
           if (Math.random() < 0.12) this.burst(c.x, this.ground(c) + this.size(c) + 0.2, c.z, 'heart', 1, 1)
         }
       }
-      c.anim.facing = f.x > c.x ? 1 : -1
+      this.turnTo(c, f.x - c.x, f.z - c.z)
       break
     }
     case 'frolic': {
@@ -1081,7 +1082,8 @@ export function updateCreature(this: World, c: Creature, dt: number) {
   if (c.carryMesh) {
     if (c.state === 'work') {
       // 資材をかなづち代わりに ふりおろす
-      c.carryMesh.position.set(c.x + c.anim.facing * (0.3 + Math.max(0, Math.sin(this.time * 22)) * 0.15), gy + c.jy + this.size(c) * (0.55 + Math.sin(this.time * 22) * 0.2), c.z)
+      const reach = c.anim.facing * (0.3 + Math.max(0, Math.sin(this.time * 22)) * 0.15)
+      c.carryMesh.position.set(c.x + reach * this.faceR.x, gy + c.jy + this.size(c) * (0.55 + Math.sin(this.time * 22) * 0.2), c.z + reach * this.faceR.z)
       c.carryMesh.rotation.z = Math.sin(this.time * 22) * 0.8
     } else {
       c.carryMesh.position.set(c.x, gy + c.jy + this.size(c) * 0.92, c.z)

@@ -265,8 +265,14 @@ export function moveTo(this: World, c: Creature, tx: number, tz: number, speed: 
     // すすめた
   } else if (Math.abs(nx - c.x) > 1e-4 && ok(nx, c.z)) c.x = nx
   else if (Math.abs(nz - c.z) > 1e-4 && ok(c.x, nz)) c.z = nz
-  if (Math.abs(ux) > 0.05) c.anim.facing = ux > 0 ? 1 : -1
+  this.turnTo(c, ux, uz)
   return dReal
+}
+
+/** その 方（世界の dx, dz）を むく。ドット絵は 画面の 左右で きめる（カメラを 回しても 後ろむきに 歩かない）・3D は 世界の 向き */
+export function turnTo(this: World, c: Creature, dx: number, dz: number) {
+  const s = 'rig' in c.anim ? dx : dx * this.faceR.x + dz * this.faceR.z
+  if (Math.abs(s) > Math.hypot(dx, dz) * 0.05) c.anim.facing = s > 0 ? 1 : -1
 }
 
 export function obstacles(this: World) {
@@ -584,8 +590,8 @@ export function think(this: World, c: Creature) {
   if (!wild && c.grow === 0 && Math.random() < 0.1) {
     const b = this.nearest(c, (o) => !o.army && o.grow === 0 && o.sp.temper === 'calm' && (o.state === 'idle' || o.state === 'wander') && (o.team === 'wild') === (c.team === 'wild'), 2)
     if (b) {
-      c.anim.facing = b.x > c.x ? 1 : -1
-      b.anim.facing = c.x > b.x ? 1 : -1
+      this.turnTo(c, b.x - c.x, b.z - c.z)
+      this.turnTo(b, c.x - b.x, c.z - b.z)
       this.burst((c.x + b.x) / 2, this.ground(c) + this.size(c) + 0.2, (c.z + b.z) / 2, 'heart', 2, 1)
       this.popups.push({ pos: new THREE.Vector3(c.x, this.ground(c) + this.size(c) + 0.3, c.z), text: 'やあ！', color: '#ffd0e6', t: 0 })
       this.setState(c, 'happy', 1.1)
