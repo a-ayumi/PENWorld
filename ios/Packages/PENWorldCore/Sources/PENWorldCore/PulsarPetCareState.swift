@@ -1,6 +1,6 @@
 import Foundation
 
-/// ウィジェット & Dynamic Island で育てるペンデュラム風育成ステート
+/// ウィジェット & Dynamic Island で育てる液晶ペットの育成ステート
 public struct PulsarPetCareState: Codable, Sendable, Equatable {
     public var hunger: Int
     public var mood: Int
@@ -138,7 +138,7 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
         return copy
     }
 
-    /// 本家ペンデュラムの 3 ボタン操作（上=選択 / 中=確定 / 下=戻る）
+    /// 3 ボタン操作（上=選択 / 中=確定 / 下=戻る）
     public mutating func handleButton(_ input: LcdButtonInput, now: Date = Date()) {
         let current = aged(to: now)
         hunger = current.hunger
@@ -353,7 +353,7 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
 }
 
 public extension PulsarPetCareState {
-    /// 育成進行またはカスタム指定に応じた表示モンスター（ウィジェット単体で究極体まで進化完結）
+    /// 育成進行またはカスタム指定に応じた表示モンスター（ウィジェット単体で完成期まで進化完結）
     var evolutionStage: PulsarEvolutionStage {
         if let customMonster { return customMonster }
         if power >= 60 {
@@ -371,7 +371,7 @@ public extension PulsarPetCareState {
         return .rookie
     }
 
-    /// 次の進化に必要なパワー目標（究極体は nil）
+    /// 次の進化に必要なパワー目標（完成期は nil）
     var nextEvolutionPower: Int? {
         if customMonster != nil { return nil }
         if power < 14 { return 14 }

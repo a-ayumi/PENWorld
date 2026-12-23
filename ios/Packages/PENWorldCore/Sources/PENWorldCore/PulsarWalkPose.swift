@@ -1,6 +1,6 @@
 import Foundation
 
-/// ペンデュラム液晶内を左右にトコトコ歩くための決定論的ポーズ計算
+/// 液晶内を左右にトコトコ歩くための決定論的ポーズ計算
 public struct PulsarWalkPose: Sendable, Equatable {
     /// -0.34 〜 +0.34 の正規化 X オフセット
     public let offsetX: Double

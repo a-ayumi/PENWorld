@@ -15,7 +15,7 @@ public enum PulsarCareActionKind: String, Codable, Sendable {
     }
 }
 
-/// 本家ペンデュラムと同じ 3 ボタン操作（上=選択 / 中=確定 / 下=戻る）
+/// 3 ボタン操作（上=選択 / 中=確定 / 下=戻る）
 public enum LcdButtonInput: String, Codable, Sendable {
     case menuSelect
     case confirm
@@ -35,7 +35,7 @@ public enum LcdMenuItem: Int, Codable, Sendable, CaseIterable {
     }
 }
 
-/// モンスター液晶表示モード（カラー / 初代モノクロ黒インク）
+/// モンスター液晶表示モード（カラー / モノクロ黒インク）
 public enum LcdColorMode: String, Codable, Sendable, CaseIterable {
     case color
     case monochrome
@@ -62,7 +62,7 @@ public enum PulsarEvolutionStage: String, Codable, Sendable, CaseIterable {
 
     public var displayName: String {
         switch self {
-        case .egg: "デジたまご"
+        case .egg: "ドットたまご"
         case .baby: "ベビディノ"
         case .rookie: "サイバーディノ"
         case .championPower: "メカティラノ"
@@ -136,7 +136,7 @@ public enum LcdShellSkin: String, Codable, Sendable, CaseIterable {
 
     public var displayName: String {
         switch self {
-        case .steelBlue: "初代スチール"
+        case .steelBlue: "スチールブルー"
         case .clearIce: "クリアスケルトン"
         case .retroIvory: "レトロアイボリー"
         case .crimson: "クリムゾン"

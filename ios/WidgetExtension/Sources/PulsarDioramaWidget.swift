@@ -12,7 +12,7 @@ enum WidgetShellSkinOption: String, AppEnum {
     static var caseDisplayRepresentations: [WidgetShellSkinOption: DisplayRepresentation] {
         [
             .appDefault: "アプリ設定に合わせる",
-            .steelBlue: "初代スチール",
+            .steelBlue: "スチールブルー",
             .clearIce: "クリアスケルトン",
             .retroIvory: "レトロアイボリー",
             .crimson: "クリムゾン",
@@ -41,7 +41,7 @@ enum WidgetMonsterOption: String, AppEnum {
     static var caseDisplayRepresentations: [WidgetMonsterOption: DisplayRepresentation] {
         [
             .auto: "進化・アプリ設定に合わせる",
-            .egg: "デジたまご",
+            .egg: "ドットたまご",
             .baby: "ベビディノ",
             .rookie: "サイバーディノ",
             .championPower: "メカティラノ",
@@ -79,7 +79,7 @@ enum WidgetColorModeOption: String, AppEnum {
         [
             .appDefault: "アプリ設定に合わせる",
             .color: "カラー表示",
-            .monochrome: "モノクロ液晶（初代黒）",
+            .monochrome: "モノクロ液晶（黒）",
         ]
     }
 
@@ -93,7 +93,7 @@ enum WidgetColorModeOption: String, AppEnum {
 }
 
 struct LcdWidgetConfigIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource { "ペンデュラム設定" }
+    static var title: LocalizedStringResource { "液晶ペット設定" }
     static var description: IntentDescription { "筐体カラー・モンスター種族・モノクロ液晶表示をカスタマイズします。" }
 
     @Parameter(title: "筐体カラー", default: .appDefault)
@@ -411,7 +411,7 @@ struct PulsarDioramaWidget: Widget {
         ) { entry in
             PulsarDioramaWidgetView(entry: entry)
         }
-        .configurationDisplayName("PULSAR ペンデュラム")
+        .configurationDisplayName("PULSAR 液晶ペット")
         .description("上=選択・中=決定・下=戻る。全9種モンスター・モノクロ液晶・着せ替え対応。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()

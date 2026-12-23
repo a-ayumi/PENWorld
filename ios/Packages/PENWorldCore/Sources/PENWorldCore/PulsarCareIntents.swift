@@ -7,7 +7,7 @@
     /// 上ボタン（A）：液晶上部のメニューアイコンを選択
     public struct LcdSelectIntent: LiveActivityIntent {
         public static let title: LocalizedStringResource = "メニュー選択"
-        public static let description = IntentDescription("ペンデュラム液晶のメニューアイコンを切り替えます。")
+        public static let description = IntentDescription("液晶のメニューアイコンを切り替えます。")
 
         public init() {}
 
@@ -57,7 +57,7 @@
 
     public struct TrainPetIntent: LiveActivityIntent {
         public static let title: LocalizedStringResource = "とっくん"
-        public static let description = IntentDescription("ペンデュラム特訓でちからを上げます。")
+        public static let description = IntentDescription("特訓でちからを上げます。")
 
         public init() {}
 
