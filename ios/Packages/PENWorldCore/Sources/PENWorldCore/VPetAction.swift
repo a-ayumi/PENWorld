@@ -45,6 +45,8 @@ public struct VPetGame: Codable, Sendable, Equatable {
     public internal(set) var facedRight: Bool?
     public internal(set) var lastHit = false
 
+    public init() {}
+
     public static let rounds = 3
     public var isOver: Bool {
         round >= Self.rounds
