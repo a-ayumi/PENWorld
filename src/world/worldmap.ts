@@ -149,6 +149,49 @@ function hillTile(): Stage {
   }
 }
 
+/** 世界の ふちの 切り口（土台の 箱の 上から 地面の 高さまで・外むき）。上は 土、下へ いくほど 暗い 岩の 層 */
+function rimWall(heightAt: (x: number, z: number) => number) {
+  const E = WORLD_SIZE / 2
+  const y0 = 0.15
+  const LAYER = 0.9
+  const cols = ['#6b4f35', '#7d5e40', '#5f4a38', '#74593f', '#54443a'].map((c) => new THREE.Color(c))
+  const pos: number[] = []
+  const nor: number[] = []
+  const col: number[] = []
+  const sides: [(s: number) => [number, number], number, number][] = [
+    [(s) => [s, E], 0, 1],
+    [(s) => [-s, -E], 0, -1],
+    [(s) => [E, -s], 1, 0],
+    [(s) => [-E, s], -1, 0],
+  ]
+  for (const [at, nx, nz] of sides)
+    for (let s = -E; s < E; s++) {
+      const [ax, az] = at(s)
+      const [bx, bz] = at(s + 1)
+      const ha = Math.max(y0, heightAt(ax, az))
+      const hb = Math.max(y0, heightAt(bx, bz))
+      const n = Math.max(1, Math.ceil((Math.max(ha, hb) - y0) / LAYER))
+      for (let k = 0; k < n; k++) {
+        const lo = (h: number) => Math.min(h, y0 + k * LAYER)
+        const hi = (h: number) => (k === n - 1 ? h : Math.min(h, y0 + (k + 1) * LAYER))
+        const v = [[ax, lo(ha), az], [bx, lo(hb), bz], [bx, hi(hb), bz], [ax, lo(ha), az], [bx, hi(hb), bz], [ax, hi(ha), az]]
+        const c = cols[k % cols.length]
+        for (const q of v) {
+          pos.push(q[0], q[1], q[2])
+          nor.push(nx, 0, nz)
+          col.push(c.r, c.g, c.b)
+        }
+      }
+    }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  const m = new THREE.Mesh(g, lambert('#ffffff', { vertexColors: true }))
+  m.name = 'rim-wall'
+  return m
+}
+
 export function buildWorldMap(): Stage {
   // 地方は いつもの広さ（40）で 作り、世界ぜんたいは 120 に する
   setLandSize(TILE)
@@ -206,6 +249,15 @@ export function buildWorldMap(): Stage {
     })
     return w
   }
+  // 森（味方の 町）の そばの 外がわは 低い 丘に する（2026-12-23）：町は 世界の ふちに 近く、カメラが 低い（13°）ので、
+  // 高い 山が あると 視線が 山の 中を 通って 町の すぐ 横が 黒く ぬけて 見えた
+  const homeW = (x: number, z: number) => {
+    let w = 0
+    tiles.forEach((t, i) => {
+      if (LAYOUT[Math.floor(i / 3)][i % 3] === 0) w = Math.max(w, smooth(8, -4, Math.max(Math.abs(x - t.ox), Math.abs(z - t.oz)) - TILE / 2))
+    })
+    return w
+  }
   const heightAt = (x: number, z: number) => {
     let sum = 0
     let wsum = 0
@@ -222,7 +274,7 @@ export function buildWorldMap(): Stage {
     if (rim < 15 && sea < 0.99) {
       const t = Math.max(0, (15 - rim) / 15)
       const ridge = Math.abs(Math.sin(x * 0.11 + 0.7) + 0.6 * Math.sin(z * 0.17 + x * 0.05) + 0.45 * Math.sin((x + z) * 0.29))
-      return Math.max(h, 0.3 + (6 + 16 * Math.pow(ridge / 2.05, 1.3)) * Math.pow(t, 1.5) * (1 - sea))
+      return Math.max(h, 0.3 + (6 + 16 * Math.pow(ridge / 2.05, 1.3)) * Math.pow(t, 1.5) * (1 - sea) * (1 - 0.9 * homeW(x, z)))
     }
     return Math.max(0.24, h)
   }
@@ -310,6 +362,8 @@ export function buildWorldMap(): Stage {
   // 世界の 土台（1 つの 箱）
   const box = base('grass')
   group.add(box)
+  // 世界の ふちの 切り口：山は 地面の 面だけで 中が からっぽなので、外から 見ると 黒く ぬけていた。地層の 面で ふさぐ
+  group.add(rimWall(heightAt))
   // 味方は 森の はじまりの 場所から、敵は 右上の いせきの まんなかで 町を そだてる
   const forest = tiles.find((_t, i) => LAYOUT[Math.floor(i / 3)][i % 3] === 0)!
   const ruins = tiles.find((_t, i) => LAYOUT[Math.floor(i / 3)][i % 3] === 6)!
