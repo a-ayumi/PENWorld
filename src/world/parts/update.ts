@@ -558,7 +558,10 @@ export function updateCreature(this: World, c: Creature, dt: number) {
       anim = 'walk'
       const r = c.res
       if (!r || !this.resources.includes(r) || c.t <= 0) {
-        if (r) r.taken = null
+        if (r) {
+          r.taken = null
+          if (c.t <= 0) r.fail = (r.fail ?? 0) + 1
+        }
         c.res = null
         this.setState(c, 'idle', 0.5)
         break

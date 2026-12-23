@@ -193,7 +193,7 @@ export interface Later { t: number; run: () => void }
 /** 買った時に吸いこまれていくコイン */
 export interface Suck { anim: SpriteAnim; from: THREE.Vector3; to: THREE.Vector3; t: number; dur: number; bs: number }
 export type ResKind = 'wood' | 'stone'
-export interface Res { kind: ResKind; x: number; z: number; mesh: THREE.Mesh; taken: Creature | null }
+export interface Res { kind: ResKind; x: number; z: number; mesh: THREE.Mesh; taken: Creature | null; /** とりに 行って たどりつけなかった 回数（3 で かたづける） */ fail?: number }
 export interface House {
   stage: number; x: number; z: number; owner: Creature | null; ownerSp: SpeciesId
   /** 運びこまれた資材の数（2 = 土台 / 5 = かべ / 8 = 屋根まで完成） */
@@ -710,6 +710,9 @@ export class World {
   updateBoss = Ev.updateBoss
   spawnResource = Ev.spawnResource
   updateResources = Ev.updateResources
+  openSpot = Ev.openSpot
+  tidyResources = Ev.tidyResources
+  removeResource = Ev.removeResource
   dropCarry = Ev.dropCarry
   pickWeather = Ev.pickWeather
   setWeather = Ev.setWeather
