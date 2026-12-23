@@ -100,7 +100,7 @@ struct ContentView: View {
         }
         .onAppear {
             adManager.requestTrackingAndStartAds()
-            requestNotificationPermissionIfNeeded()
+            requestNotificationPermission()
             refreshPet()
             if !userDisabledIsland, pet.phase == .alive { liveActivityManager.startOrUpdate() }
         }
@@ -111,11 +111,10 @@ struct ContentView: View {
         pet = store.load().advanced(to: Date())
     }
 
-    private func requestNotificationPermissionIfNeeded() {
+    private func requestNotificationPermission() {
+        // もう 答えて いれば、画面は 出ずに すぐ もどる
         Task {
-            let center = UNUserNotificationCenter.current()
-            guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
-            _ = try? await center.requestAuthorization(options: [.alert, .sound])
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
         }
     }
 
