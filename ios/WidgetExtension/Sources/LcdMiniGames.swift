@@ -2,7 +2,7 @@ import PENWorldCore
 import SwiftUI
 
 /// トイレ水流し演出（右から左へ 1-bit 波ドットが画面を洗い流す）
-struct PendulumFlushWaveOverlay: View {
+struct LcdFlushWaveOverlay: View {
     let frameIndex: Int
 
     var body: some View {
@@ -17,9 +17,9 @@ struct PendulumFlushWaveOverlay: View {
             while yPos < size.height {
                 let jitter: CGFloat = (row % 2 == 0) ? 0 : px
                 let rect = CGRect(x: waveX + jitter, y: yPos, width: waveWidth, height: px)
-                ctx.fill(Path(rect), with: .color(PendulumTheme.lcdInk.opacity(0.82)))
+                ctx.fill(Path(rect), with: .color(LcdTheme.lcdInk.opacity(0.82)))
                 let foam = CGRect(x: waveX + waveWidth + jitter, y: yPos, width: px * 2, height: px)
-                ctx.fill(Path(foam), with: .color(PendulumTheme.lcdInk.opacity(0.32)))
+                ctx.fill(Path(foam), with: .color(LcdTheme.lcdInk.opacity(0.32)))
                 yPos += px
                 row += 1
             }
@@ -28,7 +28,7 @@ struct PendulumFlushWaveOverlay: View {
 }
 
 /// 押すたびに左→中→右と止まる 3 連ドットスロット液晶
-struct PendulumSlotOverlay: View {
+struct LcdSlotOverlay: View {
     let care: PulsarPetCareState
     let compact: Bool
 
@@ -42,12 +42,12 @@ struct PendulumSlotOverlay: View {
 
             Text(care.slotResultLabel.isEmpty ? "PUSH B!" : care.slotResultLabel)
                 .font(.system(size: compact ? 9 : 11, weight: .black, design: .monospaced))
-                .foregroundStyle(PendulumTheme.lcdInk)
+                .foregroundStyle(LcdTheme.lcdInk)
         }
         .padding(.horizontal, compact ? 6 : 10)
         .padding(.vertical, compact ? 4 : 6)
-        .background(PendulumTheme.lcdLight.opacity(0.92))
-        .overlay(Rectangle().stroke(PendulumTheme.lcdInk, lineWidth: 1.5))
+        .background(LcdTheme.lcdLight.opacity(0.92))
+        .overlay(Rectangle().stroke(LcdTheme.lcdInk, lineWidth: 1.5))
     }
 
     private func reelBox(index: Int, stopped: Bool) -> some View {
@@ -56,19 +56,19 @@ struct PendulumSlotOverlay: View {
         let boxSize: CGFloat = compact ? 24 : 36
         return ZStack {
             Rectangle()
-                .fill(stopped ? PendulumTheme.lcdInk : PendulumTheme.lcdDark)
+                .fill(stopped ? LcdTheme.lcdInk : LcdTheme.lcdDark)
                 .frame(width: boxSize, height: boxSize)
-                .overlay(Rectangle().stroke(PendulumTheme.lcdInk, lineWidth: 1.5))
+                .overlay(Rectangle().stroke(LcdTheme.lcdInk, lineWidth: 1.5))
 
             Text(stopped ? symbol.glyph : "?")
                 .font(.system(size: compact ? 13 : 19, weight: .black, design: .monospaced))
-                .foregroundStyle(stopped ? PendulumTheme.lcdLight : PendulumTheme.lcdInk)
+                .foregroundStyle(stopped ? LcdTheme.lcdLight : LcdTheme.lcdInk)
         }
     }
 }
 
 /// ハートアイコン確定時に表示するレトロ液晶ステータス画面（Cボタンで戻る）
-struct PendulumStatusOverlay: View {
+struct LcdStatusOverlay: View {
     let care: PulsarPetCareState
     let stage: PulsarEvolutionStage
     let compact: Bool
@@ -77,25 +77,25 @@ struct PendulumStatusOverlay: View {
         VStack(spacing: compact ? 3 : 5) {
             Text(stage.displayName)
                 .font(.system(size: compact ? 9 : 11, weight: .black, design: .monospaced))
-                .foregroundStyle(PendulumTheme.lcdLight)
+                .foregroundStyle(LcdTheme.lcdLight)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(PendulumTheme.lcdInk)
+                .background(LcdTheme.lcdInk)
 
             HStack(spacing: 8) {
                 Text(care.powerProgressText)
                 Text("F:\(care.feedCount) T:\(care.trainCount)")
             }
             .font(.system(size: compact ? 8.5 : 10, weight: .bold, design: .monospaced))
-            .foregroundStyle(PendulumTheme.lcdInk)
+            .foregroundStyle(LcdTheme.lcdInk)
 
             Text("MOOD \(String(repeating: "★", count: max(0, min(5, care.mood))))")
                 .font(.system(size: compact ? 8 : 9.5, weight: .bold, design: .monospaced))
-                .foregroundStyle(PendulumTheme.lcdInk)
+                .foregroundStyle(LcdTheme.lcdInk)
         }
         .padding(.horizontal, compact ? 6 : 10)
         .padding(.vertical, compact ? 4 : 6)
-        .background(PendulumTheme.lcdLight.opacity(0.95))
-        .overlay(Rectangle().stroke(PendulumTheme.lcdInk, lineWidth: 1.5))
+        .background(LcdTheme.lcdLight.opacity(0.95))
+        .overlay(Rectangle().stroke(LcdTheme.lcdInk, lineWidth: 1.5))
     }
 }

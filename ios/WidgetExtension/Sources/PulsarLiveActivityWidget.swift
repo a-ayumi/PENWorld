@@ -14,27 +14,27 @@ struct PulsarLiveActivityWidget: Widget {
             // ロック画面：黒背景にドット絵モンスター（またはスロット）＋3ボタン操作
             HStack(spacing: 14) {
                 if care.slotPhase > 0 {
-                    PendulumSlotOverlay(care: care, compact: true)
+                    LcdSlotOverlay(care: care, compact: true)
                 } else {
                     walkingMonster(state: context.state, care: care, size: 52, travelWidth: 44)
                 }
                 Spacer()
                 HStack(spacing: 8) {
-                    PendulumPhysicalButton(
+                    LcdPhysicalButton(
                         intent: FeedPetIntent(),
                         actionLabel: "ごはん",
                         icon: .meat,
                         size: 28,
                         highlight: care.hunger <= 2
                     )
-                    PendulumPhysicalButton(
+                    LcdPhysicalButton(
                         intent: TrainPetIntent(),
                         actionLabel: "とっくん",
                         icon: .dumbbell,
                         size: 28,
                         highlight: care.slotPhase > 0
                     )
-                    PendulumPhysicalButton(
+                    LcdPhysicalButton(
                         intent: CleanPetIntent(),
                         actionLabel: "そうじ・ステータス",
                         icon: care.needsClean ? .flush : .heart,
@@ -78,9 +78,9 @@ struct PulsarLiveActivityWidget: Widget {
 
                 DynamicIslandExpandedRegion(.center) {
                     if care.slotPhase > 0 {
-                        PendulumSlotOverlay(care: care, compact: true)
+                        LcdSlotOverlay(care: care, compact: true)
                     } else if care.showingStatus {
-                        PendulumStatusOverlay(care: care, stage: stage, compact: true)
+                        LcdStatusOverlay(care: care, stage: stage, compact: true)
                     } else {
                         walkingMonster(state: context.state, care: care, size: 54, travelWidth: 110)
                     }
@@ -88,21 +88,21 @@ struct PulsarLiveActivityWidget: Widget {
 
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 18) {
-                        PendulumPhysicalButton(
+                        LcdPhysicalButton(
                             intent: FeedPetIntent(),
                             actionLabel: "ごはん",
                             icon: .meat,
                             size: 28,
                             highlight: care.hunger <= 2
                         )
-                        PendulumPhysicalButton(
+                        LcdPhysicalButton(
                             intent: TrainPetIntent(),
                             actionLabel: "とっくん",
                             icon: .dumbbell,
                             size: 28,
                             highlight: care.slotPhase > 0
                         )
-                        PendulumPhysicalButton(
+                        LcdPhysicalButton(
                             intent: CleanPetIntent(),
                             actionLabel: "そうじ・ステータス",
                             icon: care.needsClean ? .flush : .heart,

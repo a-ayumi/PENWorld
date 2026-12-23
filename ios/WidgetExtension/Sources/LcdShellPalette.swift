@@ -2,7 +2,7 @@ import PENWorldCore
 import SwiftUI
 
 /// 着せ替え対応：5種の初代ペンデュラム風シェルカラーパレット
-struct PendulumShellPalette {
+struct LcdShellPalette {
     let shellTop: Color
     let shellBottom: Color
     let brickLight: Color
@@ -13,7 +13,7 @@ struct PendulumShellPalette {
     let rubberTop: Color
     let rubberBottom: Color
 
-    static func forSkin(_ skin: PendulumShellSkin) -> PendulumShellPalette {
+    static func forSkin(_ skin: LcdShellSkin) -> LcdShellPalette {
         switch skin {
         case .steelBlue: steelBluePalette
         case .clearIce: clearIcePalette
@@ -23,7 +23,7 @@ struct PendulumShellPalette {
         }
     }
 
-    private static let steelBluePalette = PendulumShellPalette(
+    private static let steelBluePalette = LcdShellPalette(
         shellTop: Color(red: 0.25, green: 0.31, blue: 0.40),
         shellBottom: Color(red: 0.17, green: 0.22, blue: 0.30),
         brickLight: Color(red: 0.35, green: 0.42, blue: 0.52),
@@ -35,7 +35,7 @@ struct PendulumShellPalette {
         rubberBottom: Color(red: 0.14, green: 0.16, blue: 0.19)
     )
 
-    private static let clearIcePalette = PendulumShellPalette(
+    private static let clearIcePalette = LcdShellPalette(
         shellTop: Color(red: 0.68, green: 0.82, blue: 0.90),
         shellBottom: Color(red: 0.48, green: 0.66, blue: 0.78),
         brickLight: Color(red: 0.86, green: 0.94, blue: 0.98),
@@ -47,7 +47,7 @@ struct PendulumShellPalette {
         rubberBottom: Color(red: 0.72, green: 0.54, blue: 0.10)
     )
 
-    private static let retroIvoryPalette = PendulumShellPalette(
+    private static let retroIvoryPalette = LcdShellPalette(
         shellTop: Color(red: 0.83, green: 0.81, blue: 0.75),
         shellBottom: Color(red: 0.71, green: 0.69, blue: 0.63),
         brickLight: Color(red: 0.92, green: 0.90, blue: 0.85),
@@ -59,7 +59,7 @@ struct PendulumShellPalette {
         rubberBottom: Color(red: 0.36, green: 0.08, blue: 0.12)
     )
 
-    private static let crimsonPalette = PendulumShellPalette(
+    private static let crimsonPalette = LcdShellPalette(
         shellTop: Color(red: 0.66, green: 0.16, blue: 0.16),
         shellBottom: Color(red: 0.46, green: 0.10, blue: 0.10),
         brickLight: Color(red: 0.80, green: 0.28, blue: 0.26),
@@ -71,7 +71,7 @@ struct PendulumShellPalette {
         rubberBottom: Color(red: 0.12, green: 0.13, blue: 0.15)
     )
 
-    private static let stealthBlackPalette = PendulumShellPalette(
+    private static let stealthBlackPalette = LcdShellPalette(
         shellTop: Color(red: 0.18, green: 0.19, blue: 0.22),
         shellBottom: Color(red: 0.10, green: 0.11, blue: 0.13),
         brickLight: Color(red: 0.28, green: 0.30, blue: 0.34),

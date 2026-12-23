@@ -5,7 +5,7 @@ import UIKit
 /// アプリ起動中限定：Dynamic Island のフチの上をドットモンスターがトコトコ歩いて覗き込む演出
 struct IslandTopWalkerView: View {
     let stage: PulsarEvolutionStage
-    let colorMode: PendulumLCDColorMode
+    let colorMode: LcdColorMode
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.45)) { context in

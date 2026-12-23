@@ -92,7 +92,7 @@ struct GameQualitySoakTests {
         let guardPet = PulsarPetCareState(power: 32, feedCount: 6, trainCount: 2)
         #expect(guardPet.evolutionStage == .championGuard)
 
-        #expect(PendulumShellSkin.allCases.count == 5)
+        #expect(LcdShellSkin.allCases.count == 5)
         #expect(PulsarEvolutionStage.allCases.count == 9)
         #expect(PulsarEvolutionStage.cyberWolf.walkFontName(colorMode: .color) == "PulsarWalkWolf")
         #expect(PulsarEvolutionStage.cyberWolf.walkFontName(colorMode: .monochrome) == "PulsarMonoWolf")

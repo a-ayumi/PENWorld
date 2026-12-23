@@ -51,7 +51,7 @@ public struct PulsarSnapshotStore: Sendable {
     }
 
     @discardableResult
-    public func performButton(_ input: PendulumButtonInput, now: Date = Date()) throws -> PulsarPetCareState {
+    public func performButton(_ input: LcdButtonInput, now: Date = Date()) throws -> PulsarPetCareState {
         var state = loadCareState()
         state.handleButton(input, now: now)
         try save(careState: state)

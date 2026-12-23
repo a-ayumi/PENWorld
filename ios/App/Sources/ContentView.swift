@@ -12,7 +12,7 @@ struct ContentView: View {
     @State private var showControls = false
     @State private var userDisabledIsland = false
     @State private var activeStage: PulsarEvolutionStage = .rookie
-    @State private var activeColorMode: PendulumLCDColorMode = .color
+    @State private var activeColorMode: LcdColorMode = .color
 
     private let store = PulsarSnapshotStore()
     private let notificationManager = CareNotificationManager()
@@ -148,7 +148,7 @@ struct ContentView: View {
 
     private func cycleWidgetShellSkin() {
         var care = store.loadCareState()
-        let allSkins = PendulumShellSkin.allCases
+        let allSkins = LcdShellSkin.allCases
         if let idx = allSkins.firstIndex(of: care.shellSkin) {
             care.shellSkin = allSkins[(idx + 1) % allSkins.count]
         } else {
