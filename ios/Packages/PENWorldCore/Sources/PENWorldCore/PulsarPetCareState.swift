@@ -25,12 +25,12 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
     public var flushTriggeredAt: Date?
 
     /// 上=メニュー選択 / 中=確定 / 下=戻る の状態
-    public var selectedMenu: PendulumMenuItem?
+    public var selectedMenu: LcdMenuItem?
     public var showingStatus: Bool
 
     /// 着せ替え＆表示カスタマイズ
-    public var shellSkin: PendulumShellSkin
-    public var colorMode: PendulumLCDColorMode
+    public var shellSkin: LcdShellSkin
+    public var colorMode: LcdColorMode
     public var customMonster: PulsarEvolutionStage?
 
     /// 1タップ操作の即時フィードバック表示（レトロ液晶トースト）
@@ -55,10 +55,10 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
         slotResultLabel: String = "",
         slotUpdatedAt: Date? = nil,
         flushTriggeredAt: Date? = nil,
-        selectedMenu: PendulumMenuItem? = nil,
+        selectedMenu: LcdMenuItem? = nil,
         showingStatus: Bool = false,
-        shellSkin: PendulumShellSkin = .steelBlue,
-        colorMode: PendulumLCDColorMode = .color,
+        shellSkin: LcdShellSkin = .steelBlue,
+        colorMode: LcdColorMode = .color,
         customMonster: PulsarEvolutionStage? = nil,
         lastFeedbackText: String = "",
         feedbackAt: Date? = nil
@@ -108,10 +108,10 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
         slotResultLabel = try container.decodeIfPresent(String.self, forKey: .slotResultLabel) ?? ""
         slotUpdatedAt = try container.decodeIfPresent(Date.self, forKey: .slotUpdatedAt)
         flushTriggeredAt = try container.decodeIfPresent(Date.self, forKey: .flushTriggeredAt)
-        selectedMenu = try container.decodeIfPresent(PendulumMenuItem.self, forKey: .selectedMenu)
+        selectedMenu = try container.decodeIfPresent(LcdMenuItem.self, forKey: .selectedMenu)
         showingStatus = try container.decodeIfPresent(Bool.self, forKey: .showingStatus) ?? false
-        shellSkin = try container.decodeIfPresent(PendulumShellSkin.self, forKey: .shellSkin) ?? .steelBlue
-        colorMode = try container.decodeIfPresent(PendulumLCDColorMode.self, forKey: .colorMode) ?? .color
+        shellSkin = try container.decodeIfPresent(LcdShellSkin.self, forKey: .shellSkin) ?? .steelBlue
+        colorMode = try container.decodeIfPresent(LcdColorMode.self, forKey: .colorMode) ?? .color
         customMonster = try container.decodeIfPresent(PulsarEvolutionStage.self, forKey: .customMonster)
         lastFeedbackText = try container.decodeIfPresent(String.self, forKey: .lastFeedbackText) ?? ""
         feedbackAt = try container.decodeIfPresent(Date.self, forKey: .feedbackAt)
@@ -139,7 +139,7 @@ public struct PulsarPetCareState: Codable, Sendable, Equatable {
     }
 
     /// 本家ペンデュラムの 3 ボタン操作（上=選択 / 中=確定 / 下=戻る）
-    public mutating func handleButton(_ input: PendulumButtonInput, now: Date = Date()) {
+    public mutating func handleButton(_ input: LcdButtonInput, now: Date = Date()) {
         let current = aged(to: now)
         hunger = current.hunger
         mood = current.mood

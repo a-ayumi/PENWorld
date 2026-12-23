@@ -20,7 +20,7 @@ enum WidgetShellSkinOption: String, AppEnum {
         ]
     }
 
-    func resolved(fallback: PendulumShellSkin) -> PendulumShellSkin {
+    func resolved(fallback: LcdShellSkin) -> LcdShellSkin {
         switch self {
         case .appDefault: fallback
         case .steelBlue: .steelBlue
@@ -83,7 +83,7 @@ enum WidgetColorModeOption: String, AppEnum {
         ]
     }
 
-    func resolved(fallback: PendulumLCDColorMode) -> PendulumLCDColorMode {
+    func resolved(fallback: LcdColorMode) -> LcdColorMode {
         switch self {
         case .appDefault: fallback
         case .color: .color
@@ -92,7 +92,7 @@ enum WidgetColorModeOption: String, AppEnum {
     }
 }
 
-struct PendulumWidgetConfigIntent: WidgetConfigurationIntent {
+struct LcdWidgetConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource { "ペンデュラム設定" }
     static var description: IntentDescription { "筐体カラー・モンスター種族・モノクロ液晶表示をカスタマイズします。" }
 
@@ -112,9 +112,9 @@ struct PulsarDioramaEntry: TimelineEntry {
     let scene: PulsarSimulatedScene?
     let care: PulsarPetCareState
     let walkStep: Int
-    let skin: PendulumShellSkin
+    let skin: LcdShellSkin
     let monster: PulsarEvolutionStage
-    let colorMode: PendulumLCDColorMode
+    let colorMode: LcdColorMode
 }
 
 struct PulsarDioramaProvider: AppIntentTimelineProvider {
@@ -136,7 +136,7 @@ struct PulsarDioramaProvider: AppIntentTimelineProvider {
         )
     }
 
-    func snapshot(for configuration: PendulumWidgetConfigIntent, in context: Context) async -> PulsarDioramaEntry {
+    func snapshot(for configuration: LcdWidgetConfigIntent, in context: Context) async -> PulsarDioramaEntry {
         let now = Date()
         let snapshot = store.loadSnapshot() ?? (context.isPreview ? PulsarWidgetSnapshot.sample() : nil)
         let scene = snapshot.map { simulator.simulate(snapshot: $0, at: now) }
@@ -153,7 +153,7 @@ struct PulsarDioramaProvider: AppIntentTimelineProvider {
         )
     }
 
-    func timeline(for configuration: PendulumWidgetConfigIntent, in context: Context) async -> Timeline<PulsarDioramaEntry> {
+    func timeline(for configuration: LcdWidgetConfigIntent, in context: Context) async -> Timeline<PulsarDioramaEntry> {
         let now = Date()
         let snapshot = store.loadSnapshot()
         let baseCare = store.loadCareState()
@@ -204,9 +204,9 @@ struct PulsarDioramaProvider: AppIntentTimelineProvider {
     private func standaloneTimeline(
         now: Date,
         baseCare: PulsarPetCareState,
-        skin: PendulumShellSkin,
+        skin: LcdShellSkin,
         monster: PulsarEvolutionStage,
-        colorMode: PendulumLCDColorMode
+        colorMode: LcdColorMode
     ) -> Timeline<PulsarDioramaEntry> {
         let entries = (0 ..< 12).map { step -> PulsarDioramaEntry in
             let entryDate = now.addingTimeInterval(Double(step) * 5 * 60)
@@ -232,9 +232,9 @@ struct PulsarDioramaWidgetView: View {
     private let store = PulsarSnapshotStore()
 
     var body: some View {
-        let palette = PendulumShellPalette.forSkin(entry.skin)
+        let palette = LcdShellPalette.forSkin(entry.skin)
         ZStack {
-            PendulumShellBackground(palette: palette)
+            LcdShellBackground(palette: palette)
 
             switch family {
             case .systemSmall:
@@ -253,9 +253,9 @@ struct PulsarDioramaWidgetView: View {
         snapshot: PulsarWidgetSnapshot?,
         scene: PulsarSimulatedScene?,
         compact: Bool,
-        palette: PendulumShellPalette
+        palette: LcdShellPalette
     ) -> some View {
-        PendulumLCDWindow(
+        LcdWindow(
             snapshot: snapshot,
             scene: scene,
             care: entry.care,
@@ -272,14 +272,14 @@ struct PulsarDioramaWidgetView: View {
     private func smallBody(
         snapshot: PulsarWidgetSnapshot?,
         scene: PulsarSimulatedScene?,
-        palette: PendulumShellPalette
+        palette: LcdShellPalette
     ) -> some View {
         let thirdIcon: PixelIconKind = entry.care.needsClean ? .flush : .heart
         return VStack(spacing: 4) {
             lcdWindow(snapshot: snapshot, scene: scene, compact: true, palette: palette)
 
             HStack(spacing: 4) {
-                PendulumPhysicalButton(
+                LcdPhysicalButton(
                     intent: FeedPetIntent(),
                     actionLabel: "ごはん",
                     icon: .meat,
@@ -287,7 +287,7 @@ struct PulsarDioramaWidgetView: View {
                     palette: palette,
                     highlight: entry.care.hunger <= 2
                 )
-                PendulumPhysicalButton(
+                LcdPhysicalButton(
                     intent: TrainPetIntent(),
                     actionLabel: "とっくん",
                     icon: .dumbbell,
@@ -295,7 +295,7 @@ struct PulsarDioramaWidgetView: View {
                     palette: palette,
                     highlight: entry.care.slotPhase > 0
                 )
-                PendulumPhysicalButton(
+                LcdPhysicalButton(
                     intent: CleanPetIntent(),
                     actionLabel: "そうじ・ステータス",
                     icon: thirdIcon,
@@ -313,7 +313,7 @@ struct PulsarDioramaWidgetView: View {
     private func mediumBody(
         snapshot: PulsarWidgetSnapshot?,
         scene: PulsarSimulatedScene?,
-        palette: PendulumShellPalette
+        palette: LcdShellPalette
     ) -> some View {
         let thirdIcon: PixelIconKind = entry.care.needsClean ? .flush : .heart
         return HStack(spacing: 8) {
@@ -321,7 +321,7 @@ struct PulsarDioramaWidgetView: View {
                 .frame(maxWidth: .infinity)
 
             VStack(spacing: 2) {
-                PendulumPhysicalButton(
+                LcdPhysicalButton(
                     intent: FeedPetIntent(),
                     actionLabel: "ごはん",
                     icon: .meat,
@@ -329,7 +329,7 @@ struct PulsarDioramaWidgetView: View {
                     palette: palette,
                     highlight: entry.care.hunger <= 2
                 )
-                PendulumPhysicalButton(
+                LcdPhysicalButton(
                     intent: TrainPetIntent(),
                     actionLabel: "とっくん",
                     icon: .dumbbell,
@@ -337,7 +337,7 @@ struct PulsarDioramaWidgetView: View {
                     palette: palette,
                     highlight: entry.care.slotPhase > 0
                 )
-                PendulumPhysicalButton(
+                LcdPhysicalButton(
                     intent: CleanPetIntent(),
                     actionLabel: "そうじ・ステータス",
                     icon: thirdIcon,
@@ -355,7 +355,7 @@ struct PulsarDioramaWidgetView: View {
     private func largeBody(
         snapshot: PulsarWidgetSnapshot?,
         scene: PulsarSimulatedScene?,
-        palette: PendulumShellPalette
+        palette: LcdShellPalette
     ) -> some View {
         let thirdIcon: PixelIconKind = entry.care.needsClean ? .flush : .heart
         return VStack(spacing: 14) {
@@ -364,7 +364,7 @@ struct PulsarDioramaWidgetView: View {
                 .frame(height: 244)
 
             HStack(spacing: 24) {
-                PendulumPhysicalButton(
+                LcdPhysicalButton(
                     intent: FeedPetIntent(),
                     actionLabel: "ごはん",
                     icon: .meat,
@@ -372,7 +372,7 @@ struct PulsarDioramaWidgetView: View {
                     palette: palette,
                     highlight: entry.care.hunger <= 2
                 )
-                PendulumPhysicalButton(
+                LcdPhysicalButton(
                     intent: TrainPetIntent(),
                     actionLabel: "とっくん",
                     icon: .dumbbell,
@@ -380,7 +380,7 @@ struct PulsarDioramaWidgetView: View {
                     palette: palette,
                     highlight: entry.care.slotPhase > 0
                 )
-                PendulumPhysicalButton(
+                LcdPhysicalButton(
                     intent: CleanPetIntent(),
                     actionLabel: "そうじ・ステータス",
                     icon: thirdIcon,
@@ -406,7 +406,7 @@ struct PulsarDioramaWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(
             kind: kind,
-            intent: PendulumWidgetConfigIntent.self,
+            intent: LcdWidgetConfigIntent.self,
             provider: PulsarDioramaProvider()
         ) { entry in
             PulsarDioramaWidgetView(entry: entry)

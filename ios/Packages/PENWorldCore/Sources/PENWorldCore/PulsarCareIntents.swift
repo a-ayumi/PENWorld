@@ -5,7 +5,7 @@
     import WidgetKit
 
     /// 上ボタン（A）：液晶上部のメニューアイコンを選択
-    public struct PendulumSelectIntent: LiveActivityIntent {
+    public struct LcdSelectIntent: LiveActivityIntent {
         public static let title: LocalizedStringResource = "メニュー選択"
         public static let description = IntentDescription("ペンデュラム液晶のメニューアイコンを切り替えます。")
 
@@ -18,7 +18,7 @@
     }
 
     /// 中央ボタン（B）：選択中メニューの確定・スロット停止
-    public struct PendulumConfirmIntent: LiveActivityIntent {
+    public struct LcdConfirmIntent: LiveActivityIntent {
         public static let title: LocalizedStringResource = "決定"
         public static let description = IntentDescription("選択中のメニューを実行、またはスロットを停止します。")
 
@@ -31,7 +31,7 @@
     }
 
     /// 下ボタン（C）：戻る・キャンセル
-    public struct PendulumCancelIntent: LiveActivityIntent {
+    public struct LcdCancelIntent: LiveActivityIntent {
         public static let title: LocalizedStringResource = "もどる"
         public static let description = IntentDescription("メニュー選択やスロットを閉じて通常画面へ戻ります。")
 
@@ -87,7 +87,7 @@
             await syncAfterCare(care: care, now: now, store: store)
         }
 
-        static func executeButton(_ input: PendulumButtonInput) async {
+        static func executeButton(_ input: LcdButtonInput) async {
             let store = PulsarSnapshotStore()
             let now = Date()
             let care = (try? store.performButton(input, now: now)) ?? store.loadCareState()

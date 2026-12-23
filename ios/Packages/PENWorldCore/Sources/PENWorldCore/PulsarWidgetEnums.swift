@@ -16,27 +16,27 @@ public enum PulsarCareActionKind: String, Codable, Sendable {
 }
 
 /// 本家ペンデュラムと同じ 3 ボタン操作（上=選択 / 中=確定 / 下=戻る）
-public enum PendulumButtonInput: String, Codable, Sendable {
+public enum LcdButtonInput: String, Codable, Sendable {
     case menuSelect
     case confirm
     case cancel
 }
 
 /// 液晶上部アイコンバーの選択カーソル
-public enum PendulumMenuItem: Int, Codable, Sendable, CaseIterable {
+public enum LcdMenuItem: Int, Codable, Sendable, CaseIterable {
     case status = 0
     case feed = 1
     case train = 2
     case clean = 3
 
-    public var next: PendulumMenuItem {
+    public var next: LcdMenuItem {
         let all = Self.allCases
         return all[(rawValue + 1) % all.count]
     }
 }
 
 /// モンスター液晶表示モード（カラー / 初代モノクロ黒インク）
-public enum PendulumLCDColorMode: String, Codable, Sendable, CaseIterable {
+public enum LcdColorMode: String, Codable, Sendable, CaseIterable {
     case color
     case monochrome
 
@@ -102,7 +102,7 @@ public enum PulsarEvolutionStage: String, Codable, Sendable, CaseIterable {
         }
     }
 
-    public func walkFontName(colorMode: PendulumLCDColorMode) -> String {
+    public func walkFontName(colorMode: LcdColorMode) -> String {
         let prefix = (colorMode == .monochrome) ? "PulsarMono" : "PulsarWalk"
         return "\(prefix)\(fontStageSuffix)"
     }
@@ -127,7 +127,7 @@ public enum PulsarEvolutionStage: String, Codable, Sendable, CaseIterable {
     }
 }
 
-public enum PendulumShellSkin: String, Codable, Sendable, CaseIterable {
+public enum LcdShellSkin: String, Codable, Sendable, CaseIterable {
     case steelBlue
     case clearIce
     case retroIvory
