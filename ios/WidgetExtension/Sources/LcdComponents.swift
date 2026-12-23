@@ -381,7 +381,7 @@ struct LcdWindow: View {
     }
 }
 
-/// ペンデュラム特有の段差ケージ状液晶フレーム（四隅ラグ・側面リブ・ノッチ）
+/// 本体の段差ケージ状液晶フレーム（四隅ラグ・側面リブ・ノッチ）
 struct LcdCageFrame: View {
     let compact: Bool
     let metalColor: Color

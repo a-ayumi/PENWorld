@@ -4,7 +4,7 @@ import Observation
 import PENWorldCore
 import UIKit
 
-/// Dynamic Island / ロック画面のペンデュラム型ライブアクティビティを管理
+/// Dynamic Island / ロック画面の液晶ペット型ライブアクティビティを管理
 @MainActor
 @Observable
 final class LiveActivityManager {

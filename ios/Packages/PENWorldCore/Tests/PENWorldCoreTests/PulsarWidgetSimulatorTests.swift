@@ -92,7 +92,7 @@ struct PulsarWidgetSimulatorTests {
         #expect(store.loadSpriteData(for: "pet:1") != nil)
     }
 
-    @Test("たまごっち・ペンデュラム風の育成アクションが正しく反映される")
+    @Test("液晶ペット風の育成アクションが正しく反映される")
     func careActionsUpdateState() throws {
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("penworld-care-\(UUID().uuidString)", isDirectory: true)

@@ -1,7 +1,7 @@
 import PENWorldCore
 import SwiftUI
 
-/// 着せ替え対応：5種の初代ペンデュラム風シェルカラーパレット
+/// 着せ替え対応：5種のシェルカラーパレット
 struct LcdShellPalette {
     let shellTop: Color
     let shellBottom: Color

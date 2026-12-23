@@ -98,7 +98,7 @@ struct GameQualitySoakTests {
         #expect(PulsarEvolutionStage.cyberWolf.walkFontName(colorMode: .monochrome) == "PulsarMonoWolf")
     }
 
-    @Test("本家3ボタン操作（上=メニュー選択 / 中=確定 / 下=戻る）が仕様通り動く")
+    @Test("3ボタン操作（上=メニュー選択 / 中=確定 / 下=戻る）が仕様通り動く")
     func threeButtonVPetNavigation() {
         let now = Date(timeIntervalSince1970: 1_760_000_000)
         var state = PulsarPetCareState(hunger: 3, lastUpdatedAt: now)
