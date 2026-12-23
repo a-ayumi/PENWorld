@@ -21,6 +21,22 @@ export const OUT = { w: 960, h: 960 }
  */
 export const toonU = { uToon: { value: 0 }, uSunLum: { value: 1 }, uGrain: { value: 0 }, uPat: { value: 0 } }
 
+/**
+ * さんぽカメラの 切りぬき：カメラと 主人公（uCutB・w = 1 で 入り）の あいだに ある 物に、主人公の 見える まるい 穴を あける。
+ * 地面は 切らない（山の うらは カメラが よける）。cameraPosition から uCutB への 線に 近い 点を 消し、ふちは 市松の 点で ぼかす
+ */
+export const cutU = { uCutB: { value: new THREE.Vector4() } }
+const CUT = /* glsl */ `
+          if (uCutB.w > 0.5) {
+            vec3 ab = uCutB.xyz - cameraPosition;
+            vec3 ap = vCutP - cameraPosition;
+            float t = dot(ap, ab) / dot(ab, ab);
+            if (t < 0.94) {
+              float r = length(ap - ab * max(t, 0.0)) / mix(0.5, 0.85, clamp(t, 0.0, 1.0));
+              if (r < 0.75 || (r < 1.0 && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5)) discard;
+            }
+          }`
+
 /** 頂点スナップの格子（小さいほど揺れが強い） */
 const snap = { value: new THREE.Vector2(SCENE.w / 2, SCENE.h / 2) }
 
@@ -118,6 +134,21 @@ export function psx<T extends THREE.Material>(m: T, fx?: FxOpt): T {
           ${o.build ? PATTERN : ''}
           ${o.leaf ? LEAF : ''}`,
         )
+    }
+    if (!o.ground && shader.vertexShader.includes('#include <project_vertex>') && shader.fragmentShader.includes('#include <color_fragment>')) {
+      shader.uniforms.uCutB = cutU.uCutB
+      shader.vertexShader =
+        'varying vec3 vCutP;\n' +
+        shader.vertexShader.replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+          { vec4 q = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            q = instanceMatrix * q;
+          #endif
+          vCutP = (modelMatrix * q).xyz; }`,
+        )
+      shader.fragmentShader = 'varying vec3 vCutP; uniform vec4 uCutB;\n' + shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + CUT)
     }
     if (!o.soft && shader.fragmentShader.includes('#include <lights_fragment_end>')) {
       shader.uniforms.uToon = toonU.uToon

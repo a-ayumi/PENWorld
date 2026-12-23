@@ -478,7 +478,7 @@ function disposeMat(m: THREE.Material | THREE.Material[] | undefined) {
 
 /** 時代の 形（eras.ts）に わたす 材質：ランバートは 色ごとに 使い回す・光る 物は その つど */
 export function eraCtx(this: World) {
-  return { lam: (c: string) => this.sharedLam(c), basic: (c: string) => new THREE.MeshBasicMaterial({ color: c }) }
+  return { lam: (c: string) => this.sharedLam(c), basic: (c: string) => psx(new THREE.MeshBasicMaterial({ color: c }), { soft: true }) }
 }
 
 /** 家の見た目：くい → 土台 → 足場と かべ → 時代の 形（`eras.ts`）。古び（`houseWear`）で 形が かわる。大きさは BUILD_SCALE */
@@ -791,7 +791,7 @@ export function mountStruct(this: World, b: Struct) {
   const p = Math.min(1, b.mats / spec.need)
   const ctx = {
     lam: (c: string, m?: THREE.Texture) => (m ? this.lam(c, { map: m }) : this.sharedLam(c)),
-    basic: (c: string) => new THREE.MeshBasicMaterial({ color: c }),
+    basic: (c: string) => psx(new THREE.MeshBasicMaterial({ color: c }), { soft: true }),
     rock: this.rock(),
     bark: this.bark(),
     // 町の 時代の 色（ステージの 水の 色は のこす）
@@ -1894,7 +1894,7 @@ export function townLot(this: World, clear: number, outer = false, tight = false
 
 /** 見本（計画 B の 見た目）：7 つの時代の 家と塔を、新しい / 古びた で ならべる。確認用（`world.showEras()`） */
 export function showEras(this: World, wear: Wear = 0, from = 1, to = 9, scale = 1) {
-  const ctx = { lam: (c: string) => this.lam(c), basic: (c: string) => new THREE.MeshBasicMaterial({ color: c }) }
+  const ctx = { lam: (c: string) => this.lam(c), basic: (c: string) => psx(new THREE.MeshBasicMaterial({ color: c }), { soft: true }) }
   const g = new THREE.Group()
   // みおろしの画面で 左 → 右に ならぶように、ななめ（x+ / z-）に 置く
   const pad = new THREE.Mesh(new THREE.BoxGeometry(60, 0.3, 6), this.lam(['#7f9a5c', '#748a56', '#66784e'][wear]))

@@ -381,7 +381,7 @@ chips(document.getElementById('place-list')!, PLACES, () => placeId, (id) => {
   rebuildPlace()
 })
 // ---------------- 視点・音量 ----------------
-const VIEWS = { top: 'みおろし', behind: 'うしろ', eye: 'めせん' } as const
+const VIEWS = { top: 'みおろし', walk: 'さんぽ', behind: 'うしろ', eye: 'めせん' } as const
 type ViewId = keyof typeof VIEWS
 const viewBtn = document.getElementById('view-btn') as HTMLButtonElement
 const volBtn = document.getElementById('vol-btn') as HTMLButtonElement
@@ -389,12 +389,16 @@ let viewId: ViewId = load('pulsar-view', 'top', VIEWS)
 const showView = () => (viewBtn.textContent = `視点: ${VIEWS[viewId]}`)
 world.setView(viewId)
 showView()
-viewBtn.addEventListener('click', () => {
-  const order = Object.keys(VIEWS) as ViewId[]
-  viewId = order[(order.indexOf(viewId) + 1) % order.length]
+function changeView(v: ViewId) {
+  viewId = v
   save('pulsar-view', viewId)
   world.setView(viewId)
   showView()
+  syncCamBar()
+}
+viewBtn.addEventListener('click', () => {
+  const order = Object.keys(VIEWS) as ViewId[]
+  changeView(order[(order.indexOf(viewId) + 1) % order.length])
   beeper.unlock()
   beeper.beep(2200, 0.04)
 })
@@ -1304,7 +1308,13 @@ function toggleChrome() {
 // ---------------- カメラ（画面の中：ついていく / おまかせ / 回す） ----------------
 const camFollow = document.getElementById('cam-follow') as HTMLButtonElement
 const camAuto = document.getElementById('cam-auto') as HTMLButtonElement
+const camWalk = document.getElementById('cam-walk') as HTMLButtonElement
+camWalk.addEventListener('click', () => changeView(viewId === 'walk' ? 'top' : 'walk'))
 function syncCamBar() {
+  // さんぽの 間は 主人公に ついていく だけ（ペットに ついていく・おまかせは みおろしの もの）
+  const walking = world.view === 'walk'
+  camWalk.setAttribute('aria-pressed', String(walking))
+  camFollow.hidden = camAuto.hidden = walking
   const st = world.camState()
   camFollow.setAttribute('aria-pressed', String(st.follow))
   camAuto.setAttribute('aria-pressed', String(st.auto))
@@ -1323,8 +1333,9 @@ document.getElementById('cam-left')!.addEventListener('click', () => world.rotat
 document.getElementById('cam-right')!.addEventListener('click', () => world.rotateView(1))
 window.addEventListener('keydown', (e) => {
   if (typing(e) || e.repeat || mode !== 'inside') return
-  if (e.code === 'KeyF') camFollow.click()
-  if (e.code === 'KeyO') camAuto.click()
+  if (e.code === 'KeyW') camWalk.click()
+  if (e.code === 'KeyF' && !camFollow.hidden) camFollow.click()
+  if (e.code === 'KeyO' && !camAuto.hidden) camAuto.click()
   if (e.code === 'KeyQ') world.rotateView(-1)
   if (e.code === 'KeyE') world.rotateView(1)
 })

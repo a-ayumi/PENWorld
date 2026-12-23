@@ -789,6 +789,8 @@ export class World {
   zoomBy = Up.zoomBy
   panBy = Up.panBy
   setView = Up.setView
+  moveAxes = Up.moveAxes
+  walkCamera = Up.walkCamera
   tap = Up.tap
   farPos = Up.farPos
   freePos = Up.freePos
@@ -974,8 +976,10 @@ export class World {
   /** 住民の おねがい（ほしい 品の ショップ id・だれ・のこり 秒・つぶやきの 時計） */
   wish: { id: string; who: Creature; t: number; say: number } | null = null
   wishT = 150
-  /** 視点：top = 見下ろし / behind = ペットの少し後ろ / eye = ペットの目線 */
-  view: 'top' | 'behind' | 'eye' = 'top'
+  /** 視点：walk = 主人公の うしろを ついていく「さんぽ」/ top = 見下ろし / behind = ペットの少し後ろ / eye = ペットの目線 */
+  view: 'top' | 'walk' | 'behind' | 'eye' = 'top'
+  /** さんぽカメラ：向き（めざす 向きと いま）・見おろす 角度（度）・主人公からの 遠さ・先読み・山を よけて 上げた 角度・自分で まわした あとの 待ち */
+  readonly walk = { yaw: 0, yawTo: 0, pitch: 18, dist: 6.5, near: 6.5, ahead: new THREE.Vector2(), last: new THREE.Vector2(), lift: 0, hold: 0, snap: true }
   /** 見た目：ピクセル・ジオラマ（diorama.ts）。みおろしは平行投影、うしろ・めせんは this.camera（遠近）で同じ仕上げ */
   diorama!: DioramaLook
   readonly dioLook = new THREE.Vector3()

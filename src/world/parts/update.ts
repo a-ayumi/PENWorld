@@ -1231,6 +1231,11 @@ export function updateCamera(this: World, dt: number) {
     jolt()
     return
   }
+  if (this.view === 'walk') {
+    this.walkCamera(dt)
+    jolt()
+    return
+  }
   // 主人公視点：ペットの後ろ / 目線（2 本指の横ドラッグで向きを回す、縦で見上げ・見下ろし）
   const yaw = this.camYaw + this.camPan.x
   const ex = Math.sin(yaw)
@@ -1261,14 +1266,85 @@ export function updateCamera(this: World, dt: number) {
   void fz
 }
 
+/** スティックの 右・奥が さす 地面の 向き（いまの カメラから） */
+export function moveAxes(this: World) {
+  if (this.view === 'top') return this.diorama.screenAxes()
+  const yaw = this.view === 'walk' ? this.walk.yaw : this.camYaw + this.camPan.x
+  const f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
+  return { r: new THREE.Vector3(-f.z, 0, f.x), f }
+}
+
+/**
+ * さんぽカメラ（2026-12-23）：主人公の うしろから 見あげる 遠近の カメラ。
+ * 進む 先を すこし 先に 見る・横へ 歩くと ゆっくり うしろへ まわりこむ（自分で まわした あと 2.5 秒は しない）。
+ * 手前の 山は 見おろす 角度を 上げて よけ、建物と 木は psx.ts の 切りぬき（cutU）で 主人公の 所だけ すかす
+ */
+export function walkCamera(this: World, dt: number) {
+  const w = this.walk
+  const h = this.hero
+  const k = (s: number) => (w.snap ? 1 : 1 - Math.exp(-dt * s))
+  const jump = Math.hypot(h.x - w.last.x, h.z - w.last.y)
+  if (jump > 4) w.snap = true
+  const moving = !w.snap && jump > dt * 0.3
+  const turn = Math.abs(h.inputX) > 0.25 ? h.inputX : 0
+  w.hold = Math.max(0, w.hold - dt)
+  if (moving && turn && !w.hold) w.yawTo -= turn * dt * 0.75
+  w.yaw += (w.yawTo - w.yaw) * k(9)
+  w.near += (w.dist - w.near) * k(8)
+  const ax = moving ? ((h.x - w.last.x) / jump) * 1.2 : 0
+  const az = moving ? ((h.z - w.last.y) / jump) * 1.2 : 0
+  w.ahead.x += (ax - w.ahead.x) * k(2.2)
+  w.ahead.y += (az - w.ahead.y) * k(2.2)
+  w.last.set(h.x, h.z)
+
+  const gy = h.group.position.y
+  const target = this.dioLook.set(h.x + w.ahead.x, gy + 0.55 + w.near * 0.07, h.z + w.ahead.y)
+  this.look.x += (target.x - this.look.x) * k(10)
+  this.look.z += (target.z - this.look.z) * k(10)
+  this.look.y += (target.y - this.look.y) * k(5)
+
+  // 手前の 山：主人公が 見えて、カメラが 地面より 上に なる いちばん 低い 角度
+  const sx = Math.sin(w.yaw)
+  const sz = Math.cos(w.yaw)
+  let need = w.pitch
+  const lim = this.nav.half - 0.5
+  const ground = (x: number, z: number) => this.nav.h[this.nav.cellOf(x, z).k]
+  for (let d = 1; d <= w.near; d += 0.5) {
+    const x = this.look.x - sx * d
+    const z = this.look.z - sz * d
+    if (Math.abs(x) > lim || Math.abs(z) > lim) break
+    need = Math.max(need, THREE.MathUtils.radToDeg(Math.atan2(ground(x, z) + 0.4 + d * 0.1 - this.look.y, d)))
+  }
+  w.lift += (Math.min(62, need) - w.pitch - w.lift) * k(3.5)
+  const e = THREE.MathUtils.degToRad(w.pitch + w.lift)
+  const c = Math.cos(e) * w.near
+  const cx = this.look.x - sx * c
+  const cz = this.look.z - sz * c
+  // 角度が おいつく 前でも、カメラは 地面に もぐらせない
+  const floor = Math.abs(cx) > lim || Math.abs(cz) > lim ? -9 : ground(cx, cz) + 0.6
+  this.camera.position.set(cx, Math.max(floor, this.look.y + Math.sin(e) * w.near), cz)
+  this.camera.lookAt(this.look)
+  w.snap = false
+}
+
 /** ピンチ：f < 1 で寄る、f > 1 で引く */
 export function zoomBy(this: World, f: number) {
+  if (this.view === 'walk') {
+    this.walk.dist = THREE.MathUtils.clamp(this.walk.dist * f, 3.5, 16)
+    return
+  }
   // 島が広いほど 大きく引ける（島ぜんたいが見えるまで）
   this.camZoom = THREE.MathUtils.clamp(this.camZoom * f, 0.22, 2.3 * Math.max(1, SIZE / 20))
 }
 
 /** 2 本指ドラッグ（画面の高さに対する割合） */
 export function panBy(this: World, dx: number, dy: number) {
+  if (this.view === 'walk') {
+    this.walk.yawTo -= dx * 4.5
+    this.walk.pitch = THREE.MathUtils.clamp(this.walk.pitch + dy * 60, 6, 50)
+    this.walk.hold = 2.5
+    return
+  }
   if (this.view === 'top' && this.diorama) {
     // 新しい見た目：指でつかんだ地面が指についてくるように、見る所を自由に動かす（ついていく・おまかせは止まる）
     if (this.follow || this.auto) this.freeLook.copy(this.look)
@@ -1293,13 +1369,21 @@ export function panBy(this: World, dx: number, dy: number) {
   }
 }
 
-export function setView(this: World, v: 'top' | 'behind' | 'eye') {
+export function setView(this: World, v: World['view']) {
+  // さんぽは いまの みおろしと 同じ 向きから はじめる（スティックの 向きが かわらない）
+  if (v === 'walk') {
+    const { f } = this.diorama.screenAxes()
+    Object.assign(this.walk, { yaw: Math.atan2(f.x, f.z), yawTo: Math.atan2(f.x, f.z), pitch: 18, dist: 6.5, near: 6.5, lift: 0, hold: 0, snap: true })
+    this.auto = false
+    this.follow = true
+    this.heroFollow = true
+  }
   this.view = v
   this.camZoom = 1
   this.camPan.set(0, 0)
   this.camera.fov = 42
   // カメラのすぐ前にある木や仲間で画面がふさがらないよう、近くは描かない
-  this.camera.near = v === 'behind' ? 1.2 : v === 'eye' ? 0.35 : 0.1
+  this.camera.near = v === 'behind' ? 1.2 : v === 'eye' ? 0.35 : v === 'walk' ? 0.4 : 0.1
   this.camera.updateProjectionMatrix()
   this.camYaw = this.petYaw
   // 切り替え直後に遠くから飛んでこないよう、すぐ近くへ置く
@@ -1309,7 +1393,7 @@ export function setView(this: World, v: 'top' | 'behind' | 'eye') {
     this.camera.position.set(p.x - Math.sin(this.camYaw) * 2.8, this.ground(p) + 1.5, p.z - Math.cos(this.camYaw) * 2.8)
     this.look.set(p.x, this.ground(p) + 0.6, p.z)
   }
-  this.say(v === 'top' ? 'してん：みおろし' : v === 'behind' ? `してん：${this.nm(p)}の うしろ` : `してん：${this.nm(p)}の めせん`)
+  this.say(v === 'top' ? 'してん：みおろし' : v === 'walk' ? 'してん：さんぽ' : v === 'behind' ? `してん：${this.nm(p)}の うしろ` : `してん：${this.nm(p)}の めせん`)
 }
 
 /**

@@ -383,5 +383,6 @@ body.no-extras #lucky-panel, body.no-extras #road-panel, body.no-extras #mission
   #side-stat { left: 12px; top: 60px; width: calc((100vw - 100dvh) / 2 - 24px); }
   #side-log { left: 10px; top: 120px; width: calc((100vw - 100dvh) / 2 - 20px); bottom: 130px; }
   .act-bar { right: calc(env(safe-area-inset-right) + 12px); bottom: calc(env(safe-area-inset-bottom) + 30px); flex-direction: column; width: calc((100vw - 100dvh) / 2 - 24px); max-width: 160px; }
-  .cam-bar { max-width: calc((100vw - 100dvh) / 2 - 20px); }
+  .cam-bar { max-width: calc((100vw - 100dvh) / 2 - 20px); flex-wrap: wrap; }
+  .cam-bar button { flex: 1 0 auto; }
 }

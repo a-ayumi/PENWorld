@@ -1318,6 +1318,11 @@ export function setAuto(this: World, on: boolean) {
 
 /** カメラを 90° 回す（新しい見た目だけ） */
 export function rotateView(this: World, d: number) {
+  if (this.view === 'walk') {
+    this.walk.yawTo -= (d * Math.PI) / 4
+    this.walk.hold = 2.5
+    return
+  }
   this.diorama?.setYaw(this.diorama.yaw + d)
 }
 

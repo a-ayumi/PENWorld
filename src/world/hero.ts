@@ -125,7 +125,7 @@ export class TravelerHero {
       this.actionT = 0
       world.heroFollow = true
       world.follow = true
-      const axes = world.diorama.screenAxes()
+      const axes = world.moveAxes()
       const dx = axes.r.x * this.inputX + axes.f.x * this.inputZ
       const dz = axes.r.z * this.inputX + axes.f.z * this.inputZ
       const len = Math.hypot(dx, dz) || 1
