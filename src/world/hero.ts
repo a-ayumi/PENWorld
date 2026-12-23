@@ -1,6 +1,9 @@
 import * as THREE from 'three'
-import type { World } from './World'
+import type { Creature, Item, Struct, World } from './World'
+import { STRUCT_DESC } from './World'
 import { footY } from './parts/creatures'
+import { keepRadius } from './parts/village'
+import { STRUCTS } from './structures'
 
 export type HeroPose = 'idle' | 'walk1' | 'walk2' | 'dash' | 'wave' | 'inspect'
 
@@ -11,6 +14,43 @@ const GREETINGS = [
   'おしろ おおきくなったね！',
   'わーい！ なでてくれた！',
 ]
+
+const AGAIN = ['えへへ', 'くすぐったい', 'もう いっぱい！', 'ふふっ']
+const HELLO = ['おっ！', 'やあ！', 'おさんぽ？', 'こんにちは！', 'げんき？']
+const HELLO_BABY = ['わぁ！', 'だあれ？', 'あそぼ！', 'きゃっ']
+const HELLO_WILD = ['…？', 'じーっ', 'くんくん']
+const HELLO_RAIN = ['ぬれちゃうよ', 'あめだね…', 'かぜ ひかないでね']
+const HELLO_NIGHT = ['こんばんは', 'あかるいね', 'よふかし？']
+/** 地方ごとの 土けむりの 色（森・砂丘・入り江・雪原・回路峰・かざん・いせき） */
+const DUST = ['#d8c79a', '#f2d6a4', '#f4e2b8', '#ffffff', '#e4f0ff', '#8a7c78', '#c4c2ae']
+/** 同じ 子を なでて きく 間・同じ 畑や 木から とれる 間・同じ 子が あいさつする 間（秒） */
+export const PAT_GAP = 45
+export const HARVEST_GAP = 60
+const GREET_GAP = 40
+/** あいさつ しない 状態（たたかい・ねむり など） */
+const BUSY = new Set(['fight', 'hunt', 'assist', 'sleep', 'faint', 'dead', 'raid', 'march', 'siege', 'campaign', 'dance'])
+const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)]
+
+export type HeroTarget =
+  | { kind: 'pat'; c: Creature; label: string }
+  | { kind: 'harvest'; key: Item | Struct; x: number; z: number; name: string; label: string }
+  | { kind: 'struct'; b: Struct; label: string }
+  | { kind: 'keep'; x: number; label: string }
+  | { kind: 'call'; label: string }
+
+/** 土けむりの 1 つぶ（使い回す） */
+interface Puff { s: THREE.Sprite; t: number; max: number; a: number; size: number; vx: number; vz: number }
+const puffTex = () => {
+  const cv = document.createElement('canvas')
+  cv.width = cv.height = 6
+  const g = cv.getContext('2d')!
+  g.fillStyle = '#fff'
+  g.fillRect(1, 0, 4, 6)
+  g.fillRect(0, 1, 6, 4)
+  const t = new THREE.CanvasTexture(cv)
+  t.magFilter = t.minFilter = THREE.NearestFilter
+  return t
+}
 
 /**
  * 自由行動するモンスターたちの街を自分で歩いて探検できる主人公（ローブ＋ランタンの小さな旅人）
@@ -37,6 +77,17 @@ export class TravelerHero {
   private actionT = 0
   private initialized = false
   userMoved = false
+  /** 足の 高さ（段から おりる 時は 落ちる）と 落ちる 速さ・着地の つぶれ */
+  private y = 0
+  private vy = 0
+  private squash = 0
+  /** この 時刻（World.time）から また なでて きく / とれる。セーブしない */
+  private readonly readyAt = new WeakMap<object, number>()
+  private readonly met = new WeakMap<Creature, number>()
+  private greetT = 0
+  private stepT = 0
+  private dustI = 0
+  private readonly dust: Puff[] = []
 
   constructor() {
     const loader = new THREE.TextureLoader()
@@ -73,11 +124,20 @@ export class TravelerHero {
     this.lanternLight = new THREE.PointLight('#ffbd66', 1.8, 9.5, 1.4)
     this.lanternLight.position.set(0.35, 0.9, 0.35)
     this.group.add(this.lanternLight)
+
+    const map = puffTex()
+    for (let i = 0; i < 16; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }))
+      s.visible = false
+      this.dust.push({ s, t: 0, max: 1, a: 1, size: 0.2, vx: 0, vz: 0 })
+    }
   }
 
   placeNear(x: number, z: number, groundY: number) {
     this.x = x
     this.z = z
+    this.y = groundY
+    this.vy = 0
     this.group.position.set(x, groundY, z)
     this.initialized = true
   }
@@ -133,6 +193,12 @@ export class TravelerHero {
       const speed = (dashing ? 2.75 : 1.75) * roadBoost
       if (this.walk(world, dx / len, dz / len, speed * Math.min(1, mag) * dt)) {
         this.treadT += dt
+        this.greet(dt, world)
+        // 足が つく たびに 土けむり
+        if ((this.stepT -= dt) <= 0 && this.vy === 0) {
+          this.stepT = dashing ? 0.17 : 0.3
+          this.puff(world, dashing ? 2 : 1, dashing ? 1.25 : 1)
+        }
         if (this.treadT >= 0.35) {
           this.treadT = 0
           world.paths.tread(this.x, this.z, 2)
@@ -176,7 +242,29 @@ export class TravelerHero {
 
     const groundY = footY(world, this.x, this.z)
     const bobY = moving ? Math.abs(Math.sin(this.hopT)) * (dashing ? 0.10 : 0.055) : Math.sin(world.time * 2.5) * 0.015
-    this.group.position.set(this.x, groundY, this.z)
+    if (this.y > groundY + 0.22 && this.y < groundY + 3) {
+      // 段から とびおりた：落ちて、着いたら 土けむりと つぶれ
+      this.vy -= 15 * dt
+      this.y += this.vy * dt
+      if (this.y <= groundY + 0.01) {
+        this.y = groundY
+        this.vy = 0
+        this.squash = 1
+        this.puff(world, 5, 1.5)
+      }
+    } else {
+      if (this.vy < -1.5) {
+        this.squash = 1
+        this.puff(world, 5, 1.5)
+      }
+      this.vy = 0
+      this.y = Math.abs(groundY - this.y) > 1.2 ? groundY : this.y + (groundY - this.y) * Math.min(1, dt * 22)
+    }
+    this.squash = Math.max(0, this.squash - dt * 5)
+    const sq = this.squash * (world.reducedMotion ? 0.08 : 0.24)
+    this.sprite.scale.set(0.75 * (1 + sq), 0.75 * (1 - sq), 1)
+    this.tickDust(dt)
+    this.group.position.set(this.x, this.y, this.z)
     this.sprite.position.y = Math.max(0, bobY)
 
     // ランタンの揺らぎ＆夜間の温かい照度アップ
@@ -219,73 +307,197 @@ export class TravelerHero {
     this.z = p.z
   }
 
-  /** なでる・挨拶・建物を調べるインタラクション */
-  interact(world: World) {
-    world.heroFollow = true
-    // 1. 近くのモンスターがいれば「なでる＆挨拶」
-    let nearest = null as (typeof world.creatures)[number] | null
-    let bestDist = 3.4
+  /** いま ボタンを 押したら だれに / 何に するか。いちばん 近い 物（生き物が 同じくらいなら 生き物）。敵は えらばない */
+  target(world: World): HeroTarget {
+    let best: HeroTarget = { kind: 'call', label: 'あいぼうを よぶ' }
+    let score = 99
+    const here = world.stageIndex
     for (const c of world.creatures) {
-      if (!world.alive(c) || c.inside) continue
+      if (!world.alive(c) || c.inside || c.evo || c.retired || c.army || c.squadFoe || c.sp.temper === 'wild' && !world.ally(c)) continue
       const d = Math.hypot(c.x - this.x, c.z - this.z)
-      if (d < bestDist) {
-        bestDist = d
-        nearest = c
+      if (d < 2.6 && d - 0.4 < score) {
+        score = d - 0.4
+        best = { kind: 'pat', c, label: `なでる（${world.nm(c)}）` }
       }
     }
+    for (const it of world.items) {
+      if (it.stage !== here || it.kind !== 'sapling' || it.grow < 1) continue
+      const d = Math.hypot(it.x - this.x, it.z - this.z) - 0.4
+      if (d < 1.6 && d < score) {
+        score = d
+        best = { kind: 'harvest', key: it, x: it.x, z: it.z, name: 'かじゅ', label: this.ripe(world, it) ? 'しゅうかく（かじゅ）' : 'しらべる（かじゅ）' }
+      }
+    }
+    for (const b of world.structs) {
+      if (b.stage !== here || b.kind === 'wall' || b.kind === 'bridge') continue
+      const d = Math.hypot(b.x - this.x, b.z - this.z) - Math.max(STRUCTS[b.kind].r, 0.9)
+      if (d > 1.6 || d >= score) continue
+      score = d
+      const name = STRUCTS[b.kind].name
+      best =
+        b.kind === 'farm' && world.structDone(b)
+          ? { kind: 'harvest', key: b, x: b.x, z: b.z, name, label: this.ripe(world, b) ? `しゅうかく（${name}）` : `しらべる（${name}）` }
+          : { kind: 'struct', b, label: `しらべる（${name}）` }
+    }
+    const st = world.stage.start
+    if (st && world.keepMesh) {
+      const d = Math.hypot(st.x - this.x, st.z - this.z) - keepRadius(world.townEra(), world.castleRooms())
+      if (d < 2.4 && d < score) best = { kind: 'keep', x: st.x, label: 'しらべる（おしろ）' }
+    }
+    return best
+  }
 
-    if (nearest) {
-      this.facingRight = nearest.x >= this.x
-      this.actionPose = 'wave'
-      this.actionT = 0.95
-      nearest.vy = 2.6
-      nearest.affinity = Math.min(100, nearest.affinity + 12)
+  private ripe(world: World, key: object) {
+    return world.time >= (this.readyAt.get(key) ?? 0)
+  }
+
+  /** なでる・しゅうかく・建物を しらべる・あいぼうを よぶ（ボタン） */
+  interact(world: World) {
+    // 前の しぐさの とちゅうは うけつけない（連打）
+    if (this.actionT > 0.35) return
+    world.heroFollow = true
+    const t = this.target(world)
+    const pose = (p: 'wave' | 'inspect', sec: number) => {
+      this.actionPose = p
+      this.actionT = sec
+    }
+    if (t.kind === 'pat') {
+      const c = t.c
+      this.faceTo(world, c.x, c.z)
+      pose('wave', 0.95)
+      world.turnTo(c, this.x - c.x, this.z - c.z)
+      this.met.set(c, world.time + GREET_GAP)
+      if (!this.ripe(world, c)) {
+        // さっき なでた ばかり：よろこぶ だけ（けいけんち・なかよしは ふえない）
+        c.chat = { text: pick(AGAIN), start: world.time, until: world.time + 2, hero: true }
+        world.onSfx('select')
+        return
+      }
+      this.readyAt.set(c, world.time + PAT_GAP)
+      c.vy = 2.6
+      if (c.state === 'idle' || c.state === 'wander') world.setState(c, 'happy', 1.2)
+      c.affinity = Math.min(100, c.affinity + 12)
       world.stats.mood = Math.min(100, world.stats.mood + 6)
-      world.gainXp(nearest, 6)
-      const line = GREETINGS[Math.floor(Math.random() * GREETINGS.length)]
-      nearest.chat = { text: line, start: world.time, until: world.time + 3.2 }
-      world.say(`${nearest.nick ?? nearest.sp.name} を なでた！「${line}」`)
+      const line = pick(GREETINGS)
+      c.chat = { text: line, start: world.time, until: world.time + 3.2, hero: true }
+      world.burst(c.x, world.ground(c) + world.size(c) + 0.2, c.z, 'heart', 3, 1)
+      world.say(`${world.nm(c)} を なでた！「${line}」`)
+      world.onSfx('ok')
+      world.gainXp(c, 6)
+      return
+    }
+    if (t.kind === 'harvest') {
+      this.faceTo(world, t.x, t.z)
+      pose('inspect', 0.85)
+      const left = Math.ceil((this.readyAt.get(t.key) ?? 0) - world.time)
+      if (left > 0) {
+        world.say(`${t.name}：つぎの 実りまで あと ${left} びょう`)
+        world.onSfx('select')
+        return
+      }
+      this.readyAt.set(t.key, world.time + HARVEST_GAP)
+      world.dropFood(t.x + (Math.random() - 0.5) * 0.8, t.z + 0.6, 1.5)
+      world.burst(t.x, world.stage.heightAt(t.x, t.z) + 0.9, t.z, 'spark', 6, 1.4)
+      world.say(`${t.name}の 実りを しゅうかくした！`)
       world.onSfx('ok')
       return
     }
-
-    // 2. 近くの果樹（成長した木）や畑を収穫する
-    const tree = world.items.find(
-      (it) => it.stage === world.stageIndex && it.kind === 'sapling' && it.grow >= 1 && Math.hypot(it.x - this.x, it.z - this.z) < 3.0,
-    )
-    const farm = world.structs.find(
-      (b) => b.stage === world.stageIndex && b.kind === 'farm' && world.structDone(b) && Math.hypot(b.x - this.x, b.z - this.z) < 3.4,
-    )
-    if (tree || farm) {
-      const tx = tree ? tree.x : farm!.x
-      const tz = tree ? tree.z : farm!.z
-      this.facingRight = tx >= this.x
-      this.actionPose = 'inspect'
-      this.actionT = 0.85
-      world.dropFood(tx + (Math.random() - 0.5) * 0.8, tz + 0.6, 1.5)
-      world.burst(tx, world.stage.heightAt(tx, tz) + 0.9, tz, 'spark', 6, 1.4)
-      world.say(tree ? 'かじゅを ゆらして 実りを しゅうかくした！' : 'はたけの 実りを しゅうかくした！')
-      world.onSfx('ok')
-      return
-    }
-
-    // 3. 近くの建物・お城を調べる（ランタンを掲げるポーズ）
-    this.actionPose = 'inspect'
-    this.actionT = 1.05
-    const center = world.townCenter()
-    const distCastle = Math.hypot(center.x - this.x, center.z - this.z)
-    if (distCastle < 6.0) {
-      world.say(`${world.villageName()} の 中心を見上げた！（★${Math.floor(world.vScore)}）`)
-      world.onSfx('select')
-      return
-    }
-
-    // 3. まわりに誰もいなければランタンを掲げて相棒を呼ぶ
-    world.pet.tx = this.x + (this.facingRight ? 1.4 : -1.4)
-    world.pet.tz = this.z + 0.6
-    world.pet.state = 'come'
-    world.pet.t = 3.5
-    world.say('ランタンをかかげて パートナーを よんだ！')
+    pose('inspect', 1.05)
     world.onSfx('select')
+    if (t.kind === 'struct') {
+      const b = t.b
+      const spec = STRUCTS[b.kind]
+      this.faceTo(world, b.x, b.z)
+      if (!world.structDone(b)) world.say(`${spec.name}を たてている とちゅう（しざい ${Math.floor(b.mats)}/${spec.need}）`)
+      else if (b.kind === 'diner') world.say(`ごはんや：たべものが ${b.stock ?? 0} こ ためてある`)
+      else world.say(`${spec.name}：${STRUCT_DESC[b.kind]}`)
+      return
+    }
+    if (t.kind === 'keep') {
+      this.faceTo(world, t.x, world.stage.start!.z)
+      world.say(`${world.villageName()} の 中心を見上げた！（★${Math.floor(world.vScore)}）`)
+      return
+    }
+    // まわりに 何も なければ ランタンを かかげて 相棒を 呼ぶ
+    const p = world.pet
+    if (!world.alive(p) || p.state === 'fight' || p.state === 'sleep' || p.evo) {
+      world.say(`${world.nm(p)}は いま 手が はなせない みたい`)
+      return
+    }
+    p.tx = this.x + (this.facingRight ? 1.4 : -1.4)
+    p.tz = this.z + 0.6
+    p.state = 'come'
+    p.t = 3.5
+    world.say('ランタンをかかげて パートナーを よんだ！')
+  }
+
+  /** 相手の いる 側（画面の 左右）を むく */
+  private faceTo(world: World, x: number, z: number) {
+    const { r } = world.moveAxes()
+    this.facingRight = (x - this.x) * r.x + (z - this.z) * r.z >= 0
+  }
+
+  /** すれちがい：歩いて いる 時、2.5 マス いないの 住民が こちらを むいて ひとこと。手が あいて いる 子だけ 立ちどまる（しごとは 止めない） */
+  private greet(dt: number, world: World) {
+    if ((this.greetT -= dt) > 0) return
+    this.greetT = 0.2
+    if (world.creatures.filter((c) => c.chat && c.chat.until > world.time).length >= 2) return
+    let who = null as Creature | null
+    let bd = 2.5
+    for (const c of world.creatures) {
+      if (!world.alive(c) || c.inside || c.evo || c.retired || c.army || c.squadFoe || BUSY.has(c.state) || (c.sp.temper === 'wild' && !world.ally(c))) continue
+      if ((this.met.get(c) ?? 0) > world.time) continue
+      const d = Math.hypot(c.x - this.x, c.z - this.z)
+      if (d < bd) {
+        bd = d
+        who = c
+      }
+    }
+    if (!who) return
+    this.greetT = 2.4
+    this.met.set(who, world.time + GREET_GAP)
+    const lines = who.team === 'wild' ? HELLO_WILD : who.grow > 0 || who.sp.tier === 1 ? HELLO_BABY : world.weather === 'rain' ? HELLO_RAIN : world.night > 0.5 ? HELLO_NIGHT : HELLO
+    who.chat = { text: pick(lines), start: world.time, until: world.time + 1.9, hero: true }
+    if (who.state === 'idle' || who.state === 'wander') {
+      world.setState(who, 'happy', 0.9)
+      who.vy = 1.7
+    }
+    world.turnTo(who, this.x - who.x, this.z - who.z)
+  }
+
+  /** 足もとの 土けむり：地方の 地面の 色・ふみかためた 道の 上は うすく */
+  private puff(world: World, n: number, big = 1) {
+    const id = world.stage.region?.(this.x, this.z).id ?? world.stageIndex
+    const road = world.paths.level(this.x, this.z) > 0
+    for (let i = 0; i < n; i++) {
+      const p = this.dust[this.dustI++ % this.dust.length]
+      const m = p.s.material
+      m.color.set(DUST[id] ?? DUST[0]).multiply(world.creatureTint)
+      p.max = p.t = (0.42 + Math.random() * 0.2) * (world.reducedMotion ? 0.6 : 1)
+      p.a = road ? 0.4 : 0.75
+      p.size = (0.1 + Math.random() * 0.06) * big
+      p.vx = (Math.random() - 0.5) * 0.7 * big
+      p.vz = (Math.random() - 0.5) * 0.7 * big
+      p.s.position.set(this.x + p.vx * 0.15, this.y + 0.05, this.z + p.vz * 0.15)
+      if (p.s.parent !== world.scene) world.scene.add(p.s)
+      p.s.visible = true
+    }
+  }
+
+  private tickDust(dt: number) {
+    for (const p of this.dust) {
+      if (p.t <= 0) continue
+      p.t -= dt
+      if (p.t <= 0) {
+        p.s.visible = false
+        continue
+      }
+      const k = 1 - p.t / p.max
+      p.s.position.x += p.vx * dt
+      p.s.position.z += p.vz * dt
+      p.s.position.y += dt * 0.35
+      p.s.scale.setScalar(p.size * (0.7 + k * 1.1))
+      p.s.material.opacity = p.a * (1 - k)
+    }
   }
 }

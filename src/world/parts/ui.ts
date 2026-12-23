@@ -1002,7 +1002,7 @@ export function drawHud(this: World) {
     if (c.sp.boss) continue
     if (c.state === 'fight' || c.state === 'assist' || c.hp < c.maxHp - 0.5 || c.team === 'pet') this.bar(top.x - 10, top.y - 2, 20, c.hp / c.maxHp)
     // 住民どうしの ふきだし会話（最大 1 ペア・画面内のみ・重なったら 1 段上へ）
-    if (c.chat && this.time >= c.chat.start && this.time < c.chat.until && !lite) {
+    if (c.chat && this.time >= c.chat.start && this.time < c.chat.until && (!lite || c.chat.hero)) {
       const txt = c.chat.text
       g.font = `9px ${FONT}`
       const bw = Math.ceil(g.measureText(txt).width) + 8

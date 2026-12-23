@@ -118,7 +118,7 @@ export interface Creature {
   /** おきにいり（推し・セーブする）：長生き＆目印つき */
   fav?: boolean
   /** 住民どうしの ふきだし会話（セーブしない） */
-  chat?: { text: string; start: number; until: number }
+  chat?: { text: string; start: number; until: number; /** 主人公への ひとこと（画面に 入って いる 間も 出す） */ hero?: boolean }
   /** 遠方 AI 間引き用の蓄積 delta（セーブしない） */
   aiAcc?: number
   tendTo: Struct | null
@@ -790,6 +790,7 @@ export class World {
   panBy = Up.panBy
   setView = Up.setView
   moveAxes = Up.moveAxes
+  turnTo = Cr.turnTo
   walkCamera = Up.walkCamera
   tap = Up.tap
   farPos = Up.farPos
@@ -851,6 +852,8 @@ export class World {
   /** プレイヤーが操作して街を歩ける主人公（ローブ＋ランタンの小さな旅人） */
   readonly hero = new TravelerHero()
   heroFollow = false
+  /** 画面の 右が さす 地面の 向き（毎フレーム。生き物の 左右の 向きに 使う） */
+  faceR = new THREE.Vector3(1, 0, 0)
   boltT = 20
   decorKey = ''
   decorT = 0
