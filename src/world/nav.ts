@@ -88,6 +88,12 @@ export class NavGrid {
   standable(x: number, z: number, swim: boolean) {
     return this.open(this.cellOf(x, z).k, swim)
   }
+  /** その点から いちばん近い 立てる 所（まわりが ぜんぶ ふさがっていれば null） */
+  nearestStand(x: number, z: number, swim: boolean) {
+    const c = this.cellOf(x, z)
+    const o = this.nearestOpen(c.i, c.j, swim, 24)
+    return o ? this.center(o.i, o.j) : null
+  }
   /** a の升目から b の升目へ 1 歩で行けるか（のぼりは CLIFF まで・とびおりは DROP まで） */
   step(ka: number, kb: number) {
     const d = this.h[kb] - this.h[ka]
@@ -254,8 +260,8 @@ export class NavGrid {
   }
 
   /** ふさがった升目のまわりで いちばん近い 立てる升目 */
-  private nearestOpen(i0: number, j0: number, swim: boolean) {
-    for (let r = 1; r < 8; r++)
+  private nearestOpen(i0: number, j0: number, swim: boolean, max = 8) {
+    for (let r = 1; r < max; r++)
       for (let dj = -r; dj <= r; dj++)
         for (let di = -r; di <= r; di++) {
           if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue

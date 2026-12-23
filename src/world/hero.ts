@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { World } from './World'
+import { footY } from './parts/creatures'
 
 export type HeroPose = 'idle' | 'walk1' | 'walk2' | 'dash' | 'wave' | 'inspect'
 
@@ -30,6 +31,8 @@ export class TravelerHero {
   private walkPhase = 0
   private hopT = 0
   private treadT = 0
+  /** かべに そって すべる 向き（1 / -1）。毎フレーム 左右に ふるえない ように おぼえておく */
+  private slide = 1
   private actionPose: 'wave' | 'inspect' | null = null
   private actionT = 0
   private initialized = false
@@ -111,6 +114,7 @@ export class TravelerHero {
       this.placeNear(sx, sz, world.stage.heightAt(sx, sz))
     }
 
+    this.unstick(world)
     const mag = Math.hypot(this.inputX, this.inputZ)
     const moving = mag > 0.12
     const dashing = mag > 0.78
@@ -127,17 +131,7 @@ export class TravelerHero {
       const len = Math.hypot(dx, dz) || 1
       const roadBoost = 1 + world.paths.level(this.x, this.z) * 0.1
       const speed = (dashing ? 2.75 : 1.75) * roadBoost
-      const nx = this.x + (dx / len) * speed * Math.min(1, mag) * dt
-      const nz = this.z + (dz / len) * speed * Math.min(1, mag) * dt
-
-      const limit = (world.worldMode ? 54 : 15) - 1.2
-      const clampedX = THREE.MathUtils.clamp(nx, -limit, limit)
-      const clampedZ = THREE.MathUtils.clamp(nz, -limit, limit)
-      const curH = world.stage.heightAt(this.x, this.z)
-      const nextH = world.stage.heightAt(clampedX, clampedZ)
-      if (Math.abs(nextH - curH) < 1.35) {
-        this.x = clampedX
-        this.z = clampedZ
+      if (this.walk(world, dx / len, dz / len, speed * Math.min(1, mag) * dt)) {
         this.treadT += dt
         if (this.treadT >= 0.35) {
           this.treadT = 0
@@ -180,7 +174,7 @@ export class TravelerHero {
       case 'inspect': this.setFrame(2, 1, !this.facingRight); break
     }
 
-    const groundY = world.stage.heightAt(this.x, this.z)
+    const groundY = footY(world, this.x, this.z)
     const bobY = moving ? Math.abs(Math.sin(this.hopT)) * (dashing ? 0.10 : 0.055) : Math.sin(world.time * 2.5) * 0.015
     this.group.position.set(this.x, groundY, this.z)
     this.sprite.position.y = Math.max(0, bobY)
@@ -190,6 +184,39 @@ export class TravelerHero {
     this.lanternLight.intensity = (1.3 + world.night * 2.6 + (pose === 'inspect' ? 1.5 : 0)) * flicker
     this.lanternLight.position.x = this.facingRight ? 0.42 : -0.42
     this.lanternLight.position.y = pose === 'inspect' ? 1.45 : 0.85
+  }
+
+  /** 1 歩で すすむ：歩ける 升目（住民と 同じ `nav`）だけ。城・建物・木・水・崖に ななめに 当たったら、そって すべる */
+  private walk(world: World, ux: number, uz: number, dist: number) {
+    const nav = world.nav
+    const limit = nav.half - 1.5
+    const k0 = nav.cellOf(this.x, this.z).k
+    // まっすぐ → 前に すべった 側へ すこしずつ 向きを かえて ためす（そるほど おそく）
+    for (const deg of [0, 20, -20, 40, -40, 60, -60, 78, -78]) {
+      const a = (deg * this.slide * Math.PI) / 180
+      const c = Math.cos(a)
+      const s = Math.sin(a)
+      const step = dist * c
+      const x = THREE.MathUtils.clamp(this.x + (ux * c - uz * s) * step, -limit, limit)
+      const z = THREE.MathUtils.clamp(this.z + (ux * s + uz * c) * step, -limit, limit)
+      if (Math.hypot(x - this.x, z - this.z) < dist * 0.1) continue
+      if (!nav.standable(x, z, false) || !nav.step(k0, nav.cellOf(x, z).k)) continue
+      if (deg < 0) this.slide = -this.slide
+      this.x = x
+      this.z = z
+      return true
+    }
+    return false
+  }
+
+  /** 立っている 所に 建物が できた・城が 大きくなった 時は、いちばん 近い 空いた 所へ 出す */
+  private unstick(world: World) {
+    world.obstacles() // 物の 置き方が かわっていれば 升目を 作りなおす
+    if (world.nav.standable(this.x, this.z, false)) return
+    const p = world.nav.nearestStand(this.x, this.z, false)
+    if (!p) return
+    this.x = p.x
+    this.z = p.z
   }
 
   /** なでる・挨拶・建物を調べるインタラクション */

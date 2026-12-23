@@ -114,7 +114,7 @@ export function ground(this: World, c: Creature) {
  * 足もとの高さ。坂の上では 体のまわり（半径 0.22）で いちばん高い所に立たせる
  * （地面の三角形は 0.5 マスごとの平らな面なので、まんなかの高さだけだと 坂や段差に めりこんで見える）
  */
-function footY(w: World, x: number, z: number) {
+export function footY(w: World, x: number, z: number) {
   const h = w.stage.heightAt
   const r = 0.22
   return Math.max(h(x, z), h(x + r, z), h(x - r, z), h(x, z + r), h(x, z - r)) + 0.02
