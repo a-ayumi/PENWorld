@@ -1446,6 +1446,7 @@ export function updateVillage(this: World, dt: number) {
     this.updateSecrets()
   }
   this.releaseFoods()
+  this.tidyResources()
   this.roleT += 1
   if (this.roleT >= 15) {
     this.roleT = 0

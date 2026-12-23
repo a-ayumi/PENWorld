@@ -682,10 +682,7 @@ export function spawnResource(this: World, x?: number, z?: number, want?: ResKin
     const c = this.townCenter()
     const far = this.resources.filter((r) => !r.taken && Math.hypot(r.x - c.x, r.z - c.z) > 22).sort((a, b) => Math.hypot(b.x - c.x, b.z - c.z) - Math.hypot(a.x - c.x, a.z - c.z))[0]
     if (!far) return
-    this.scene.remove(far.mesh)
-    far.mesh.geometry.dispose()
-    ;(far.mesh.material as THREE.Material).dispose()
-    this.resources.splice(this.resources.indexOf(far), 1)
+    this.removeResource(far)
   }
   const kind: ResKind = want ?? (Math.random() < 0.55 ? 'wood' : 'stone')
   if (x === undefined || z === undefined) {
@@ -703,7 +700,13 @@ export function spawnResource(this: World, x?: number, z?: number, want?: ResKin
   }
   x = THREE.MathUtils.clamp(x, -HALF, HALF)
   z = THREE.MathUtils.clamp(z, -HALF, HALF)
-  if (!force && this.obstacles().some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.2)) return
+  // 城・建物・へいの 中に 出たら：ふつうは やめる。かならず 出す 時（めぐみ・風車など）は 近くの 空いた 所へ
+  if (force) {
+    const p = this.openSpot(x, z)
+    if (!p) return
+    x = p.x
+    z = p.z
+  } else if (this.obstacles().some((o) => Math.hypot(o.x - x!, o.z - z!) < o.r + 0.2)) return
   const mesh =
     kind === 'wood'
       ? new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.5, 6).rotateZ(Math.PI / 2), this.lam('#8a5a34', { map: Tex.bark() }))
@@ -712,6 +715,64 @@ export function spawnResource(this: World, x?: number, z?: number, want?: ResKin
   mesh.rotation.y = Math.random() * Math.PI
   this.scene.add(mesh)
   this.resources.push({ kind, x, z, mesh, taken: null })
+}
+
+/** 当たりの 中や 歩けない 所なら、いちばん 近い 空いた 所を さがす（まわりへ 0.6 マスずつ・12 マスまで）。無ければ null */
+export function openSpot(this: World, x: number, z: number): { x: number; z: number } | null {
+  const obs = this.obstacles()
+  const free = (px: number, pz: number) =>
+    Math.abs(px) <= HALF && Math.abs(pz) <= HALF && !obs.some((o) => Math.hypot(o.x - px, o.z - pz) < o.r + 0.3) && (!this.nav || this.nav.standable(px, pz, false))
+  if (free(x, z)) return { x, z }
+  for (let k = 1; k <= 20; k++) {
+    const n = 6 + k * 2
+    const a0 = Math.random() * Math.PI * 2
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * Math.PI * 2
+      const px = x + Math.cos(a) * k * 0.6
+      const pz = z + Math.sin(a) * k * 0.6
+      if (free(px, pz)) return { x: px, z: pz }
+    }
+  }
+  return null
+}
+
+/** 落ちている 資材を 1 つ けす */
+export function removeResource(this: World, r: World['resources'][number]) {
+  const i = this.resources.indexOf(r)
+  if (i < 0) return
+  this.scene.remove(r.mesh)
+  r.mesh.geometry.dispose()
+  ;(r.mesh.material as THREE.Material).dispose()
+  this.resources.splice(i, 1)
+}
+
+/**
+ * 資材が 枠を ふさがない ように する（1 秒ごと）。町が 育たなくなる 原因が 3 つ あった：
+ * ひろう 子が 戦いなどに うつっても「予約」が のこる / 大きくなった 城の 下に うまる / 行けない 所に ある
+ */
+export function tidyResources(this: World) {
+  const obs = this.obstacles()
+  for (const r of [...this.resources]) {
+    const c = r.taken
+    if (c && !(this.alive(c) && this.creatures.includes(c) && c.res === r && c.state === 'gather')) {
+      r.taken = null
+      if (c.res === r) c.res = null
+    }
+    if (r.taken) continue
+    if ((r.fail ?? 0) >= 3) {
+      this.removeResource(r)
+      continue
+    }
+    if (!obs.some((o) => Math.hypot(o.x - r.x, o.z - r.z) < o.r + 0.05)) continue
+    const p = this.openSpot(r.x, r.z)
+    if (!p) {
+      this.removeResource(r)
+      continue
+    }
+    r.x = p.x
+    r.z = p.z
+    r.mesh.position.set(p.x, this.stage.heightAt(p.x, p.z) + 0.08, p.z)
+  }
 }
 
 export function updateResources(this: World, dt: number) {
