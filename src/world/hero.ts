@@ -54,14 +54,22 @@ const puffTex = () => {
 
 /**
  * 自由行動するモンスターたちの街を自分で歩いて探検できる主人公（ローブ＋ランタンの小さな旅人）
- * 3x2 透明ドット絵アトラス（./hero_traveler.png）と暖色のランタン光源を持つ。
+ * 3x2 透明ドット絵アトラス（まえ向き ./hero_traveler.png・うしろ姿 ./hero_traveler_back.png）と暖色のランタン光源を持つ。
  */
 export class TravelerHero {
   readonly group = new THREE.Group()
   readonly sprite: THREE.Sprite
   readonly shadow: THREE.Mesh
   readonly lanternLight: THREE.PointLight
-  private readonly tex: THREE.Texture
+  /** まえ向き / うしろ姿（同じ 6 ポーズ・同じ ならび）。いま 出している 方が tex */
+  private readonly front: THREE.Texture
+  private readonly backTex: THREE.Texture
+  private tex: THREE.Texture
+  /** 体の むき（世界の 向き）。カメラを 回しても 体は そのまま = 見える 絵が かわる */
+  private hx = 0
+  private hz = 0
+  private back = false
+  private stillT = 0
 
   x = 0
   z = 2.4
@@ -91,14 +99,19 @@ export class TravelerHero {
 
   constructor() {
     const loader = new THREE.TextureLoader()
-    this.tex = loader.load('./hero_traveler.png')
-    this.tex.magFilter = THREE.NearestFilter
-    this.tex.minFilter = THREE.NearestFilter
-    this.tex.colorSpace = THREE.SRGBColorSpace
-    this.tex.wrapS = THREE.ClampToEdgeWrapping
-    this.tex.wrapT = THREE.ClampToEdgeWrapping
-    this.tex.repeat.set(1 / 3, 1 / 2)
-    this.tex.offset.set(0, 0.5)
+    const load = (url: string) => {
+      const t = loader.load(url)
+      t.magFilter = t.minFilter = THREE.NearestFilter
+      t.generateMipmaps = false
+      t.colorSpace = THREE.SRGBColorSpace
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping
+      t.repeat.set(1 / 3, 1 / 2)
+      t.offset.set(0, 0.5)
+      return t
+    }
+    this.front = load('./hero_traveler.png')
+    this.backTex = load('./hero_traveler_back.png')
+    this.tex = this.front
 
     const mat = new THREE.SpriteMaterial({
       map: this.tex,
@@ -153,6 +166,23 @@ export class TravelerHero {
     }
   }
 
+  /** 体の むき（世界）と いまの カメラから、まえ / うしろ・左 / 右の 絵を えらぶ。さかいめで ちらつかない ように 少し ねばる */
+  private look(world: World) {
+    const { r, f } = world.moveAxes()
+    if (!this.hx && !this.hz) {
+      this.hx = -f.x
+      this.hz = -f.z
+    }
+    const side = this.hx * r.x + this.hz * r.z
+    const deep = this.hx * f.x + this.hz * f.z // + = 画面の おくへ
+    if (Math.abs(side) > 0.15) this.facingRight = side > 0
+    this.back = deep > (this.back ? 0.2 : 0.38)
+    // うしろ姿の 絵が まだ 読めて いない 間は まえ向きの まま
+    this.tex = this.back && this.backTex.image ? this.backTex : this.front
+    this.sprite.material.map = this.tex
+    return r
+  }
+
   private setFrame(col: number, row: number, flipLeft: boolean) {
     const uStep = 1 / 3
     const vStep = 1 / 2
@@ -205,13 +235,15 @@ export class TravelerHero {
         }
       }
 
-      if (Math.abs(this.inputX) > 0.15) {
-        this.facingRight = this.inputX > 0
-      }
+      this.hx = dx / len
+      this.hz = dz / len
+      this.stillT = 0
       this.walkPhase += dt * (dashing ? 7.6 : 5.2)
       this.hopT += dt * (dashing ? 8.5 : 6.0)
     } else {
       this.hopT = 0
+      // しばらく 立ちどまって いると こちらを ふりむく
+      if (this.actionT <= 0 && (this.stillT += dt) > 6 && this.back) this.hx = this.hz = 0
     }
 
     if (this.actionT > 0) {
@@ -219,6 +251,7 @@ export class TravelerHero {
       if (this.actionT === 0) this.actionPose = null
     }
 
+    const right = this.look(world)
     // 6 ポーズアニメーション切替
     let pose: HeroPose = 'idle'
     if (this.actionPose === 'wave') {
@@ -270,7 +303,9 @@ export class TravelerHero {
     // ランタンの揺らぎ＆夜間の温かい照度アップ
     const flicker = 0.92 + Math.sin(world.time * 7.5) * 0.08
     this.lanternLight.intensity = (1.3 + world.night * 2.6 + (pose === 'inspect' ? 1.5 : 0)) * flicker
-    this.lanternLight.position.x = this.facingRight ? 0.42 : -0.42
+    const hand = this.facingRight ? 0.42 : -0.42
+    this.lanternLight.position.x = right.x * hand + this.hx * 0.3
+    this.lanternLight.position.z = right.z * hand + this.hz * 0.3
     this.lanternLight.position.y = pose === 'inspect' ? 1.45 : 0.85
   }
 
@@ -363,7 +398,7 @@ export class TravelerHero {
     }
     if (t.kind === 'pat') {
       const c = t.c
-      this.faceTo(world, c.x, c.z)
+      this.faceTo(c.x, c.z)
       pose('wave', 0.95)
       world.turnTo(c, this.x - c.x, this.z - c.z)
       this.met.set(c, world.time + GREET_GAP)
@@ -387,7 +422,7 @@ export class TravelerHero {
       return
     }
     if (t.kind === 'harvest') {
-      this.faceTo(world, t.x, t.z)
+      this.faceTo(t.x, t.z)
       pose('inspect', 0.85)
       const left = Math.ceil((this.readyAt.get(t.key) ?? 0) - world.time)
       if (left > 0) {
@@ -407,14 +442,14 @@ export class TravelerHero {
     if (t.kind === 'struct') {
       const b = t.b
       const spec = STRUCTS[b.kind]
-      this.faceTo(world, b.x, b.z)
+      this.faceTo(b.x, b.z)
       if (!world.structDone(b)) world.say(`${spec.name}を たてている とちゅう（しざい ${Math.floor(b.mats)}/${spec.need}）`)
       else if (b.kind === 'diner') world.say(`ごはんや：たべものが ${b.stock ?? 0} こ ためてある`)
       else world.say(`${spec.name}：${STRUCT_DESC[b.kind]}`)
       return
     }
     if (t.kind === 'keep') {
-      this.faceTo(world, t.x, world.stage.start!.z)
+      this.faceTo(t.x, world.stage.start!.z)
       world.say(`${world.villageName()} の 中心を見上げた！（★${Math.floor(world.vScore)}）`)
       return
     }
@@ -431,10 +466,13 @@ export class TravelerHero {
     world.say('ランタンをかかげて パートナーを よんだ！')
   }
 
-  /** 相手の いる 側（画面の 左右）を むく */
-  private faceTo(world: World, x: number, z: number) {
-    const { r } = world.moveAxes()
-    this.facingRight = (x - this.x) * r.x + (z - this.z) * r.z >= 0
+  /** 相手の 方を むく */
+  private faceTo(x: number, z: number) {
+    const d = Math.hypot(x - this.x, z - this.z)
+    if (d < 0.05) return
+    this.hx = (x - this.x) / d
+    this.hz = (z - this.z) / d
+    this.stillT = 0
   }
 
   /** すれちがい：歩いて いる 時、2.5 マス いないの 住民が こちらを むいて ひとこと。手が あいて いる 子だけ 立ちどまる（しごとは 止めない） */
