@@ -2,7 +2,7 @@
 /** 中身：画面：タップ（pickAt / describe）・ボタン・ショップ・HUD の 文字・render() */
 import * as THREE from 'three'
 import { BUILD_SCALE, ERA_NAME, eraNextInfo } from '../eras'
-import { RES, SCENE } from '../psx'
+import { RES, SCENE, cutU } from '../psx'
 import { fxLod } from '../fxprops'
 import { FAMILY_NAME, LOOK_NAME, SPECIES, XP_NEED, familyOf, lookOf, portraitFor, type Care, type EggKind } from '../monsters'
 import { HALF, type Stage } from '../stages'
@@ -1177,12 +1177,16 @@ export function render(this: World, renderer: THREE.WebGLRenderer) {
     self.visible = false
     this.pet.shadow.visible = false
   }
+  // さんぽ：カメラと 主人公の あいだの 建物・木を すかす
+  const hp = this.hero.group.position
+  cutU.uCutB.value.set(hp.x, hp.y + 0.45, hp.z, this.view === 'walk' ? 1 : 0)
   // ステージ影（ディレクショナルシャドウマップ）はオフにして明るく軽量に
   this.diorama.render(renderer, this.scene, this.sun, this.hemi, {
     dt: 1 / 30, time: this.time, focus: top ? this.look : this.dioLook.set(this.pet.x, this.ground(this.pet), this.pet.z),
     span: top ? Math.max(12, 11 * this.camZoom) : 14, shadows: false, shadowRes: 512,
     sky: this.dioSky(s), night: this.night, haze: s.fog, flash: this.flash,
   }, this.rtOut, top ? undefined : this.camera)
+  cutU.uCutB.value.w = 0
   self.visible = was
   this.pet.shadow.visible = true
 }
