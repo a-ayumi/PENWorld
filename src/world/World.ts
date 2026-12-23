@@ -598,6 +598,7 @@ export class World {
   updateWish = Vi.updateWish
   grantWish = Vi.grantWish
   cullSmall = Up.cullSmall
+  liftCam = Up.liftCam
   updateSettlers = Cr.updateSettlers
   regionId = Ev.regionId
   taskOf = Ui.taskOf

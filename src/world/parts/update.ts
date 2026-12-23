@@ -1199,6 +1199,7 @@ export function updateCamera(this: World, dt: number) {
     this.camera.position.copy(this.look).addScaledVector(CAM_OFF, this.camZoom)
     this.camera.lookAt(this.look)
     // 引いても 見ている 所は うごかさない（昔は 島の まんなかへ 寄せていたが、大きな世界では 遠くへ すべって 見えた）
+    this.liftCam(this.look, dt)
     this.diorama.aim(this.dioCenter.copy(this.look), this.camZoom)
     jolt()
     return
@@ -1224,6 +1225,7 @@ export function updateCamera(this: World, dt: number) {
       // 引くほど、島のまんなかへ寄せる（いちばん引くと島ぜんたいが画面の中央に）
       // 1 まいの 小さな 箱庭だけ、引くほど 島の まんなかへ 寄せる（島ぜんたいが 画面に 入る）
       const k = this.worldMode ? 0 : THREE.MathUtils.clamp((this.camZoom - 1) / 0.7, 0, 1)
+      this.liftCam(this.look, dt)
       this.diorama.aim(this.dioLook.copy(this.look).lerp(this.dioCenter.set(0, 0.4, 0), k), this.camZoom)
     }
     jolt()
@@ -1383,6 +1385,13 @@ export function farPos(this: World, min: number) {
     return { x, z }
   }
   return this.freePos(min)
+}
+
+/** 手前の 山で 見えない 時に みおろしの カメラを 持ち上げる（大きな 世界だけ。高さは 道さがしの 升目から 引く） */
+export function liftCam(this: World, look: THREE.Vector3, dt: number) {
+  if (!this.worldMode || !this.nav) return
+  const nav = this.nav
+  this.diorama.lift(look, this.camZoom, dt, (x, z) => (Math.abs(x) >= nav.half || Math.abs(z) >= nav.half ? null : nav.h[nav.cellOf(x, z).k]))
 }
 
 export function freePos(this: World, minFromPet: number, cx = 0, cz = 0, radius = 99) {

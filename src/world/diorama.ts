@@ -11,8 +11,10 @@ import { SCENE, toonU } from './psx'
  *    色の調整（陰は紫、光は黄色へ）→ 色数をしぼって 4×4 ディザ → HUD を重ねる
  */
 const AZIMUTH = Math.PI / 4
-/** 水平寄りの仰角（21°）：建物やお城の高さ・街の奥行き・冒険感をしっかり感じる角度 */
-const ELEVATION = THREE.MathUtils.degToRad(13)
+/** 水平寄りの仰角（いつもの 角度）：建物やお城の高さ・街の奥行き・冒険感をしっかり感じる角度 */
+export const ELEV_MIN = 13
+/** 手前の 山や 世界の ふちで 見えない 時に、ここまで 持ち上げる */
+const ELEV_MAX = 37
 const DIST = 60
 /** 太陽の高さ（低いほど影が長い） */
 const SUN_ELEV = THREE.MathUtils.degToRad(58)
@@ -61,8 +63,18 @@ export class DioramaLook {
 
   /** 見る向き（0〜3：90° ずつ回す） */
   yaw = 0
+  /** いまの 仰角（度）と、めざす 仰角 */
+  elev = ELEV_MIN
+  private elevTo = ELEV_MIN
+  private elevT = 0
   setYaw(k: number) {
     this.yaw = ((k % 4) + 4) % 4
+    this.elevT = 0
+    this.face()
+  }
+
+  private face() {
+    const ELEVATION = THREE.MathUtils.degToRad(this.elev)
     const az = AZIMUTH + this.yaw * (Math.PI / 2)
     this.dir.set(Math.sin(az) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(az) * Math.cos(ELEVATION))
     // カメラの向き（右・上）を先に求めておく（ピクセル合わせに使う）
@@ -71,6 +83,66 @@ export class DioramaLook {
     this.cam.updateMatrixWorld()
     this.right.setFromMatrixColumn(this.cam.matrixWorld, 0)
     this.up.setFromMatrixColumn(this.cam.matrixWorld, 1)
+  }
+
+  /**
+   * 手前の 山や 世界の ふちが じゃまで 見えない 時だけ、カメラを ゆっくり 持ち上げる（ふだんは ELEV_MIN）。
+   * 視線を カメラの がわから たどり、「地面の 下から 世界に 入る」か「見る所の 手前で 山に 当たる」点が
+   * いちばん 少ない 低い 角度を えらぶ。0.3 秒ごと。height は 世界の 外なら null
+   */
+  lift(target: THREE.Vector3, zoom: number, dt: number, height: (x: number, z: number) => number | null, snap = false) {
+    if ((this.elevT -= dt) <= 0 || snap) {
+      this.elevT = 0.3
+      const bad = (e: number) => this.blocked(target, zoom, e, height)
+      let best = ELEV_MIN
+      let low = bad(best)
+      for (let e = ELEV_MIN + 3; e <= ELEV_MAX && low > 0; e += 3) {
+        const n = bad(e)
+        if (n < low) {
+          low = n
+          best = e
+        }
+      }
+      // 下げる 時は、いまの 角度でも よく 見えて いるなら 1 だん（3°）の ちがいでは うごかさない（行ったり 来たりしない）
+      if (best > this.elevTo || this.elevTo - best > 3 || best === ELEV_MIN) this.elevTo = best
+    }
+    const d = this.elevTo - this.elev
+    if (!d) return
+    this.elev = snap || Math.abs(d) < 0.05 ? this.elevTo : this.elev + d * (1 - Math.exp(-dt * 2.2))
+    this.face()
+  }
+
+  private blocked(t: THREE.Vector3, zoom: number, deg: number, height: (x: number, z: number) => number | null) {
+    const e = THREE.MathUtils.degToRad(deg)
+    const az = AZIMUTH + this.yaw * (Math.PI / 2)
+    const dx = Math.sin(az)
+    const dz = Math.cos(az)
+    const tan = Math.tan(e)
+    const h = this.half * zoom
+    let n = 0
+    for (const ny of [0, -0.3, -0.6])
+      for (const nx of [-0.7, 0, 0.7]) {
+        // 画面の その 点が うつす 地面（見る所と 同じ 高さの 平らな 地面と 考える）
+        const near = (-ny * h) / Math.sin(e)
+        const px = t.x + dz * nx * h + dx * near
+        const pz = t.z - dx * nx * h + dz * near
+        const g = height(px, pz)
+        // 世界の 外を うつす 点：近くで 見て いる 時だけ 数える（引くと どの 角度でも ふちが 入る。持ち上げすぎない）
+        if (g === null) {
+          if (zoom < 1.5) n += 1
+          continue
+        }
+        const y0 = Math.max(g, t.y - 0.4) + 0.5
+        for (let d = 1; d < 70; d += 1) {
+          const q = height(px + dx * d, pz + dz * d)
+          if (q === null) break
+          if (q > y0 + d * tan) {
+            n += nx === 0 && ny === 0 ? 6 : 2
+            break
+          }
+        }
+      }
+    return n
   }
 
   /** 画面の右・奥（地面の上の向き）。指でずらす時に使う */
