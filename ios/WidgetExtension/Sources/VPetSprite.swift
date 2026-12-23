@@ -10,16 +10,20 @@ struct VPetSprite: View {
     var step = 0
     var facingRight = false
     var ink = LcdTheme.ink
+    var paper = LcdTheme.light
 
     var body: some View {
         let name = step % 2 == 1 ? stage.walkResourceName : stage.idleResourceName
         if let url = Bundle.main.url(forResource: name, withExtension: "png"), let image = UIImage(contentsOfFile: url.path) {
+            let mono = colorMode == .monochrome
+            // モノクロは 液晶の 色の こい・うすいで（顔が 見えるように ぬりつぶさない）
             Image(uiImage: image)
-                .renderingMode(colorMode == .monochrome ? .template : .original)
                 .interpolation(.none)
                 .resizable()
                 .scaledToFit()
-                .foregroundStyle(ink)
+                .grayscale(mono ? 1 : 0)
+                .contrast(mono ? 1.5 : 1)
+                .colorMultiply(mono ? paper : .white)
                 .frame(width: size, height: size)
                 .scaleEffect(x: facingRight ? -1 : 1, y: 1)
         } else {

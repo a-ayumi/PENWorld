@@ -67,7 +67,8 @@ struct PulsarLiveActivityWidget: Widget {
             size: size,
             step: pet.asleep ? 0 : step,
             facingRight: facingRight,
-            ink: Self.mint
+            ink: Self.mint,
+            paper: Self.mint
         )
     }
 
