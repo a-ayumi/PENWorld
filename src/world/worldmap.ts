@@ -7,6 +7,7 @@
  * - 外がわ：のぼれない 山なみ（海の そばは 海が ふちまで）
  * - 重さ：cull(x, z, r) で 見ている 所から 遠い 地方の 小物と 地面を かくす
  */
+import { townStreet } from './street'
 import * as THREE from 'three'
 import { REGION_FAMILY } from './families'
 import type { EggKind } from './monsters'
@@ -370,12 +371,15 @@ export function buildWorldMap(): Stage {
   // 森の 地方の 西がわ（外の 山なみに かからない 所）。まわりの 木と 岩は どける（町の 土地）
   const start = { x: forest.ox - 2, z: forest.oz - 2 }
   const CLEAR = 10
-  for (let i = obstacles.length - 1; i >= 0; i--) if (!obstacles[i].water && Math.hypot(obstacles[i].x - start.x, obstacles[i].z - start.z) < CLEAR) obstacles.splice(i, 1)
+  // 大通りの 上の 木や 岩も どける
+  const street = townStreet(start)
+  const cleared = (x: number, z: number, r = 0) => Math.hypot(x - start.x, z - start.z) < CLEAR || street.sd(x, z) < 0.5 + r
+  for (let i = obstacles.length - 1; i >= 0; i--) if (!obstacles[i].water && cleared(obstacles[i].x, obstacles[i].z, obstacles[i].r)) obstacles.splice(i, 1)
   for (const c of [...forest.s.group.children]) {
     if (c.userData.backdrop) continue
-    if (Math.hypot(c.position.x + forest.ox - start.x, c.position.z + forest.oz - start.z) < CLEAR && !(c as THREE.Mesh).geometry?.type?.includes('Plane')) c.visible = false
+    if (cleared(c.position.x + forest.ox, c.position.z + forest.oz, 0.4) && !(c as THREE.Mesh).geometry?.type?.includes('Plane')) c.visible = false
   }
-  for (let i = foodSpots.length - 1; i >= 0; i--) if (Math.hypot(foodSpots[i].x - start.x, foodSpots[i].z - start.z) < CLEAR) foodSpots.splice(i, 1)
+  for (let i = foodSpots.length - 1; i >= 0; i--) if (cleared(foodSpots[i].x, foodSpots[i].z)) foodSpots.splice(i, 1)
   const foeStart = { x: ruins.ox + 1.2, z: ruins.oz + 1.2 }
   const home = forest.s
 
@@ -403,7 +407,7 @@ export function buildWorldMap(): Stage {
   const chunks = Array.from(chunkMap.values())
 
   return {
-    id: 0, name: 'ひとつづきの世界', sub: 'ONE WORLD (PROTOTYPE)', group, heightAt, obstacles, foodSpots, treasures, start, foeStart,
+    id: 0, name: 'ひとつづきの世界', sub: 'ONE WORLD (PROTOTYPE)', group, heightAt, obstacles, foodSpots, treasures, start, street, foeStart,
     /**
      * 読みこみ範囲（重さ対策）：20x20 チャンクと地方地面を見える範囲 r でカリングする
      */
