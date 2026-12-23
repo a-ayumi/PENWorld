@@ -230,6 +230,11 @@ targets:
     platform: iOS
     sources:
       - path: App/Tests
+      # ウィジェットの 画面を 絵に して 確かめる（VPetGalleryTests）
+      - path: WidgetExtension/Sources
+        excludes:
+          - PulsarWidgetBundle.swift
+          - PulsarLiveActivityWidget.swift
     dependencies:
       - target: PENWorld
       - package: PENWorldCore

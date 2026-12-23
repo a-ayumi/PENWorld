@@ -1,38 +1,10 @@
 import Foundation
 
-public enum PulsarCareActionKind: String, Codable, Sendable {
-    case feed
-    case train
-    case trainJackpot
-    case clean
-
-    public var sfSymbol: String {
-        switch self {
-        case .feed: "fork.knife"
-        case .train, .trainJackpot: "bolt.fill"
-        case .clean: "sparkles"
-        }
-    }
-}
-
-/// 3 ボタン操作（上=選択 / 中=確定 / 下=戻る）
-public enum LcdButtonInput: String, Codable, Sendable {
-    case menuSelect
-    case confirm
-    case cancel
-}
-
-/// 液晶上部アイコンバーの選択カーソル
-public enum LcdMenuItem: Int, Codable, Sendable, CaseIterable {
-    case status = 0
-    case feed = 1
-    case train = 2
-    case clean = 3
-
-    public var next: LcdMenuItem {
-        let all = Self.allCases
-        return all[(rawValue + 1) % all.count]
-    }
+public enum PulsarConstants {
+    public static let appGroupID = "group.com.daso.penworld"
+    /// 置いてある ウィジェットが 消えない ように、kind は 変えない
+    public static let widgetKind = "PulsarDioramaWidget"
+    public static let deepLinkURL = URL(string: "penworld://open")!
 }
 
 /// モンスター液晶表示モード（カラー / モノクロ黒インク）
@@ -48,7 +20,7 @@ public enum LcdColorMode: String, Codable, Sendable, CaseIterable {
     }
 }
 
-/// ウィジェットに表示するモンスター種族（進化5段階＋追加4種＝計9種）
+/// ウィジェットの ペットの すがた（全 9 種）
 public enum PulsarEvolutionStage: String, Codable, Sendable, CaseIterable {
     case egg
     case baby
@@ -142,33 +114,5 @@ public enum LcdShellSkin: String, Codable, Sendable, CaseIterable {
         case .crimson: "クリムゾン"
         case .stealthBlack: "ステルスブラック"
         }
-    }
-}
-
-public enum PulsarSlotSymbol: Int, Codable, Sendable, CaseIterable {
-    case seven = 0
-    case star = 1
-    case heart = 2
-    case meat = 3
-    case shield = 4
-
-    public var glyph: String {
-        switch self {
-        case .seven: "7"
-        case .star: "★"
-        case .heart: "♥"
-        case .meat: "M"
-        case .shield: "D"
-        }
-    }
-}
-
-public struct PulsarPendingAction: Codable, Sendable, Equatable {
-    public let kind: PulsarCareActionKind
-    public let at: Date
-
-    public init(kind: PulsarCareActionKind, at: Date = Date()) {
-        self.kind = kind
-        self.at = at
     }
 }
