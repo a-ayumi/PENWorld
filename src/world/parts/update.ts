@@ -1201,6 +1201,7 @@ export function updateCamera(this: World, dt: number) {
     this.camera.position.copy(this.look).addScaledVector(CAM_OFF, this.camZoom)
     this.camera.lookAt(this.look)
     // 引いても 見ている 所は うごかさない（昔は 島の まんなかへ 寄せていたが、大きな世界では 遠くへ すべって 見えた）
+    this.diorama.tick(dt)
     this.liftCam(this.look, dt)
     this.diorama.aim(this.dioCenter.copy(this.look), this.camZoom)
     jolt()
@@ -1227,6 +1228,7 @@ export function updateCamera(this: World, dt: number) {
       // 引くほど、島のまんなかへ寄せる（いちばん引くと島ぜんたいが画面の中央に）
       // 1 まいの 小さな 箱庭だけ、引くほど 島の まんなかへ 寄せる（島ぜんたいが 画面に 入る）
       const k = this.worldMode ? 0 : THREE.MathUtils.clamp((this.camZoom - 1) / 0.7, 0, 1)
+      this.diorama.tick(dt)
       this.liftCam(this.look, dt)
       this.diorama.aim(this.dioLook.copy(this.look).lerp(this.dioCenter.set(0, 0.4, 0), k), this.camZoom)
     }
@@ -1317,7 +1319,7 @@ export function walkCamera(this: World, dt: number) {
     if (Math.abs(x) > lim || Math.abs(z) > lim) break
     need = Math.max(need, THREE.MathUtils.radToDeg(Math.atan2(ground(x, z) + 0.4 + d * 0.1 - this.look.y, d)))
   }
-  w.lift += (Math.min(62, need) - w.pitch - w.lift) * k(3.5)
+  w.lift += (Math.max(0, Math.min(62, need) - w.pitch) - w.lift) * k(3.5)
   const e = THREE.MathUtils.degToRad(w.pitch + w.lift)
   const c = Math.cos(e) * w.near
   const cx = this.look.x - sx * c
@@ -1332,19 +1334,45 @@ export function walkCamera(this: World, dt: number) {
 /** ピンチ：f < 1 で寄る、f > 1 で引く */
 export function zoomBy(this: World, f: number) {
   if (this.view === 'walk') {
-    this.walk.dist = THREE.MathUtils.clamp(this.walk.dist * f, 3.5, 16)
+    this.walk.dist = THREE.MathUtils.clamp(this.walk.dist * f, 2.4, 24)
+    this.walk.moved = true
     return
   }
   // 島が広いほど 大きく引ける（島ぜんたいが見えるまで）
   this.camZoom = THREE.MathUtils.clamp(this.camZoom * f, 0.22, 2.3 * Math.max(1, SIZE / 20))
 }
 
-/** 2 本指ドラッグ（画面の高さに対する割合） */
+/** 視点を 自由に まわす：yaw（ラジアン）と かたむき（度）。みおろしと さんぽで 使う */
+export function orbitBy(this: World, yaw: number, tilt: number) {
+  if (this.view === 'walk') {
+    this.walk.yawTo += yaw
+    this.walk.pitch = THREE.MathUtils.clamp(this.walk.pitch + tilt, 4, 76)
+    this.walk.hold = 4
+    this.walk.moved = true
+  } else if (this.view === 'top') {
+    this.diorama.turn(yaw / (Math.PI / 2))
+    if (tilt) this.diorama.setTilt(this.diorama.tilt + tilt)
+  } else this.panBy(-yaw / 3, tilt / 60)
+}
+
+/** いつもの 向き・角度・近さに もどす */
+export function resetCam(this: World) {
+  if (this.view === 'walk') {
+    // 主人公の 背中がわへ
+    Object.assign(this.walk, { pitch: 18, dist: 6.5, hold: 0, moved: false })
+    const to = this.hero.heading()
+    if (to !== null) this.walk.yawTo = this.walk.yaw + Math.atan2(Math.sin(to - this.walk.yaw), Math.cos(to - this.walk.yaw))
+    return
+  }
+  this.camZoom = 1
+  this.camPan.set(0, 0)
+  this.diorama.home()
+}
+
+/** 1 本指ドラッグ（画面の高さに対する割合） */
 export function panBy(this: World, dx: number, dy: number) {
   if (this.view === 'walk') {
-    this.walk.yawTo -= dx * 4.5
-    this.walk.pitch = THREE.MathUtils.clamp(this.walk.pitch + dy * 60, 6, 50)
-    this.walk.hold = 2.5
+    this.orbitBy(-dx * 4.5, dy * 75)
     return
   }
   if (this.view === 'top' && this.diorama) {
@@ -1354,7 +1382,7 @@ export function panBy(this: World, dx: number, dy: number) {
     this.auto = false
     const { r, f } = this.diorama.screenAxes()
     const W = 2 * this.diorama.half * this.camZoom
-    this.freeLook.addScaledVector(r, -dx * W).addScaledVector(f, dy * W * 2)
+    this.freeLook.addScaledVector(r, -dx * W).addScaledVector(f, dy * W * Math.min(2, 1 / Math.sin(THREE.MathUtils.degToRad(this.diorama.elev))))
     const lim = HALF + 1
     this.freeLook.x = THREE.MathUtils.clamp(this.freeLook.x, -lim, lim)
     this.freeLook.z = THREE.MathUtils.clamp(this.freeLook.z, -lim, lim)
@@ -1375,7 +1403,7 @@ export function setView(this: World, v: World['view']) {
   // さんぽは いまの みおろしと 同じ 向きから はじめる（スティックの 向きが かわらない）
   if (v === 'walk') {
     const { f } = this.diorama.screenAxes()
-    Object.assign(this.walk, { yaw: Math.atan2(f.x, f.z), yawTo: Math.atan2(f.x, f.z), pitch: 18, dist: 6.5, near: 6.5, lift: 0, hold: 0, snap: true })
+    Object.assign(this.walk, { yaw: Math.atan2(f.x, f.z), yawTo: Math.atan2(f.x, f.z), pitch: 18, dist: 6.5, near: 6.5, lift: 0, hold: 0, snap: true, moved: false })
     this.auto = false
     this.follow = true
     this.heroFollow = true

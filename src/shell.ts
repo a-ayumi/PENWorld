@@ -93,16 +93,23 @@ export function showOfflineReady() {
 }
 
 // ---------------- 初回だけの遊び方 ----------------
-const TIPS = [
-  'A ボタンで えらんで、B ボタンで けってい。C は もどる。（キーボードは A・B・C のキー）',
-  '「▶ 画面に入る」を おすと、がめん いっぱいで あそべるよ。（キーボードは Enter、もどるのは Esc）',
-  'はこにわの ものを タップすると、くわしい じょうほうが でるよ。なにも ない所を タップすると、ながめるモードに なるよ。',
-]
-const TIPS_KEY = 'pulsar-hint'
+const TIPS = {
+  device: [
+    'ちいさな せかいで、モンスターたちが じぶんで くらして いるよ。みまもるだけでも だいじょうぶ。',
+    '「▶ 画面に入る」を おすと、旅人に なって なかを 歩けるよ。',
+  ],
+  inside: [
+    '左下の スティックで 旅人が 歩くよ。そばに いる子や たてものには、右下の ボタンで はなしかけたり しらべたり。',
+    '1 本の 指で なぞると けしきが うごくよ。2 本の 指を ひねると まわって、たてに うごかすと かたむく。つまむと 近く・遠く。',
+    '「さんぽ」は 旅人の うしろから みる カメラ。まよったら「もどす」。ものを タップすると くわしい じょうほうが でるよ。',
+  ],
+}
+export type TipSet = keyof typeof TIPS
+const TIPS_KEY: Record<TipSet, string> = { device: 'pulsar-hint', inside: 'pulsar-hint-in' }
 
-export function tipsSeen(): boolean {
+export function tipsSeen(set: TipSet): boolean {
   try {
-    return localStorage.getItem(TIPS_KEY) === '1'
+    return localStorage.getItem(TIPS_KEY[set]) === '1'
   } catch {
     return false
   }
@@ -110,32 +117,35 @@ export function tipsSeen(): boolean {
 
 export function initTips() {
   const box = $('tips')
-  if (!box) return { show() {}, hide() {} }
+  if (!box) return { show(_set: TipSet) {}, hide() {} }
   let step = 0
+  let set: TipSet = 'device'
   const render = () => {
-    $('tips-step')!.textContent = `${step + 1}/${TIPS.length}`
-    $('tips-text')!.textContent = TIPS[step]
-    $('tips-next')!.textContent = step === TIPS.length - 1 ? 'はじめる' : 'つぎへ'
+    $('tips-step')!.textContent = `${step + 1}/${TIPS[set].length}`
+    $('tips-text')!.textContent = TIPS[set][step]
+    $('tips-next')!.textContent = step === TIPS[set].length - 1 ? 'はじめる' : 'つぎへ'
   }
   const hide = (never: boolean) => {
     box.hidden = true
     if (never) {
       try {
-        localStorage.setItem(TIPS_KEY, '1')
+        localStorage.setItem(TIPS_KEY[set], '1')
       } catch {
         /* noop */
       }
     }
   }
   $('tips-next')!.addEventListener('click', () => {
-    if (step >= TIPS.length - 1) return hide(true)
+    if (step >= TIPS[set].length - 1) return hide(true)
     step++
     render()
   })
   $('tips-never')!.addEventListener('click', () => hide(true))
   $('tips-x')!.addEventListener('click', () => hide(false))
   return {
-    show() {
+    show(which: TipSet) {
+      set = which
+      box.dataset.set = which
       step = 0
       render()
       box.hidden = false

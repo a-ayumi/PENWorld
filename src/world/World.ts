@@ -796,6 +796,8 @@ export class World {
   updateCamera = Up.updateCamera
   zoomBy = Up.zoomBy
   panBy = Up.panBy
+  orbitBy = Up.orbitBy
+  resetCam = Up.resetCam
   setView = Up.setView
   moveAxes = Up.moveAxes
   turnTo = Cr.turnTo
@@ -993,7 +995,7 @@ export class World {
   /** 視点：walk = 主人公の うしろを ついていく「さんぽ」/ top = 見下ろし / behind = ペットの少し後ろ / eye = ペットの目線 */
   view: 'top' | 'walk' | 'behind' | 'eye' = 'top'
   /** さんぽカメラ：向き（めざす 向きと いま）・見おろす 角度（度）・主人公からの 遠さ・先読み・山を よけて 上げた 角度・自分で まわした あとの 待ち */
-  readonly walk = { yaw: 0, yawTo: 0, pitch: 18, dist: 6.5, near: 6.5, ahead: new THREE.Vector2(), last: new THREE.Vector2(), lift: 0, hold: 0, snap: true }
+  readonly walk = { yaw: 0, yawTo: 0, pitch: 18, dist: 6.5, near: 6.5, ahead: new THREE.Vector2(), last: new THREE.Vector2(), lift: 0, hold: 0, snap: true, moved: false }
   /** 見た目：ピクセル・ジオラマ（diorama.ts）。みおろしは平行投影、うしろ・めせんは this.camera（遠近）で同じ仕上げ */
   diorama!: DioramaLook
   readonly dioLook = new THREE.Vector3()

@@ -1333,19 +1333,21 @@ export function setAuto(this: World, on: boolean) {
   }
 }
 
-/** カメラを 90° 回す（新しい見た目だけ） */
+/** カメラを 45° 回す（ボタン・キー） */
 export function rotateView(this: World, d: number) {
   if (this.view === 'walk') {
     this.walk.yawTo -= (d * Math.PI) / 4
     this.walk.hold = 2.5
     return
   }
-  this.diorama?.setYaw(this.diorama.yaw + d)
+  // 45° の 目もりに そろえる（指で 半ぱに 回した あとも、ボタンで まっすぐに もどせる）
+  const at = this.diorama.yawTo * 2
+  this.diorama.turn((d > 0 ? Math.floor(at + 1.01) : Math.ceil(at - 1.01)) / 2 - this.diorama.yawTo)
 }
 
 /** いまのカメラの状態（ボタンの表示用） */
 export function camState(this: World) {
-  return { follow: this.follow, auto: this.auto, free: !!this.diorama }
+  return { follow: this.follow, auto: this.auto, free: !!this.diorama, moved: this.view === 'walk' ? this.walk.moved : this.view === 'top' && (this.diorama.moved || Math.abs(this.camZoom - 1) > 0.02) }
 }
 
 /** おまかせ：次に見に行く場所 */

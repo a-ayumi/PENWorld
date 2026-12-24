@@ -155,6 +155,11 @@ export class TravelerHero {
     this.initialized = true
   }
 
+  /** 体の むき（ラジアン。まだ 歩いて いなければ null） */
+  heading() {
+    return this.hx || this.hz ? Math.atan2(this.hx, this.hz) : null
+  }
+
   setInput(ix: number, iz: number) {
     const mag = Math.hypot(ix, iz)
     if (mag > 1) {

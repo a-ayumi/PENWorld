@@ -15,6 +15,8 @@ const AZIMUTH = Math.PI / 4
 export const ELEV_MIN = 13
 /** 手前の 山や 世界の ふちで 見えない 時に、ここまで 持ち上げる */
 const ELEV_MAX = 37
+/** 人が 自分で かたむけられる いちばん 高い 角度（ほぼ 真上） */
+export const TILT_MAX = 74
 const DIST = 60
 /** 太陽の高さ（低いほど影が長い） */
 const SUN_ELEV = THREE.MathUtils.degToRad(58)
@@ -61,15 +63,45 @@ export class DioramaLook {
     this.setYaw(0)
   }
 
-  /** 見る向き（0〜3：90° ずつ回す） */
+  /** 見る向き（1 = 90°。とちゅうの 向きも とる）と、めざす 向き */
   yaw = 0
+  yawTo = 0
+  /** 人が えらんだ 仰角（度）。手前の 山を よける 時は ここから 持ち上げる */
+  tilt = ELEV_MIN
   /** いまの 仰角（度）と、めざす 仰角 */
   elev = ELEV_MIN
   private elevTo = ELEV_MIN
   private elevT = 0
   setYaw(k: number) {
-    this.yaw = ((k % 4) + 4) % 4
+    this.yaw = this.yawTo = k
     this.elevT = 0
+    this.face()
+  }
+  /** 回す（1 = 90°。すきな 角度で 止まる） */
+  turn(d: number) {
+    this.yawTo += d
+  }
+  /** かたむける（度） */
+  setTilt(deg: number) {
+    this.tilt = THREE.MathUtils.clamp(deg, ELEV_MIN, TILT_MAX)
+    this.elevTo = Math.max(this.elevTo, this.tilt)
+    this.elevT = 0
+  }
+  /** いつもの 向きと 角度へ（近い 方へ 回る） */
+  home() {
+    this.yawTo = Math.round(this.yawTo / 4) * 4
+    this.setTilt(ELEV_MIN)
+  }
+  get moved() {
+    return Math.abs(this.yawTo - Math.round(this.yawTo / 4) * 4) > 0.01 || this.tilt > ELEV_MIN + 0.5
+  }
+  /** 毎フレーム：回す 途中と かたむきを なめらかに すすめる */
+  tick(dt: number) {
+    const dy = this.yawTo - this.yaw
+    const de = this.elevTo - this.elev
+    if (!dy && !de) return
+    this.yaw = Math.abs(dy) < 0.0005 ? this.yawTo : this.yaw + dy * (1 - Math.exp(-dt * 12))
+    this.elev = Math.abs(de) < 0.05 ? this.elevTo : this.elev + de * (1 - Math.exp(-dt * (this.tilt > ELEV_MIN ? 9 : 2.2)))
     this.face()
   }
 
@@ -90,13 +122,13 @@ export class DioramaLook {
    * 視線を カメラの がわから たどり、「地面の 下から 世界に 入る」か「見る所の 手前で 山に 当たる」点が
    * いちばん 少ない 低い 角度を えらぶ。0.3 秒ごと。height は 世界の 外なら null
    */
-  lift(target: THREE.Vector3, zoom: number, dt: number, height: (x: number, z: number) => number | null, snap = false) {
-    if ((this.elevT -= dt) <= 0 || snap) {
+  lift(target: THREE.Vector3, zoom: number, dt: number, height: (x: number, z: number) => number | null) {
+    if ((this.elevT -= dt) <= 0) {
       this.elevT = 0.3
       const bad = (e: number) => this.blocked(target, zoom, e, height)
-      let best = ELEV_MIN
+      let best = this.tilt
       let low = bad(best)
-      for (let e = ELEV_MIN + 3; e <= ELEV_MAX && low > 0; e += 3) {
+      for (let e = this.tilt + 3; e <= ELEV_MAX && low > 0; e += 3) {
         const n = bad(e)
         if (n < low) {
           low = n
@@ -104,12 +136,8 @@ export class DioramaLook {
         }
       }
       // 下げる 時は、いまの 角度でも よく 見えて いるなら 1 だん（3°）の ちがいでは うごかさない（行ったり 来たりしない）
-      if (best > this.elevTo || this.elevTo - best > 3 || best === ELEV_MIN) this.elevTo = best
+      if (best > this.elevTo || this.elevTo - best > 3 || best === this.tilt) this.elevTo = best
     }
-    const d = this.elevTo - this.elev
-    if (!d) return
-    this.elev = snap || Math.abs(d) < 0.05 ? this.elevTo : this.elev + d * (1 - Math.exp(-dt * 2.2))
-    this.face()
   }
 
   private blocked(t: THREE.Vector3, zoom: number, deg: number, height: (x: number, z: number) => number | null) {
@@ -271,6 +299,7 @@ export class DioramaLook {
     if (camera) {
       u.near.value = camera.near
       u.far.value = camera.far
+      u.reach.value = opt.reach
     }
     renderer.setRenderTarget(out)
     renderer.render(this.postScene, this.postCam)
@@ -308,6 +337,8 @@ export interface DioramaFrame {
   sky: [string, string]
   night: number
   haze: string
+  /** 遠近の カメラで いちばん 遠いと みなす 距離（引いた 時は のばす = 見ている 所を かすませない） */
+  reach: number
   flash: number
 }
 
@@ -319,7 +350,7 @@ function makeDioramaPost(scene: THREE.Texture, depth: THREE.DepthTexture, hud: T
       res: { value: new THREE.Vector2(SCENE.w, SCENE.h) },
       skyTop: { value: new THREE.Color() }, skyBot: { value: new THREE.Color() }, haze: { value: new THREE.Color() },
       night: { value: 0 }, flash: { value: 0 }, time: { value: 0 }, glitch: { value: 0 }, heat: { value: 0 },
-      persp: { value: 0 }, near: { value: 0.1 }, far: { value: 160 }, sub: { value: new THREE.Vector2() },
+      persp: { value: 0 }, near: { value: 0.1 }, far: { value: 160 }, reach: { value: 40 }, sub: { value: new THREE.Vector2() },
     },
     depthTest: false,
     depthWrite: false,
@@ -328,7 +359,7 @@ function makeDioramaPost(scene: THREE.Texture, depth: THREE.DepthTexture, hud: T
       uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tHud;
       uniform vec2 res; uniform vec2 sub; uniform vec3 skyTop; uniform vec3 skyBot; uniform vec3 haze;
       uniform float night; uniform float flash; uniform float time; uniform float glitch; uniform float heat;
-      uniform float persp; uniform float near; uniform float far;
+      uniform float persp; uniform float near; uniform float far; uniform float reach;
       varying vec2 vUv;
       float bayer4(vec2 p) {
         int x = int(mod(p.x, 4.0)); int y = int(mod(p.y, 4.0));
@@ -339,12 +370,12 @@ function makeDioramaPost(scene: THREE.Texture, depth: THREE.DepthTexture, hud: T
       vec3 toSRGB(vec3 c) { return pow(max(c, 0.0), vec3(1.0 / 2.2)); }
       vec3 toLin(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }
       vec2 uv;
-      // 深度を 0〜1 の距離に（平行投影はそのまま、遠近は 1/z を直す。遠近は 40 マス先を 1 に）
+      // 深度を 0〜1 の距離に（平行投影はそのまま、遠近は 1/z を直す。遠近は reach マス先を 1 に）
       float lin(float z) {
         if (persp < 0.5) return z;
         if (z >= 0.9999) return 1.0;
         float vz = near * far / (far - z * (far - near));
-        return clamp(vz / 40.0, 0.0, 0.9998);
+        return clamp(vz / reach, 0.0, 0.9998);
       }
       float D(vec2 o) { return lin(texture2D(tDepth, uv + o / res).x); }
       void main() {
