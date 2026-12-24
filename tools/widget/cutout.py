@@ -233,13 +233,21 @@ def monster(s):
 SCENES = {f.__name__: f for f in (forest, volcano, cat, machine, bird, water, monster)}
 
 
+def pale(im, amount=0.42, tint=(246, 246, 240)):
+    """背景を うすく する：キャラクターの 濃い ふちどりと 色が 前に 出る ように"""
+    *rgb, a = im.convert('RGBA').split()
+    rgb = [c.point(lambda v, t=t: int(v + (t - v) * amount)) for c, t in zip(rgb, tint)]
+    return Image.merge('RGBA', (*rgb, a))
+
+
 def cutout(family, shape, night=False):
     s = Scene(shape)
     SCENES[family](s)
     if not night:
-        return s.im
-    r, g, b, a = s.im.split()
-    im = Image.merge('RGBA', (r.point(lambda v: int(v * .5 + 8)), g.point(lambda v: int(v * .5 + 8)), b.point(lambda v: int(v * .66 + 26)), a))
+        return pale(s.im)
+    # 夜も 暗く しすぎない（黒い 子が 見える 明るさ）
+    r, g, b, a = pale(s.im, 0.3).split()
+    im = Image.merge('RGBA', (r.point(lambda v: int(v * .46 + 40)), g.point(lambda v: int(v * .46 + 44)), b.point(lambda v: int(v * .5 + 84)), a))
     # あかりは 手前の 地面に かくれた 所を のぞいて そのまま
     day, glow, out = s.im.load(), s.glow.load(), im.load()
     for y in range(s.h):

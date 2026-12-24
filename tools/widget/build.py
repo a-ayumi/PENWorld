@@ -20,7 +20,7 @@ from fontTools.ttLib.tables.sbixStrike import Strike
 from PIL import Image, ImageDraw
 
 from kit import INK as LINE, frames
-from cutout import SIZES, cutout
+from cutout import SIZES, cutout, pale
 from pets import PETS, SCALE
 
 OUT = os.path.join(os.path.dirname(__file__), '../../ios/WidgetExtension/Resources')
@@ -366,14 +366,14 @@ def main():
         f = seed_frames(family)
         save(f'seed_{family}.png', png(sheet(f), 32))
         font(f'PulsarSeed{family.capitalize()}', seed_loop(f))
-        save(f'home_{family}.png', png(homes[family](), 64))
+        save(f'home_{family}.png', png(pale(homes[family]()).convert('RGB'), 64))
         for shape in SIZES:
             save(f'cut_{family}_{shape}.png', png(cutout(family, shape), 48))
             save(f'cut_{family}_{shape}_night.png', png(cutout(family, shape, True), 48))
     if len(sys.argv) > 1:  # 見本：すみかの 上に ペットと たね
         big = Image.new('RGB', (W * 2 + 8, (H + 8) * 4))
         for k, family in enumerate(PETS):
-            im = homes[family]().convert('RGBA')
+            im = pale(homes[family]())
             im.alpha_composite(walk_loop(pet_frames(family, k % 6))[2], (90, 92)); im.alpha_composite(seed_frames(family)[1], (250, 92))
             big.paste(im.convert('RGB'), (k % 2 * (W + 8), k // 2 * (H + 8)))
         big.save(sys.argv[1])

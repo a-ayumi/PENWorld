@@ -17,7 +17,7 @@ struct HomeScenery: View {
                         .scaledToFill()
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
                 }
-                Color(red: 0.07, green: 0.06, blue: 0.24).opacity(shade)
+                Color(red: 0.24, green: 0.25, blue: 0.52).opacity(shade)
             }
             .clipped()
         }
