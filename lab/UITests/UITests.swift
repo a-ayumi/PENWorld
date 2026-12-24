@@ -26,17 +26,26 @@ final class LabUITests: XCTestCase {
         home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.66)).press(forDuration: 2.5)
         sleep(1)
         shot("jiggle")
-        tap(["Edit"], "edit")
-        tap(["Add Widget"], "gallery")
-        sleep(4)
-        let found = home.descendants(matching: .any).matching(NSPredicate(format: "label == 'Lab'")).allElementsBoundByIndex
-        print("LAB found", found.map { "\($0.elementType.rawValue) \($0.frame) \($0.isHittable)" })
-        found.last { $0.frame.minY > 400 && $0.isHittable }?.tap()
-        sleep(6)
+        // 一覧は 出るのが 遅い・空の ままの ことが ある：待って、だめなら ひらきなおす
+        for attempt in 1 ... 5 {
+            tap(["Edit"], "edit\(attempt)")
+            tap(["Add Widget"], "gallery\(attempt)")
+            let cell = home.cells.matching(NSPredicate(format: "label == 'Lab'")).firstMatch
+            let ok = cell.waitForExistence(timeout: 60)
+            print("LAB list \(attempt) \(ok)")
+            if ok {
+                sleep(2)
+                if cell.isHittable { cell.tap() } else { home.swipeUp(); sleep(2); cell.tap() }
+                break
+            }
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.16)).press(forDuration: 0.1, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+            sleep(3)
+        }
+        sleep(8)
         shot("detail")
         let add = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).allElementsBoundByIndex
         print("LAB add", add.map { "\($0.label) \($0.frame) \($0.isHittable)" })
-        if let button = add.last(where: { $0.isHittable }) { button.tap() } else {
+        if let button = add.last(where: { $0.isHittable && $0.frame.minY > 400 }) { button.tap() } else {
             home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap()
         }
         sleep(4)
