@@ -48,6 +48,16 @@ jobs:
             -project PENWorld.xcodeproj -scheme PENWorld -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/xcode.log" | grep -E "error:|warning: .*ios/|✘|✔|TEST|BUILD" || { grep -E "error" "$RUNNER_TEMP/xcode.log" | head -40; exit 1; }
+      - name: 落ちた 時の 記録
+        if: failure()
+        run: |
+          ls -la ~/Library/Logs/DiagnosticReports || true
+          for f in ~/Library/Logs/DiagnosticReports/PENWorld*.ips; do
+            [ -f "$f" ] || continue
+            tail -n +2 "$f" | jq -r '"CRASH \(.exception) \(.asi // {})", (.lastExceptionBacktrace // [] | .[:25][] | "CRASH last \(.symbol // .imageOffset)"), (.usedImages as $img | .threads[] | select(.triggered) | .frames[:35][] | "CRASH \($img[.imageIndex].name) \(.symbol // .imageOffset) \(.sourceFile // ""):\(.sourceLine // "")")'
+            break
+          done
+          grep -nE "Fatal|Terminating|reason:|assert" "$RUNNER_TEMP/xcode.log" | head -20 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
