@@ -70,6 +70,13 @@ struct VPetGalleryTests {
             ),
             Sample("11-mono", make(.phantomGhost) { $0.poop = 1; $0.choose(.scold, now: now) }, .retroIvory, .monochrome),
             Sample("12-flush", make(.baby) { $0.poop = 2; $0.choose(.toilet, now: now) }, .crimson, .color),
+            Sample("14-moved", make(.pixelDragon) { $0.moveOut() }, .clearIce, .color),
+            Sample(
+                "15-status4",
+                make(.championPower) { $0.choose(.status, now: now); $0.statusPage = 3 },
+                .crimson,
+                .color
+            ),
             Sample("13-gone", make(.pixelDragon) { $0.phase = .gone; $0.ageMinutes = 9 * 1440 }, .steelBlue, .color),
         ]
     }

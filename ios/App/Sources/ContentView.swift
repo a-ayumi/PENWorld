@@ -12,12 +12,15 @@ struct ContentView: View {
     @State private var userDisabledIsland = false
     @State private var pet = VPet()
 
+    @State private var bridge = DioramaBridge()
+    @State private var isAskingMove = false
+
     private let store = VPetStore()
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .topTrailing) {
-                PulsarWebView()
+                PulsarWebView(bridge: bridge)
                     .ignoresSafeArea(edges: .top)
                     .accessibilityIdentifier("penworld.webView")
 
@@ -43,6 +46,10 @@ struct ContentView: View {
 
                     if showControls {
                         VStack(alignment: .trailing, spacing: 0) {
+                            menuDrawerButton(title: "箱庭へ ひっこし", accent: pet.moveBlock == nil, id: "ios.moveButton") {
+                                refreshPet()
+                                if let block = pet.moveBlock { showToast(block) } else { isAskingMove = true }
+                            }
                             menuDrawerButton(title: "本体の色", accent: false, id: "ios.cycleShellSkinButton") {
                                 cycleWidgetShellSkin()
                             }
@@ -90,6 +97,16 @@ struct ContentView: View {
             AdBannerSlotView(unitID: AdConfiguration.bannerUnitID)
         }
         .background(Color(red: 0.08, green: 0.07, blue: 0.06))
+        .confirmationDialog(
+            "\(pet.stage.displayName)を 箱庭へ ひっこし させますか？",
+            isPresented: $isAskingMove,
+            titleVisibility: .visible
+        ) {
+            Button("ひっこす") { movePet() }
+            Button("やめる", role: .cancel) {}
+        } message: {
+            Text("箱庭の なかまに なります。ウィジェットには もどれません。ウィジェットは つぎの たまごから はじまります。")
+        }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
                 refreshPet()
@@ -143,6 +160,19 @@ struct ContentView: View {
         pet = changed
         WidgetCenter.shared.reloadAllTimelines()
         if liveActivityManager.isActive { liveActivityManager.refresh() }
+    }
+
+    private func movePet() {
+        var moved = false
+        changePet { moved = $0.moveOut() }
+        guard moved else {
+            showToast(pet.moveBlock ?? "ひっこし できませんでした")
+            return
+        }
+        bridge.sendMoves()
+        showToast("箱庭へ むかいました")
+        let current = pet
+        Task { await VPetSync.scheduleAlerts(for: current) }
     }
 
     private func cycleWidgetShellSkin() {

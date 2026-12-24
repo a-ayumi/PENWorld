@@ -1,10 +1,42 @@
 import Foundation
+import PENWorldCore
 import SwiftUI
 import WebKit
 
+/// ひっこす 子を Web の 箱庭へ わたす。箱庭の セーブに 入ったと わかるまで 記録は けさない
+@MainActor
+final class DioramaBridge {
+    fileprivate weak var webView: WKWebView?
+    private var isReady = false
+    private let store = VPetStore()
+
+    /// ページが 読めた：もう セーブに 入っている 子を けして、のこりを わたす
+    func pageReady(arrived: Set<String>) {
+        isReady = true
+        if store.load().moves.contains(where: { arrived.contains($0.id) }) {
+            _ = try? store.update { $0.confirmMoves(arrived) }
+        }
+        sendMoves()
+    }
+
+    func sendMoves() {
+        let moves = store.load().moves.map(\.payload)
+        guard isReady, !moves.isEmpty, let webView else { return }
+        webView.callAsyncJavaScript(
+            "window.__pulsarMoves && window.__pulsarMoves(moves)",
+            arguments: ["moves": moves],
+            in: nil,
+            in: .page,
+            completionHandler: nil
+        )
+    }
+}
+
 struct PulsarWebView: UIViewRepresentable {
+    let bridge: DioramaBridge
+
     func makeCoordinator() -> Coordinator {
-        Coordinator()
+        Coordinator(bridge: bridge)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -20,6 +52,7 @@ struct PulsarWebView: UIViewRepresentable {
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
+        bridge.webView = webView
         webView.isOpaque = true
         webView.backgroundColor = UIColor(red: 0.11, green: 0.10, blue: 0.09, alpha: 1.0)
         webView.scrollView.isScrollEnabled = false
@@ -82,6 +115,12 @@ struct PulsarWebView: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+        private let bridge: DioramaBridge
+
+        init(bridge: DioramaBridge) {
+            self.bridge = bridge
+        }
+
         func webView(
             _ webView: WKWebView,
             decidePolicyFor navigationAction: WKNavigationAction,
@@ -104,8 +143,13 @@ struct PulsarWebView: UIViewRepresentable {
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.name == "pulsarNative",
                   let dict = message.body as? [String: Any],
-                  let type = dict["type"] as? String,
-                  type == "haptic" else { return }
+                  let type = dict["type"] as? String else { return }
+            if type == "ready" {
+                let arrived = Set((dict["arrived"] as? [String] ?? []).prefix(100))
+                Task { @MainActor [bridge] in bridge.pageReady(arrived: arrived) }
+                return
+            }
+            guard type == "haptic" else { return }
             let style: UIImpactFeedbackGenerator.FeedbackStyle = (dict["style"] as? String) == "medium" ? .medium : .light
             Task { @MainActor in
                 UIImpactFeedbackGenerator(style: style).impactOccurred()

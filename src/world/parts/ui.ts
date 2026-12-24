@@ -91,11 +91,12 @@ export function describe(this: World, p: Pick): { title: string; sub: string; li
       else if (this.ally(c)) lines.push(...(c.grow > 0 || c.sp.tier < 2 ? ['やくわり：まだ こども', '　あそんで そだつ'] : [`やくわり：${ROLE_NAME[c.role]}`, `　${ROLE_DESC[c.role]}`]))
       lines.push(`いま：${this.taskOf(c)}`)
       if (this.ally(c) && c.sp.tier >= 2 && c.grow === 0) lines.push(`わざ：${SKILLS[c.sp.id]?.name ?? '-'}・${HEAL_SKILLS[familyOf(c.sp.id)].name}`)
+      if (c.mover) lines.push('ウィジェットで そだった こ（とても ながいき）')
       if (c.fav) lines.push('♥ おし（すこし ながいき＆げんき）')
       if (this.fortBoost(c) > 1) lines.push('いしのとりでの ちから：こうげき UP！')
       bars.push(['たいりょく', c.hp / c.maxHp, '#7cf29b'])
       if (c.team === 'wild' && c.sp.temper === 'calm') bars.push(['なかよし', Math.min(1, c.affinity / 100), '#ff7eb6'])
-      else if (this.ally(c) && c.sp.tier >= 1 && c.sp.tier <= 3) bars.push(['しんか', Math.min(1, (c === this.pet ? this.xp : c.xp) / XP_NEED[c.sp.tier as 1 | 2 | 3]), '#c9a8ff'])
+      else if (this.ally(c) && !c.mover && c.sp.tier >= 1 && c.sp.tier <= 3) bars.push(['しんか', Math.min(1, (c === this.pet ? this.xp : c.xp) / XP_NEED[c.sp.tier as 1 | 2 | 3]), '#c9a8ff'])
       if (c !== this.pet && c.life > 0) bars.push(['じゅみょう', Math.max(0, 1 - c.age / c.life), '#9be28a'])
       const del = c === this.pet
         ? `ほうしん ▸ ${PLAN_NAME[PET_PLANS[(PET_PLANS.indexOf(this.petPlan) + 1) % PET_PLANS.length]]}`
@@ -629,7 +630,7 @@ export function delta(this: World, name: string, v: number) {
 
 /** メッセージの 種類：じぶん（ペット）/ なかま / てき / まち（そのほか）。画面の 外の ログの 色分けに 使う */
 export type MsgKind = 'self' | 'friend' | 'foe' | 'town'
-const FOE_WORDS = /てき|せめて|とられた|ボス|あらわれた|しゅうげき|おそわれ/
+const FOE_WORDS = /てき(?!た|て|ま)|せめて|とられた|ボス|あらわれた|しゅうげき|おそわれ/
 export function msgKind(this: World, text: string): MsgKind {
   if (FOE_WORDS.test(text)) return 'foe'
   // 文の はじめの 名前（ニックネーム）で 見分ける。★（色ちがい）は のぞいて くらべる

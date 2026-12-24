@@ -97,6 +97,7 @@ struct PulsarLiveActivityWidget: Widget {
         switch pet.phase {
         case .waiting: text("ウィジェットで たまごを もらおう")
         case .gone: text("おほしさまに なった")
+        case .moved: text("はこにわへ ひっこした")
         case .alive:
             if let first = pet.needs.first {
                 text("\(first.title)が いるよ")
