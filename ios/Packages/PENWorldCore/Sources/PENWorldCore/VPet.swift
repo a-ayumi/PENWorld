@@ -37,6 +37,8 @@ struct VPetRule {
 }
 
 public enum VPetLimit {
+    /// 屋根裏（Dynamic Island）に いられる 秒。iPhone が 8 時間で かたづける 前に おりる
+    public static let atticStay = 7.5 * 3600
     /// おなか・きげんの 目もり
     public static let gauge = 5
     public static let noise = 4
@@ -119,6 +121,9 @@ public struct VPet: Codable, Sendable, Equatable {
     public internal(set) var marks: [VPetMark] = []
     public internal(set) var actAt = Date(timeIntervalSince1970: 0)
 
+    /// はしごを のぼって 屋根裏（Dynamic Island）へ 行った 時刻。下に いる 時は nil
+    public internal(set) var upAt: Date?
+
     public var skin: LcdShellSkin = .steelBlue
     public var colorMode: LcdColorMode = .color
 
@@ -161,6 +166,11 @@ public struct VPet: Codable, Sendable, Equatable {
 
     public var grade: VPetGrade {
         form?.grade ?? .seed
+    }
+
+    /// 屋根裏に いる（ウィジェットには いない）
+    public var isUp: Bool {
+        upAt != nil
     }
 
     public var name: String {
@@ -217,6 +227,7 @@ public struct VPet: Codable, Sendable, Equatable {
 
     /// `now` まで 1 分ずつ すすめる
     public mutating func advance(to now: Date, timeZone: TimeZone = .current) {
+        if let upAt, !(-300 ..< VPetLimit.atticStay).contains(now.timeIntervalSince(upAt)) { self.upAt = nil }
         guard phase == .alive else {
             clock = now
             return
@@ -389,6 +400,7 @@ public struct VPet: Codable, Sendable, Equatable {
         phase = why == .moved ? .moved : .gone
         cause = why
         goHome()
+        upAt = nil
         asleep = false
         tucked = false
         wish = nil

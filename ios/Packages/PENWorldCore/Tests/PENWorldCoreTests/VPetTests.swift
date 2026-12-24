@@ -294,6 +294,51 @@ struct VPetCareTests {
         #expect(grown(.forest, 3).keys(wide: true).count == 4)
     }
 
+    @Test("はしご：のぼると 上に だけ いて、よぶと おりる。時間が たつと 自分で おりる")
+    func ladder() {
+        var pet = grown()
+        pet.hunger = 1
+        pet.press(.ladder, now: morning)
+        #expect(pet.isUp && pet.keys(wide: false) == [.ladder] && pet.isWanted(.ladder))
+        // 上に いる 間も お世話できる
+        pet.press(.pat, now: morning)
+        #expect(pet.isUp)
+        let stay = Int(VPetLimit.atticStay / 60)
+        #expect(pet.advanced(to: after(stay - 1), timeZone: tokyo).isUp)
+        #expect(!pet.advanced(to: after(stay), timeZone: tokyo).isUp)
+        #expect(pet.timeline(from: morning, timeZone: tokyo).contains { !$0.pet.isUp })
+        var called = pet
+        called.press(.ladder, now: morning)
+        #expect(!called.isUp && called.activeAct(at: morning)?.act == .descend)
+        pet.press(.food, now: morning)
+        #expect(!pet.isUp && pet.screen == .food)
+    }
+
+    @Test("ねて いる・ぐあいが わるい・たねの 間は のぼらない。いなく なれば 屋根裏も からに なる")
+    func ladderLimits() {
+        var asleep = grown()
+        asleep.asleep = true
+        var sick = grown()
+        sick.sick = true
+        for start in [asleep, sick, planted()] {
+            var pet = start
+            pet.press(.ladder, now: morning)
+            #expect(!pet.isUp)
+        }
+        var pet = grown()
+        pet.press(.ladder, now: morning)
+        // 上で ねても、よべば おりて くる
+        pet.asleep = true
+        var called = pet
+        called.press(.ladder, now: morning)
+        #expect(!called.isUp && called.asleep)
+        var shut = pet
+        shut.returnFromAttic(now: morning)
+        #expect(!shut.isUp && shut.activeMarks(at: morning) == [.miss])
+        pet.leave(.age)
+        #expect(!pet.isUp)
+    }
+
     @Test("お世話の 動きは コマ送りで 出て、おわると もどる")
     func motion() {
         var pet = grown()

@@ -7,6 +7,7 @@ enum PixelIconKind {
     case food, train, broom, heal, blanket, status, hand, back, meat, bean, berry
     case wave, spike, block, heart, sleep, star, home, miss, hidden, seed
     case rise, next, good, eye, sun, face, alert
+    case ladder
     case leaf, flame, cat, gear, wing, drop, ghost
 
     init(_ key: VPetKey, pet: VPet) {
@@ -17,6 +18,7 @@ enum PixelIconKind {
             self = pet.needs.contains(.heal) ? .heal : pet.asleep ? .blanket : .broom
         case .status: self = .status
         case .pat: self = .hand
+        case .ladder: self = .ladder
         case .back: self = .back
         case .meat: self = .meat
         case .bean: self = .bean
@@ -58,6 +60,7 @@ enum PixelIconKind {
         case .berry: self = .berry
         case .rise: self = .rise
         case .good: self = .good
+        case .miss: self = .miss
         }
     }
 
@@ -126,6 +129,7 @@ enum PixelIconKind {
                 "....#....",
             ]
         case .face: [".#######.", "#.......#", "#.#...#.#", "#.#...#.#", "#.......#", "#.#...#.#", "#..###..#", ".#######."]
+        case .ladder: ["##...##", "#######", "##...##", "##...##", "#######", "##...##", "##...##", "#######", "##...##"]
         case .alert: ["##", "##", "##", "##", "..", "##"]
         case .leaf: [".....####", "...######", "..####.##", ".####.###", ".###.####", ".##.####.", ".#.####..", "#........"]
         case .flame: ["...#.....", "...##....", "..####.#.", ".####.##.", ".########", "###..####", "###...###", ".##...##."]

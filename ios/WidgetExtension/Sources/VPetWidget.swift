@@ -110,6 +110,15 @@ struct VPetBody: View {
         }
     }
 
+    /// はしごの 場所（部屋の はば → 左からの きょり）。よこに 広い 大きさは 画面の まんなか = アイランドの 真下
+    private func ladderX(_ room: CGFloat) -> CGFloat {
+        switch family {
+        case .systemSmall: room * 0.68
+        case .systemMedium: (room + 64) / 2
+        default: room / 2
+        }
+    }
+
     /// 横長は キーを 右に たてに ならべる（たねを えらぶ 時は 下に よこ）
     private func layout(dot: CGFloat, key: CGFloat, gap: CGFloat, inset: CGFloat) -> some View {
         let cut = floating || !hasScenery
@@ -124,6 +133,8 @@ struct VPetBody: View {
                 colorMode: entry.colorMode,
                 dot: dot,
                 lift: cut && family == .systemMedium ? 10 : 0,
+                inset: inset,
+                ladder: ladderX,
                 still: mode != .fullColor
             )
             bar {

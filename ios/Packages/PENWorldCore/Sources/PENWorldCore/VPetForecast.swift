@@ -88,7 +88,7 @@ public extension VPet {
         [
             phase == .alive ? 1 : 0, form?.index ?? -1, hunger, mood, noise,
             sick ? 1 : 0, asleep ? 1 : 0, tucked ? 1 : 0, wish == nil ? 0 : 1, justEvolved ? 1 : 0,
-            screen == .home ? 0 : 1,
+            screen == .home ? 0 : 1, isUp ? 1 : 0,
         ]
     }
 }

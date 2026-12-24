@@ -93,6 +93,14 @@ struct VPetGalleryTests {
 
     private static func pages(_ now: Date) -> [Sample] {
         [
+            Sample(name: "22-climb", pet: make("happara", now) { $0.press(.ladder, now: now) }, skin: .steelBlue, later: 0.6),
+            Sample(name: "23-up", pet: make("happara", now) { $0.press(.ladder, now: now) }, skin: .steelBlue, later: 5),
+            Sample(
+                name: "24-call",
+                pet: make("onigoro", now) { $0.hunger = 0; $0.press(.ladder, now: now) },
+                skin: .crimson,
+                later: 5
+            ),
             Sample(name: "12-look", pet: make("dokango", now) { $0.press(.play, now: now) }, skin: .steelBlue),
             Sample(
                 name: "13-answer",
@@ -138,6 +146,7 @@ struct VPetGalleryTests {
             let lock = LockScene(pet: pet) { VPetSprite(sheet: pet.sheet, height: 62) } side: { PixelIcon(kind: .heart, dot: 2) }
             #expect(try save("lock-\(id)", lock.frame(width: 371)) > 1000)
         }
+        try attic(now)
         for sample in Self.pets(now) {
             for shape in Self.shapes {
                 let date = now.addingTimeInterval(sample.later)
@@ -152,6 +161,31 @@ struct VPetGalleryTests {
                 #expect(try save("clear-\(sample.name)-\(shape.name)", clear) > 1000)
             }
         }
+    }
+
+    /// 屋根裏（Dynamic Island）：カメラの 左右と、ひらいた 時の 部屋
+    private func attic(_ now: Date) throws {
+        let pets = [
+            Self.make("happara", now) { $0.upAt = now },
+            Self.make("yomineko", now) { $0.upAt = now; $0.asleep = true },
+            Self.make("onigoro", now) { $0.upAt = now; $0.hunger = 0 },
+            Self.make("happara", now),
+        ]
+        let view = VStack(spacing: 12) {
+            ForEach(pets.indices, id: \.self) { index in
+                HStack(spacing: 126) {
+                    AtticTile(pet: pets[index], rightSide: false, from: now)
+                    AtticTile(pet: pets[index], rightSide: true, from: now)
+                }
+                .frame(width: 230, height: 37)
+                .background(.black, in: Capsule())
+            }
+            AtticRoom(pet: pets[0]) { VPetSprite(sheet: pets[0].sheet, height: 44) }
+                .frame(width: 240)
+                .padding(12)
+                .background(.black)
+        }
+        #expect(try save("island", view) > 2000)
     }
 
     @Test("42 種と 7 つの たねに、絵・すみか・動く フォントが ある")

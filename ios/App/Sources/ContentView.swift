@@ -5,11 +5,9 @@ import WidgetKit
 
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @State private var liveActivityManager = LiveActivityManager()
     @State private var adManager = AdManager()
     @State private var toastMessage: String?
     @State private var showControls = false
-    @State private var userDisabledIsland = false
     @State private var pet = VPet()
 
     @State private var bridge = DioramaBridge()
@@ -24,7 +22,7 @@ struct ContentView: View {
                     .ignoresSafeArea(edges: .top)
                     .accessibilityIdentifier("penworld.webView")
 
-                if pet.phase == .alive {
+                if pet.isUp {
                     IslandTopWalkerView(sheet: pet.form?.image ?? pet.family.seedImage, mono: pet.colorMode == .monochrome)
                 }
 
@@ -56,21 +54,8 @@ struct ContentView: View {
                             menuDrawerButton(title: "モノクロ / カラー", accent: false, id: "ios.toggleColorModeButton") {
                                 toggleWidgetColorMode()
                             }
-                            menuDrawerButton(
-                                title: liveActivityManager.isActive ? "Island 停止" : "Island 起動",
-                                accent: false,
-                                id: "ios.liveActivityButton"
-                            ) {
-                                if liveActivityManager.isActive {
-                                    userDisabledIsland = true
-                                    liveActivityManager.stopAll()
-                                } else {
-                                    userDisabledIsland = false
-                                    liveActivityManager.startOrUpdate()
-                                }
-                                if !liveActivityManager.lastStatusMessage.isEmpty {
-                                    showToast(liveActivityManager.lastStatusMessage)
-                                }
+                            menuDrawerButton(title: pet.isUp ? "はしご：よぶ" : "はしご：のぼる", accent: false, id: "ios.ladderButton") {
+                                useLadder()
                             }
                         }
                         .frame(width: 146)
@@ -110,6 +95,10 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
                 refreshPet()
+                Task {
+                    await VPetSync.settleAttic()
+                    refreshPet()
+                }
             } else if newPhase == .background {
                 let current = store.load().advanced(to: Date())
                 Task { await VPetSync.scheduleAlerts(for: current) }
@@ -119,7 +108,6 @@ struct ContentView: View {
             adManager.requestTrackingAndStartAds()
             requestNotificationPermission()
             refreshPet()
-            if !userDisabledIsland, pet.phase == .alive { liveActivityManager.startOrUpdate() }
         }
     }
 
@@ -159,7 +147,7 @@ struct ContentView: View {
         guard let changed = try? store.update(change) else { return }
         pet = changed
         WidgetCenter.shared.reloadAllTimelines()
-        if liveActivityManager.isActive { liveActivityManager.refresh() }
+        Task { await VPetSync.settleAttic() }
     }
 
     private func movePet() {
@@ -173,6 +161,31 @@ struct ContentView: View {
         showToast("箱庭へ むかいました")
         let current = pet
         Task { await VPetSync.scheduleAlerts(for: current) }
+    }
+
+    /// ペットが 屋根裏（Dynamic Island）へ のぼる・おりる
+    private func useLadder() {
+        refreshPet()
+        guard pet.phase == .alive, pet.grade > .seed else {
+            showToast("たねから かえると のぼれます")
+            return
+        }
+        let wasUp = pet.isUp
+        Task {
+            guard let changed = await VPetSync.press(.ladder) else { return }
+            pet = changed
+            if changed.isUp {
+                showToast("\(changed.name)が 屋根裏へ のぼりました")
+            } else if wasUp {
+                showToast("\(changed.name)が おりて きました")
+            } else {
+                showToast(
+                    changed.asleep || changed.sick
+                        ? "いまは のぼれないみたい"
+                        : "設定で ライブアクティビティを オンに してください"
+                )
+            }
+        }
     }
 
     private func cycleWidgetShellSkin() {

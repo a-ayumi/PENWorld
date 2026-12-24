@@ -63,12 +63,17 @@ struct VPetRoom: View {
     let dot: CGFloat
     /// 足もとを 上げる（ドット）
     var lift: CGFloat = 0
+    /// ウィジェットの ふちまでの すきま（はしごは ふちまで のびる）
+    var inset: CGFloat = 0
+    /// 部屋の はば → はしごの 場所
+    var ladder: (CGFloat) -> CGFloat = { $0 / 2 }
     /// 色が ぬける 表示の 時：動く 絵（文字）を やめて 色の のこる 絵に する
     var still = false
 
     var body: some View {
         GeometryReader { geo in
             touchable(geo.size)
+                .overlay(alignment: .topLeading) { if hasLadder { ladderKey(geo.size) } }
                 .overlay(alignment: .topLeading) { if pet.phase == .alive, pet.form != nil, marks.isEmpty { gauges } }
                 .overlay(alignment: .top) { noteView }
         }
@@ -82,10 +87,10 @@ struct VPetRoom: View {
             .frame(width: size.width, height: size.height, alignment: .bottom)
             .contentShape(Rectangle())
         if pet.phase == .alive {
-            Button(intent: VPetKeyIntent(.pat)) { picture }
+            Button(intent: VPetKeyIntent(pet.isUp ? .ladder : .pat)) { picture }
                 .buttonStyle(.plain)
                 .accessibilityLabel(summary)
-                .accessibilityHint("さわると なでます")
+                .accessibilityHint(pet.isUp ? "さわると よびもどします" : "さわると なでます")
         } else {
             picture
                 .accessibilityElement(children: .ignore)
@@ -127,35 +132,74 @@ struct VPetRoom: View {
         min(size.height * 0.8, dot * 68)
     }
 
+    /// はしごは ふだんの 画面だけ（たねの うちは まだ のぼれない）
+    private var hasLadder: Bool {
+        pet.phase == .alive && pet.form != nil && pet.screen == .home
+    }
+
     private func home(_ size: CGSize) -> some View {
         let height = petHeight(size)
         let active = pet.activeAct(at: date)
         return ZStack(alignment: .bottom) {
+            if hasLadder {
+                Ladder(dot: dot)
+                    .frame(height: size.height + inset - dot * (lift + 5))
+                    .padding(.bottom, dot * 5)
+                    .offset(x: ladder(size.width) - size.width / 2)
+            }
             if pet.noise > 0 { NoiseField(amount: pet.noise, sweep: nil, dot: dot) }
             if active?.act == .clean { NoiseField(amount: 3, sweep: active?.beat, dot: dot) }
-            Group {
-                if let active {
-                    VPetSprite(
-                        sheet: pet.sheet,
-                        frame: active.frame,
-                        height: height,
-                        flipped: active.act == .refuse && active.beat == 1
-                    )
-                    .offset(y: active.frame == .jump ? -dot * 5 : 0)
-                } else if pet.asleep {
-                    VPetSprite(sheet: pet.sheet, frame: .sleep, height: height)
-                } else if pet.sick {
-                    VPetSprite(sheet: pet.sheet, frame: .worry, height: height)
-                } else {
-                    walker(height)
+            resident(size, height, active)
+                .overlay(alignment: .top) { if let active { effect(active.act, active.beat) } }
+                .overlay(alignment: .bottom) { if pet.tucked,
+                                                  !pet.isUp { Blanket(dot: dot, color: blanketColor).offset(y: dot * 2) }
                 }
-            }
-            .overlay(alignment: .top) { if let active { effect(active.act, active.beat) } }
-            .overlay(alignment: .bottom) { if pet.tucked { Blanket(dot: dot, color: blanketColor).offset(y: dot * 2) } }
         }
         .padding(.bottom, dot * lift)
         .frame(width: size.width, height: size.height, alignment: .bottom)
-        .overlay(alignment: .topTrailing) { bubble }
+        .overlay(alignment: .topTrailing) { if !pet.isUp { bubble } }
+    }
+
+    /// いまの すがた（屋根裏に いる 間は いない）
+    @ViewBuilder
+    private func resident(_ size: CGSize, _ height: CGFloat, _ active: VPetMotion?) -> some View {
+        if let active, active.act == .climb || active.act == .descend {
+            let rise = climbHeight(active)
+            VPetSprite(sheet: pet.sheet, frame: active.frame, height: height)
+                .offset(x: rise > 0 ? ladder(size.width) - size.width / 2 : 0, y: -rise * size.height)
+        } else if pet.isUp {
+            EmptyView()
+        } else if let active {
+            VPetSprite(
+                sheet: pet.sheet,
+                frame: active.frame,
+                height: height,
+                flipped: active.act == .refuse && active.beat == 1
+            )
+            .offset(y: active.frame == .jump ? -dot * 5 : 0)
+        } else if pet.asleep {
+            VPetSprite(sheet: pet.sheet, frame: .sleep, height: height)
+        } else if pet.sick {
+            VPetSprite(sheet: pet.sheet, frame: .worry, height: height)
+        } else {
+            walker(height)
+        }
+    }
+
+    /// はしごの どこに いるか（0 = 地面・1 = 見えなく なる）
+    private func climbHeight(_ motion: VPetMotion) -> CGFloat {
+        let steps: [CGFloat] = motion.act == .climb ? [0.12, 0.42, 0.78] : [0.7, 0.35, 0.08, 0]
+        return steps[min(motion.beat, steps.count - 1)]
+    }
+
+    private func ladderKey(_ size: CGSize) -> some View {
+        let width = max(28, dot * (Ladder.columns + 4))
+        // 下の ほうは ペットが 前に いるので、上の 半分だけ 押せる
+        return Button(intent: VPetKeyIntent(.ladder)) { Color.white.opacity(0.001).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .frame(width: width, height: size.height * 0.5 + inset)
+            .offset(x: ladder(size.width) - width / 2, y: -inset)
+            .accessibilityLabel(pet.title(of: .ladder))
     }
 
     @ViewBuilder
@@ -183,7 +227,7 @@ struct VPetRoom: View {
                     .opacity(beat >= index ? 1 : 0)
                     .offset(x: dot * CGFloat([-24, 20, 2][index]), y: dot * CGFloat([18, 12, 4][index] - beat * 3))
             }
-        case .refuse, .sad, .clean: EmptyView()
+        case .refuse, .sad, .clean, .climb, .descend: EmptyView()
         }
     }
 
@@ -307,7 +351,8 @@ struct VPetRoom: View {
         case .moved: return "はこにわへ ひっこしました"
         case .alive:
             let needs = pet.needs.map(\.title).joined(separator: "、")
-            return "\(pet.name)。おなか \(pet.hunger)、きげん \(pet.mood)。" + (needs.isEmpty ? "" : "いる お世話：\(needs)")
+            return "\(pet.name)。" + (pet.isUp ? "屋根裏に います。" : "") + "おなか \(pet.hunger)、きげん \(pet.mood)。" +
+                (needs.isEmpty ? "" : "いる お世話：\(needs)")
         }
     }
 }

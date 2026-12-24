@@ -33,6 +33,8 @@ public enum VPetKey: String, Codable, Sendable, CaseIterable {
     case status
     /// ペットに さわる
     case pat
+    /// はしご：屋根裏（Dynamic Island）へ のぼる・おりる
+    case ladder
     case back
     case meat
     case bean
@@ -55,6 +57,8 @@ public enum VPetAct: String, Codable, Sendable {
     case sad
     case clean
     case heal
+    case climb
+    case descend
 
     public static let beat = 0.5
 
@@ -67,6 +71,8 @@ public enum VPetAct: String, Codable, Sendable {
         case .sad: [.hurt, .worry, .worry, .worry]
         case .clean: [.idle, .idle2, .idle, .glad, .glad2]
         case .heal: [.worry, .worry, .glad, .jump, .glad2]
+        case .climb: [.step, .step2, .jump]
+        case .descend: [.jump, .step2, .step, .glad]
         }
     }
 }
@@ -81,6 +87,7 @@ public enum VPetMark: String, Codable, Sendable {
     case berry
     case rise
     case good
+    case miss
 
     /// 力は、それが のびる 食べもので あらわす
     static func of(_ axis: VPetAxis) -> VPetMark {
@@ -129,6 +136,7 @@ public extension VPet {
     func keys(wide: Bool) -> [VPetKey] {
         guard phase == .alive else { return VPetKey.seeds }
         guard grade > .seed else { return wide ? [.pat, .status] : [.pat] }
+        if isUp { return wide ? [.ladder, .status] : [.ladder] }
         switch screen {
         case .food: return [.meat, .bean, .berry] + (wide ? [.back] : [])
         case .game:
@@ -154,6 +162,7 @@ public extension VPet {
         case .care: careTitle ?? "おせわ"
         case .status: "ようす"
         case .pat: phase == .alive && grade == .seed ? "あたためる" : "なでる"
+        case .ladder: isUp ? "はしごで よびもどす" : "はしごを のぼる"
         case .back: "もどる"
         case .meat: VPetFood.meat.title
         case .bean: VPetFood.bean.title
@@ -175,6 +184,7 @@ public extension VPet {
         case .food: needs.contains(.food) || wish?.food != nil
         case .play: needs.contains(.play) || wish == .play
         case .care: careTitle != nil
+        case .ladder: isUp && (!needs.isEmpty || wish != nil)
         case .meat, .bean, .berry: wish?.food?.rawValue == key.rawValue
         default: false
         }
@@ -191,12 +201,15 @@ public extension VPet {
             pressSeed(key, now: now)
             return
         }
+        // 下で する ことは、おりて きてから
+        if key == .food || key == .play { upAt = nil }
         switch key {
         case .food: enter(.food, now: now)
         case .play: enter(.game, now: now)
         case .care: careFor(now: now)
         case .status: turnStatus()
         case .pat: pat(now: now)
+        case .ladder: useLadder(now: now)
         case .back: goHome()
         case .meat: eat(.meat, now: now)
         case .bean: eat(.bean, now: now)
@@ -230,6 +243,13 @@ public extension VPet {
         }
         self = next
         say("たねが ひかった！", .glad, now, [.star])
+    }
+
+    /// 屋根裏へ 行けなかった（ライブアクティビティが 出せない・もう 無い）
+    mutating func returnFromAttic(now: Date) {
+        guard isUp else { return }
+        upAt = nil
+        say("うえには いけないみたい", .refuse, now, [.miss])
     }
 
     func activeNote(at now: Date) -> String? {
@@ -279,6 +299,19 @@ private extension VPet {
             }
             say("ぽかぽか…", .glad, now, [.heart])
         default: goHome()
+        }
+    }
+
+    /// よぶ 時は いつでも おりて くる。ねて いる・ぐあいが わるい 時は のぼらない
+    mutating func useLadder(now: Date) {
+        if isUp {
+            goHome()
+            upAt = nil
+            say("ただいま！", .descend, now)
+        } else if !refuses(now) {
+            goHome()
+            upAt = now
+            say("よいしょ…", .climb, now)
         }
     }
 
