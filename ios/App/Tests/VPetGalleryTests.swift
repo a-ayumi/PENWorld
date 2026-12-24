@@ -166,6 +166,6 @@ struct VPetGalleryTests {
                 Text("0123456789").font(.custom(form?.careFont ?? "", size: 36))
             }
         }
-        #expect(try save("00-fonts", digits.padding(8).background(Color.gray).fixedSize()) > 20000)
+        #expect(try save("00-fonts", digits.padding(8).background(Color.gray).fixedSize()) > 10000)
     }
 }

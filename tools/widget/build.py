@@ -25,7 +25,7 @@ from pets import PETS, SCALE
 OUT = os.path.join(os.path.dirname(__file__), '../../ios/WidgetExtension/Resources')
 WEB = os.path.join(os.path.dirname(__file__), '../../public/pets')
 CW, CH = 72, 68
-FW, FH = 160, 72
+FW, FH = 104, 72  # あるく はば = うき島（52 ドット）と 同じ
 IDLE, IDLE2, STEP, STEP2, JUMP, EAT, EAT2, SLEEP, ATTACK, HURT, HUNGRY, HUNGRY2, GLAD, GLAD2, ANGRY, WORRY = range(16)
 FAMILIES = {
     'machine': ('#c9ced6', '#ffd23f'), 'volcano': ('#ee7f3a', '#ffd256'), 'cat': ('#c8b4ff', '#ff9ecb'), 'forest': ('#a5cc4e', '#a8643a'),
@@ -103,19 +103,19 @@ def frame(im, x, flip=False, up=0):
 
 def walk_loop(f):
     """10 秒で 1 まわり：あるく → 立ちどまって あたりを 見る → とびはねる → もどる"""
-    steps = [(IDLE, 4, 0, 0), (STEP, 26, 0, 0), (STEP2, 48, 0, 0), (STEP, 70, 0, 0), (IDLE2, 84, 0, 0),
-             (IDLE, 84, 1, 0), (STEP, 62, 1, 0), (JUMP, 44, 1, 4), (IDLE2, 44, 1, 0), (STEP2, 22, 1, 0)]
+    steps = [(IDLE, 0, 0, 0), (STEP, 8, 0, 0), (STEP2, 16, 0, 0), (STEP, 24, 0, 0), (IDLE2, 32, 0, 0),
+             (IDLE, 32, 1, 0), (STEP, 24, 1, 0), (JUMP, 16, 1, 4), (IDLE2, 16, 1, 0), (STEP2, 8, 1, 0)]
     return [frame(f[i], x, flip, up) for i, x, flip, up in steps]
 
 
 def care_loop(f):
     """こまって いる 時：その場で うったえる"""
     steps = [HUNGRY, HUNGRY2, HUNGRY, WORRY, WORRY, HUNGRY2, HUNGRY, HUNGRY2, WORRY, IDLE2]
-    return [frame(f[i], 44 + (2 if k % 2 else 0), k in (4, 8)) for k, i in enumerate(steps)]
+    return [frame(f[i], 15 + (2 if k % 2 else 0), k in (4, 8)) for k, i in enumerate(steps)]
 
 
 def seed_loop(f):
-    return [frame(f[k % 4], 44, up=(k % 4 in (1, 2)) * 2) for k in range(10)]
+    return [frame(f[k % 4], 16, up=(k % 4 in (1, 2)) * 2) for k in range(10)]
 
 
 def font(name, frames):

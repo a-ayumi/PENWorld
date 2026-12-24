@@ -114,6 +114,8 @@ struct VPetBody: View {
     private func layout(dot: CGFloat, key: CGFloat, gap: CGFloat, inset: CGFloat) -> some View {
         let column = family == .systemMedium && entry.pet.phase == .alive
         let keys = entry.pet.keys(wide: family != .systemSmall)
+        // 小さい 大きさで 3 つ ならぶ 時は、字が 切れない ように 絵の 下へ
+        let tight = family == .systemSmall && keys.count > 2
         let stack = column ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
         let bar = column ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
         return stack {
@@ -123,6 +125,7 @@ struct VPetBody: View {
                 colorMode: entry.colorMode,
                 dot: dot,
                 island: floating || !hasScenery,
+                lift: column ? 21 : 15,
                 still: mode != .fullColor
             )
             bar {
@@ -131,8 +134,8 @@ struct VPetBody: View {
                         key: item,
                         pet: entry.pet,
                         palette: .forSkin(entry.skin),
-                        stacked: family == .systemLarge,
-                        dot: family == .systemLarge ? 2 : 1.6
+                        stacked: family == .systemLarge || tight,
+                        dot: family == .systemLarge ? 2 : tight ? 1.25 : 1.6
                     )
                     .frame(maxHeight: key)
                 }

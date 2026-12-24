@@ -56,12 +56,12 @@ struct VPetSprite: View {
 /// 1 秒ごとに 動く 絵。タイマーの 1 の 位の 数字が 絵に なって いる フォント（10 コマで 1 まわり）
 struct VPetTicker: View {
     let font: String
-    /// コマの 高さ（幅は 160 : 72）
+    /// コマの 高さ（幅は 104 : 72）
     let height: CGFloat
     let from: Date
 
     var body: some View {
-        let width = height * 160 / 72
+        let width = height * 104 / 72
         Text(
             timerInterval: from ... from.addingTimeInterval(3600),
             pauseTime: nil,
@@ -71,7 +71,7 @@ struct VPetTicker: View {
         .font(.custom(font, size: height))
         .lineLimit(1)
         .multilineTextAlignment(.trailing)
-        .frame(width: width * 4, height: height, alignment: .trailing)
+        .frame(width: width * 5, height: height, alignment: .trailing)
         .frame(width: width, height: height, alignment: .trailing)
         .clipped()
     }
