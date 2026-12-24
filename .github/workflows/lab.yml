@@ -8,7 +8,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: which xcodegen || brew install xcodegen
+      - run: |
+          curl -fsSL --retry 5 -o x.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -q x.zip -d "$RUNNER_TEMP" && echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
       - working-directory: lab
         run: |
           xcodebuild -version
