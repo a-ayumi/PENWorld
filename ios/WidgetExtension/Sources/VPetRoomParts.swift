@@ -51,7 +51,7 @@ struct StatusCard: View {
     private var hint: String {
         switch pet.grade {
         case .seed: "あたためると\nはやく うまれるよ"
-        case .baby: "たべたもので\nこどもの すがたが かわるよ"
+        case .baby: "たべたもので\nとくいな ちからが かわるよ"
         case .child: "ごはんの あとの とっくんで\n\(pet.topAxis.title)が のびているよ"
         case .adult:
             pet.bond >= VPetLimit.elderBond ? "もうすぐ ぬしに なれそう" : "きずなが もっと つよければ\nぬしに なれるよ"

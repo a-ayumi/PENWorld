@@ -43,7 +43,7 @@ struct VPetRoom: View {
 
     private func scene(_ size: CGSize) -> some View {
         ZStack(alignment: .bottom) {
-            if let image = PetArt.image(pet.phase == .waiting ? "home_dog" : pet.family.homeImage) {
+            if let image = PetArt.image(pet.phase == .waiting ? VPetFamily.forest.homeImage : pet.family.homeImage) {
                 Image(uiImage: image)
                     .interpolation(.none)
                     .resizable()
