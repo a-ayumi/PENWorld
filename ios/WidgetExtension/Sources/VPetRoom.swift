@@ -259,7 +259,8 @@ struct VPetRoom: View {
     // MARK: - とっくん
 
     private func game(_ size: CGSize) -> some View {
-        let height = petHeight(size) * 0.86
+        // しるしの 下に おさまる 大きさ
+        let height = min(petHeight(size) * 0.86, size.height - dot * (28 + (island ? lift : 0)))
         let active = pet.activeAct(at: date)
         let play = pet.game
         let showing = play?.isShowing(at: date) ?? false

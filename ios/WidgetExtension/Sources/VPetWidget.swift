@@ -125,7 +125,7 @@ struct VPetBody: View {
                 colorMode: entry.colorMode,
                 dot: dot,
                 island: floating || !hasScenery,
-                lift: column ? 21 : 15,
+                lift: family == .systemSmall ? 15 : 22,
                 still: mode != .fullColor
             )
             bar {
