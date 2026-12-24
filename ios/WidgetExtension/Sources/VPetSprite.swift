@@ -22,6 +22,14 @@ enum PetArt {
     }
 }
 
+extension Image {
+    /// ホーム画面が「クリア」「色合い調整」でも、絵の 色を のこす
+    @ViewBuilder
+    func keepsColor() -> some View {
+        if #available(iOS 18.0, *) { widgetAccentedRenderingMode(.fullColor) } else { self }
+    }
+}
+
 extension VPet {
     var sheet: String { form?.image ?? family.seedImage }
 }
@@ -38,6 +46,7 @@ struct VPetSprite: View {
             Image(uiImage: image)
                 .interpolation(.none)
                 .resizable()
+                .keepsColor()
                 .frame(width: height * PetArt.cell.width / PetArt.cell.height, height: height)
                 .scaleEffect(x: flipped ? -1 : 1, y: 1)
         }

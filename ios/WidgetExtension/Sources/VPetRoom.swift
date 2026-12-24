@@ -2,30 +2,63 @@ import AppIntents
 import PENWorldCore
 import SwiftUI
 
-/// すみかの 窓：系統ごとの 景色の 中に ペット。さわると なでる
+/// すみかの 景色（ウィジェットの 背景 いっぱい）
+struct HomeScenery: View {
+    let entry: VPetEntry
+
+    var body: some View {
+        let pet = entry.pet
+        GeometryReader { geo in
+            ZStack {
+                if let image = PetArt.image(pet.phase == .waiting ? VPetFamily.forest.homeImage : pet.family.homeImage) {
+                    Image(uiImage: image)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
+                }
+                Color(red: 0.07, green: 0.06, blue: 0.24).opacity(shade)
+            }
+            .clipped()
+        }
+        .modifier(MonoScreen(enabled: entry.colorMode == .monochrome))
+    }
+
+    /// 夜は 暗く・夕がたは すこし
+    private var shade: Double {
+        if entry.pet.phase != .alive { return 0.45 }
+        if entry.pet.asleep { return 0.5 }
+        let hour = Calendar.current.component(.hour, from: entry.date)
+        return hour >= 19 || hour < 6 ? 0.28 : 0
+    }
+}
+
+/// 景色の 上の ペット。さわると なでる
 struct VPetRoom: View {
     let pet: VPet
     let date: Date
     let colorMode: LcdColorMode
     /// 1 ドットの 大きさ
     let dot: CGFloat
+    /// 背景が すける 時：うき島に のる
+    var island = false
+    /// 色が ぬける 表示の 時：動く 絵（文字）を やめて 色の のこる 絵に する
+    var still = false
 
     var body: some View {
         GeometryReader { geo in
             touchable(geo.size)
                 .overlay(alignment: .topLeading) { if pet.phase == .alive, pet.form != nil { gauges } }
-                .overlay(alignment: .top) { noteView.padding(.top, dot * (pet.form == nil ? 4 : 15)) }
+                .overlay(alignment: .top) { noteView.padding(.top, dot * (pet.form == nil ? 2 : 13)) }
         }
         .modifier(MonoScreen(enabled: colorMode == .monochrome))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
         .environment(\.colorScheme, .dark)
     }
 
     @ViewBuilder
     private func touchable(_ size: CGSize) -> some View {
-        let picture = scene(size)
-            .frame(width: size.width, height: size.height)
-            .clipped()
+        let picture = content(size)
+            .frame(width: size.width, height: size.height, alignment: .bottom)
             .contentShape(Rectangle())
         if pet.phase == .alive {
             Button(intent: VPetKeyIntent(.pat)) { picture }
@@ -37,30 +70,6 @@ struct VPetRoom: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(summary)
         }
-    }
-
-    // MARK: - 景色
-
-    private func scene(_ size: CGSize) -> some View {
-        ZStack(alignment: .bottom) {
-            if let image = PetArt.image(pet.phase == .waiting ? VPetFamily.forest.homeImage : pet.family.homeImage) {
-                Image(uiImage: image)
-                    .interpolation(.none)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: size.width, height: size.height, alignment: .bottom)
-            }
-            Color(red: 0.07, green: 0.06, blue: 0.24).opacity(shade)
-            content(size)
-        }
-    }
-
-    /// 夜は 暗く・夕がたは すこし
-    private var shade: Double {
-        if pet.phase != .alive { return 0.45 }
-        if pet.asleep { return 0.5 }
-        let hour = Calendar.current.component(.hour, from: date)
-        return hour >= 19 || hour < 6 ? 0.28 : 0
     }
 
     @ViewBuilder
@@ -95,7 +104,21 @@ struct VPetRoom: View {
     // MARK: - ふだん
 
     private func petHeight(_ size: CGSize) -> CGFloat {
-        min(size.height * 0.74, dot * 68)
+        min(size.height * 0.8, dot * 68, island ? size.height - dot * 24 : .infinity)
+    }
+
+    /// うき島。ペットの 足が 上の 面に のる
+    @ViewBuilder
+    private func ground(_ height: CGFloat) -> some View {
+        if let image = PetArt.image(pet.family.islandImage) {
+            let unit = height / 34
+            Image(uiImage: image)
+                .interpolation(.none)
+                .resizable()
+                .keepsColor()
+                .frame(width: unit * 52, height: unit * 15)
+                .offset(y: unit * 15 - dot * 15 - unit * 1.5)
+        }
     }
 
     private func home(_ size: CGSize) -> some View {
@@ -124,15 +147,16 @@ struct VPetRoom: View {
             .overlay(alignment: .top) { if let active { effect(active.act, active.beat) } }
             .overlay(alignment: .bottom) { if pet.tucked { Blanket(dot: dot, color: blanketColor).offset(y: dot * 2) } }
         }
-        .padding(.bottom, size.height * 0.05)
+        .padding(.bottom, island ? dot * 15 : 0)
+        .background(alignment: .bottom) { if island { ground(height) } }
         .frame(width: size.width, height: size.height, alignment: .bottom)
-        .overlay(alignment: .topTrailing) { bubble.padding(dot * 3) }
+        .overlay(alignment: .topTrailing) { bubble }
     }
 
     @ViewBuilder
     private func walker(_ height: CGFloat) -> some View {
         let font = pet.form.map { pet.needs.isEmpty ? $0.walkFont : $0.careFont } ?? pet.family.seedFont
-        if VPetTicker.exists(font) {
+        if VPetTicker.exists(font), !still {
             VPetTicker(font: font, height: height * 72 / PetArt.cell.height, from: date)
         } else {
             VPetSprite(sheet: pet.sheet, frame: pet.needs.isEmpty || pet.form == nil ? .idle : .hungry, height: height)
@@ -202,7 +226,6 @@ struct VPetRoom: View {
         .overlay {
             Button(intent: VPetKeyIntent(.status)) { Color.white.opacity(0.001) }.buttonStyle(.plain).accessibilityLabel("ようす")
         }
-        .padding(dot * 3)
     }
 
     @ViewBuilder
@@ -233,25 +256,23 @@ struct VPetRoom: View {
         let play = pet.game
         let showing = play?.isShowing(at: date) ?? false
         return ZStack(alignment: .bottom) {
-            Color.black.opacity(0.3)
             VPetSprite(
                 sheet: pet.sheet,
                 frame: active?.frame ?? (showing ? .attack : (play?.input.count ?? 0) % 2 == 0 ? .idle : .jump),
                 height: petHeight(size) * 0.86
             )
-            .padding(.bottom, size.height * 0.05)
         }
+        .frame(width: size.width, height: size.height, alignment: .bottom)
         .overlay(alignment: .top) {
             HStack(spacing: dot * 2) {
                 ForEach(play?.pattern.indices ?? 0 ..< 0, id: \.self) { index in
                     slot(play, index, showing: showing)
                 }
             }
-            .padding(.top, dot * 34)
+            .padding(.top, dot * 14)
         }
         .overlay(alignment: .topTrailing) {
             text(play?.isOver == true ? "" : showing ? "おぼえて！" : "おなじ じゅんに", scale: 0.85)
-                .padding(dot * 5)
         }
     }
 

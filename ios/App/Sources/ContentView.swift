@@ -50,7 +50,7 @@ struct ContentView: View {
                                 refreshPet()
                                 if let block = pet.moveBlock { showToast(block) } else { isAskingMove = true }
                             }
-                            menuDrawerButton(title: "本体の色", accent: false, id: "ios.cycleShellSkinButton") {
+                            menuDrawerButton(title: "キーの色", accent: false, id: "ios.cycleShellSkinButton") {
                                 cycleWidgetShellSkin()
                             }
                             menuDrawerButton(title: "モノクロ / カラー", accent: false, id: "ios.toggleColorModeButton") {
@@ -178,7 +178,7 @@ struct ContentView: View {
     private func cycleWidgetShellSkin() {
         let all = LcdShellSkin.allCases
         changePet { $0.skin = all[((all.firstIndex(of: $0.skin) ?? 0) + 1) % all.count] }
-        showToast("本体の色：\(pet.skin.displayName)")
+        showToast("キーの色：\(pet.skin.displayName)")
     }
 
     private func toggleWidgetColorMode() {

@@ -58,6 +58,7 @@ public enum VPetFamily: String, Codable, Sendable, CaseIterable {
 
     public var seedImage: String { "seed_\(rawValue)" }
     public var homeImage: String { "home_\(rawValue)" }
+    public var islandImage: String { "island_\(rawValue)" }
     public var seedFont: String { "PulsarSeed\(rawValue.capitalized)" }
 }
 

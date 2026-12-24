@@ -138,9 +138,12 @@ struct VPetGalleryTests {
                 let entry = VPetEntry(date: date, pet: sample.pet, skin: sample.skin, colorMode: sample.mode)
                 let view = VPetBody(entry: entry, family: shape.family)
                     .frame(width: shape.size.width, height: shape.size.height)
-                    .background(ShellBackground(palette: .forSkin(sample.skin)))
+                    .background(HomeScenery(entry: entry))
                     .clipShape(RoundedRectangle(cornerRadius: 22))
                 #expect(try save("\(sample.name)-\(shape.name)", view) > 2000)
+                let clear = VPetBody(entry: entry, family: shape.family, floating: true)
+                    .frame(width: shape.size.width, height: shape.size.height)
+                #expect(try save("clear-\(sample.name)-\(shape.name)", clear) > 1000)
             }
         }
     }
@@ -154,7 +157,7 @@ struct VPetGalleryTests {
         }
         for family in VPetFamily.allCases {
             #expect(PetArt.frame(family.seedImage, .idle) != nil && PetArt.image(family.homeImage) != nil, "\(family)")
-            #expect(VPetTicker.exists(family.seedFont), "\(family)")
+            #expect(PetArt.image(family.islandImage) != nil && VPetTicker.exists(family.seedFont), "\(family)")
         }
         let digits = VStack(alignment: .leading, spacing: 4) {
             ForEach(["happara", "yakou"], id: \.self) { id in

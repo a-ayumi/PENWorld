@@ -3,17 +3,17 @@ import PENWorldCore
 import SwiftUI
 import WidgetKit
 
-/// ウィジェット長押し「ウィジェットを編集」から えらぶ 本体の 色
+/// ウィジェット長押し「ウィジェットを編集」から えらぶ キーの 色
 enum WidgetShellSkinOption: String, AppEnum {
     case appDefault, steelBlue, clearIce, retroIvory, crimson, stealthBlack
 
-    static var typeDisplayRepresentation: TypeDisplayRepresentation { "本体の色" }
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "キーの色" }
 
     static var caseDisplayRepresentations: [WidgetShellSkinOption: DisplayRepresentation] {
         [
             .appDefault: "アプリの設定に合わせる",
             .steelBlue: "スチールブルー",
-            .clearIce: "クリアスケルトン",
+            .clearIce: "クリアアイス",
             .retroIvory: "レトロアイボリー",
             .crimson: "クリムゾン",
             .stealthBlack: "ステルスブラック",
@@ -45,9 +45,9 @@ enum WidgetColorModeOption: String, AppEnum {
 
 struct LcdWidgetConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource { "PULSAR の設定" }
-    static var description: IntentDescription { "本体の色と、画面の色を えらびます。" }
+    static var description: IntentDescription { "キーの色と、画面の色を えらびます。" }
 
-    @Parameter(title: "本体の色", default: .appDefault)
+    @Parameter(title: "キーの色", default: .appDefault)
     var skin: WidgetShellSkinOption
 
     @Parameter(title: "画面の色", default: .appDefault)
@@ -87,43 +87,57 @@ struct VPetWidgetView: View {
     let entry: VPetEntry
 
     var body: some View {
-        let palette = ShellPalette.forSkin(entry.skin)
         VPetBody(entry: entry, family: family)
             .widgetURL(PulsarConstants.deepLinkURL)
-            .containerBackground(for: .widget) { ShellBackground(palette: palette) }
+            .containerBackground(for: .widget) { HomeScenery(entry: entry) }
     }
 }
 
+/// 景色 いっぱい（本体の 形も 画面の わくも ない）。キーは 景色の 上に うかぶ
 struct VPetBody: View {
+    @Environment(\.showsWidgetContainerBackground) private var hasScenery
+    @Environment(\.widgetRenderingMode) private var mode
     let entry: VPetEntry
     let family: WidgetFamily
+    /// テスト用：背景が 無い 時の 絵に する
+    var floating = false
 
     var body: some View {
-        let palette = ShellPalette.forSkin(entry.skin)
         switch family {
-        case .systemLarge: layout(palette, dot: 2.1, keyHeight: 62, gap: 10, inset: 13)
-        case .systemSmall: layout(palette, dot: 1.15, keyHeight: 36, gap: 6, inset: 9)
-        default: layout(palette, dot: 1.25, keyHeight: 36, gap: 7, inset: 10)
+        case .systemLarge: layout(dot: 2.5, key: 58, gap: 8, inset: 14)
+        case .systemSmall: layout(dot: 1.3, key: 32, gap: 6, inset: 11)
+        default: layout(dot: 1.45, key: 30, gap: 6, inset: 12)
         }
     }
 
-    private func layout(_ palette: ShellPalette, dot: CGFloat, keyHeight: CGFloat, gap: CGFloat, inset: CGFloat) -> some View {
-        VStack(spacing: gap) {
-            VPetRoom(pet: entry.pet, date: entry.date, colorMode: entry.colorMode, dot: dot)
-                .padding(2)
-                .background(palette.bezel, in: RoundedRectangle(cornerRadius: 12))
-            HStack(spacing: gap) {
-                ForEach(entry.pet.keys(wide: family != .systemSmall), id: \.rawValue) { key in
-                    ShellKey(
-                        key: key,
+    /// 横長は キーを 右に たてに ならべる（たねを えらぶ 時は 下に よこ）
+    private func layout(dot: CGFloat, key: CGFloat, gap: CGFloat, inset: CGFloat) -> some View {
+        let column = family == .systemMedium && entry.pet.phase == .alive
+        let keys = entry.pet.keys(wide: family != .systemSmall)
+        let stack = column ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
+        let bar = column ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
+        return stack {
+            VPetRoom(
+                pet: entry.pet,
+                date: entry.date,
+                colorMode: entry.colorMode,
+                dot: dot,
+                island: floating || !hasScenery,
+                still: mode != .fullColor
+            )
+            bar {
+                ForEach(keys, id: \.rawValue) { item in
+                    FloatingKey(
+                        key: item,
                         pet: entry.pet,
-                        palette: palette,
+                        palette: .forSkin(entry.skin),
                         stacked: family == .systemLarge,
                         dot: family == .systemLarge ? 2 : 1.6
                     )
+                    .frame(maxHeight: key)
                 }
             }
-            .frame(height: keyHeight)
+            .frame(width: column ? 92 : nil, height: column ? nil : key)
         }
         .padding(inset)
     }

@@ -107,31 +107,22 @@ struct SignalBars: View {
     }
 }
 
-/// 着せかえの 色（本体・ふち・キー・さし色）
-struct ShellPalette {
-    let top: Color
-    let bottom: Color
-    let bezel: Color
-    let key: Color
-    let ink: Color
+/// キーの 色（地・いる お世話の 時）
+struct KeyPalette {
+    let base: Color
     let mark: Color
 
-    static func forSkin(_ skin: LcdShellSkin) -> ShellPalette {
+    static func forSkin(_ skin: LcdShellSkin) -> KeyPalette {
         switch skin {
-        case .steelBlue: make([0x5B84A8, 0x33567A, 0x1C2C3E, 0xF2E6C8, 0x24384C, 0xFFB454])
-        case .clearIce: make([0xCFE6EE, 0x9CC4D4, 0x4A7286, 0xFFFFFF, 0x2C5468, 0xFFC46A])
-        case .retroIvory: make([0xF1E8D4, 0xD8CAAC, 0x6B5B45, 0xFFFBF0, 0x5A4632, 0xF0A060])
-        case .crimson: make([0xB8433F, 0x7E2628, 0x3A1216, 0xF9E6CC, 0x5A1C1E, 0xFFC04A])
-        case .stealthBlack: make([0x3A3E48, 0x1E2128, 0x0C0D11, 0x555B6A, 0xF0F2F8, 0x3FA08E])
+        case .steelBlue: KeyPalette(base: rgb(0x16283C), mark: rgb(0xFFB454))
+        case .clearIce: KeyPalette(base: rgb(0x2C5C74), mark: rgb(0xFFC46A))
+        case .retroIvory: KeyPalette(base: rgb(0x4A3828), mark: rgb(0xF0A060))
+        case .crimson: KeyPalette(base: rgb(0x5E181C), mark: rgb(0xFFC04A))
+        case .stealthBlack: KeyPalette(base: rgb(0x0C0D11), mark: rgb(0x5CC8B4))
         }
     }
 
-    private static func make(_ colors: [Int]) -> ShellPalette {
-        let list = colors.map(hex)
-        return ShellPalette(top: list[0], bottom: list[1], bezel: list[2], key: list[3], ink: list[4], mark: list[5])
-    }
-
-    private static func hex(_ value: Int) -> Color {
+    private static func rgb(_ value: Int) -> Color {
         Color(
             red: Double((value >> 16) & 0xFF) / 255,
             green: Double((value >> 8) & 0xFF) / 255,
@@ -140,47 +131,33 @@ struct ShellPalette {
     }
 }
 
-struct ShellBackground: View {
-    let palette: ShellPalette
-
-    var body: some View {
-        LinearGradient(colors: [palette.top, palette.bottom], startPoint: .top, endPoint: .bottom)
-    }
-}
-
-/// 横長の キー。押すと すぐ そのことが おきる。いま いる お世話は 色が つく
-struct ShellKey: View {
+/// 景色の 上に うかぶ キー。押すと すぐ そのことが おきる。いま いる お世話は 色が つく
+struct FloatingKey: View {
     let key: VPetKey
     let pet: VPet
-    let palette: ShellPalette
+    let palette: KeyPalette
     /// 絵を 上・字を 下に（大きい ウィジェット）
     let stacked: Bool
     let dot: CGFloat
 
     var body: some View {
         let wanted = pet.isWanted(key)
+        let ink = wanted ? Color(red: 0.16, green: 0.10, blue: 0.08) : .white
         // する ことが ない「おせわ」は うすく
         let idle = key == .care && !wanted
         Button(intent: VPetKeyIntent(key)) {
             layout {
-                PixelIcon(kind: PixelIconKind(key, pet: pet), dot: dot, color: palette.ink)
+                PixelIcon(kind: PixelIconKind(key, pet: pet), dot: dot, color: ink)
                 Text(pet.title(of: key))
                     .font(.system(size: dot * 7, weight: .heavy, design: .rounded))
-                    .foregroundStyle(palette.ink)
+                    .foregroundStyle(ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.55)
             }
-            .opacity(idle ? 0.4 : 1)
-            .padding(.horizontal, dot * 2)
+            .opacity(idle ? 0.5 : 1)
+            .padding(.horizontal, dot * 3)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(wanted ? palette.mark : palette.key, in: RoundedRectangle(cornerRadius: 9))
-            .overlay(alignment: .bottom) {
-                // キーの 厚み
-                UnevenRoundedRectangle(bottomLeadingRadius: 9, bottomTrailingRadius: 9)
-                    .fill(.black.opacity(0.18))
-                    .frame(height: 3)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 9))
+            .background(wanted ? palette.mark : palette.base.opacity(0.62), in: RoundedRectangle(cornerRadius: 16))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

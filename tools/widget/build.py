@@ -7,6 +7,7 @@ usage: python3 tools/widget/build.py [見本.png]（一覧は preview.py）
 - `Art/pet_<id>.png`   ：1 種 16 コマ（8×2・1 コマ 72×68・右むき）。コマの 番号は Swift の `VPetFrame`
 - `Art/seed_<系統>.png`：ほしのたね（おなじ ならび・はじめの 4 コマだけ）
 - `public/pets/<id>.png`：箱庭へ ひっこした 時の 絵（おとなと ぬし・`pet_` と 同じ 物）
+- `Art/island_<系統>.png`：背景が すける 時の うき島
 - `Art/home_<系統>.png`：すみか 340×180
 - `Fonts/PulsarWalk*.ttf` / `PulsarCare*.ttf`：数字 0〜9 が 絵の フォント。ウィジェットの タイマーの 1 の 位で 1 秒ごとに 動く
 """
@@ -345,6 +346,30 @@ def monster():
     return im
 
 
+ISLANDS = {'forest': ('#78b854', '#96623e'), 'volcano': ('#ee7f3a', '#5a4e5c'), 'cat': ('#a06a72', '#5a5088'), 'machine': ('#aeb8c0', '#5c6670'),
+           'bird': ('#f4f8fa', '#8cb8dc'), 'water': ('#e6d6a0', '#3a8c9c'), 'monster': ('#7a5aa0', '#463c5e')}
+
+
+def island(family):
+    """うき島（背景が すける 時の 足場）：52×15 ドット・1 ドット = 1 px"""
+    top, side = (rgb(c) for c in ISLANDS[family])
+    ink, w, h = rgb(LINE), 52, 15
+    dots = {}
+    for x in range(1, w - 1):
+        d = abs(x - w / 2 + 0.5) / (w / 2 - 1)
+        low = 5 + 8 * (1 - d ** 1.7) + math.sin(x * 0.9) * 0.9 + math.sin(x * 0.37) * 1.1
+        for y in range(1, h - 1):
+            if 1 + 2 * d ** 8 <= y < low:
+                dots[x, y] = top if y < 4 + (x * 7 % 5 > 2) else side
+    for x, y in list(dots):
+        for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if q not in dots: dots[q] = ink
+    im = Image.new('RGBA', (w, h))
+    for (x, y), c in dots.items():
+        if 0 <= x < w and 0 <= y < h: im.putpixel((x, y), c + (255,))
+    return im
+
+
 def main():
     for sub in ('Art', 'Fonts'):
         os.makedirs(os.path.join(OUT, sub), exist_ok=True)
@@ -365,6 +390,7 @@ def main():
         save(f'seed_{family}.png', png(sheet(f), 32))
         font(f'PulsarSeed{family.capitalize()}', seed_loop(f))
         save(f'home_{family}.png', png(homes[family](), 64))
+        save(f'island_{family}.png', png(island(family), 8))
     if len(sys.argv) > 1:  # 見本：すみかの 上に ペットと たね
         big = Image.new('RGB', (W * 2 + 8, (H + 8) * 4))
         for k, family in enumerate(PETS):

@@ -42,10 +42,10 @@ struct StatusCard: View {
         }
         .foregroundStyle(.white)
         .padding(.horizontal, dot * 8)
-        .padding(.top, dot * 13)
+        .padding(.top, dot * 10)
         .frame(maxWidth: 260, maxHeight: .infinity)
         .frame(maxWidth: .infinity)
-        .background(.black.opacity(0.66))
+        .background(.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 14))
     }
 
     private var hint: String {

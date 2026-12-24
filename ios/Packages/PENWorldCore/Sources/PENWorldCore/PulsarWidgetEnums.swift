@@ -30,7 +30,7 @@ public enum LcdShellSkin: String, Codable, Sendable, CaseIterable {
     public var displayName: String {
         switch self {
         case .steelBlue: "スチールブルー"
-        case .clearIce: "クリアスケルトン"
+        case .clearIce: "クリアアイス"
         case .retroIvory: "レトロアイボリー"
         case .crimson: "クリムゾン"
         case .stealthBlack: "ステルスブラック"
