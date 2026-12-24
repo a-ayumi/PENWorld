@@ -11,19 +11,15 @@ struct PulsarLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PulsarLiveActivityAttributes.self) { context in
             let pet = current()
-            HStack(spacing: 14) {
-                walker(pet, context.state, size: 52, travel: 44)
-                    .frame(width: 100)
-                Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 8) {
-                    line(pet)
-                    quickButtons(pet)
-                }
+            LockScene(pet: pet) {
+                walker(pet, context.state, size: 62, travel: 56)
+            } side: {
+                line(pet)
+                    .padding(6)
+                    .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 9))
+                quickButtons(pet, vertical: true)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .foregroundStyle(.white)
-            .activityBackgroundTint(.black)
+            .activityBackgroundTint(.clear)
             .widgetURL(PulsarConstants.deepLinkURL)
         } dynamicIsland: { context in
             let pet = current()
@@ -103,13 +99,17 @@ struct PulsarLiveActivityWidget: Widget {
         .padding(.top, 6)
     }
 
-    private func quickButtons(_ pet: VPet) -> some View {
-        HStack(spacing: 6) {
+    private func quickButtons(_ pet: VPet, vertical: Bool = false) -> some View {
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
+        return layout {
             ForEach([VPetKey.care, .pat], id: \.rawValue) { key in
                 Button(intent: VPetKeyIntent(key)) {
                     PixelIcon(kind: PixelIconKind(key, pet: pet), dot: 2, color: pet.isWanted(key) ? .black : .white)
                         .frame(width: 72, height: 34)
-                        .background(pet.isWanted(key) ? Self.mint : .white.opacity(0.16), in: RoundedRectangle(cornerRadius: 9))
+                        .background(
+                            pet.isWanted(key) ? Self.mint : vertical ? .black.opacity(0.5) : .white.opacity(0.16),
+                            in: RoundedRectangle(cornerRadius: 9)
+                        )
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(pet.title(of: key))

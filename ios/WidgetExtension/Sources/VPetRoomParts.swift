@@ -162,3 +162,22 @@ struct Blanket: View {
         .frame(width: dot * 56, height: dot * 22)
     }
 }
+
+/// ロック画面：背景は すける。空の 無い 景色の 上に ペット、右に キー
+struct LockScene<Walker: View, Side: View>: View {
+    let pet: VPet
+    @ViewBuilder let walker: Walker
+    @ViewBuilder let side: Side
+
+    var body: some View {
+        HStack(spacing: 10) {
+            CutScenery(entry: VPetEntry(date: Date(), pet: pet, skin: pet.skin, colorMode: pet.colorMode), wide: true)
+                .frame(height: 124)
+                .overlay(alignment: .bottom) { walker.padding(.bottom, 22) }
+            VStack(spacing: 8) { side }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+    }
+}

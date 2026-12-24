@@ -132,6 +132,12 @@ struct VPetGalleryTests {
         #expect(!Self.fonts.isEmpty)
         // 昼の 絵で そろえる
         let now = try #require(Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date()))
+        // ロック画面（背景は すける。キーは はぶく）
+        for id in ["happara", "onigoro"] {
+            let pet = Self.make(id, now)
+            let lock = LockScene(pet: pet) { VPetSprite(sheet: pet.sheet, height: 62) } side: { PixelIcon(kind: .heart, dot: 2) }
+            #expect(try save("lock-\(id)", lock.frame(width: 371)) > 1000)
+        }
         for sample in Self.pets(now) {
             for shape in Self.shapes {
                 let date = now.addingTimeInterval(sample.later)
