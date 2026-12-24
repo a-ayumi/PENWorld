@@ -25,7 +25,7 @@ struct ContentView: View {
                     .accessibilityIdentifier("penworld.webView")
 
                 if pet.phase == .alive {
-                    IslandTopWalkerView(stage: pet.stage, colorMode: pet.colorMode)
+                    IslandTopWalkerView(sheet: pet.form?.image ?? pet.family.seedImage, mono: pet.colorMode == .monochrome)
                 }
 
                 VStack(alignment: .trailing, spacing: 6) {
@@ -98,14 +98,14 @@ struct ContentView: View {
         }
         .background(Color(red: 0.08, green: 0.07, blue: 0.06))
         .confirmationDialog(
-            "\(pet.stage.displayName)を 箱庭へ ひっこし させますか？",
+            "\(pet.name)を 箱庭へ ひっこし させますか？",
             isPresented: $isAskingMove,
             titleVisibility: .visible
         ) {
             Button("ひっこす") { movePet() }
             Button("やめる", role: .cancel) {}
         } message: {
-            Text("箱庭の なかまに なります。ウィジェットには もどれません。ウィジェットは つぎの たまごから はじまります。")
+            Text("箱庭の なかまに なります。ウィジェットには もどれません。ウィジェットは つぎの たねから はじまります。")
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
@@ -183,7 +183,7 @@ struct ContentView: View {
 
     private func toggleWidgetColorMode() {
         changePet { $0.colorMode = $0.colorMode == .color ? .monochrome : .color }
-        showToast("ペットの色：\(pet.colorMode.displayName)")
+        showToast("画面の色：\(pet.colorMode.displayName)")
     }
 
     private func showToast(_ message: String) {

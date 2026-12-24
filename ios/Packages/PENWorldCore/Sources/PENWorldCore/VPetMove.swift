@@ -5,11 +5,11 @@ public struct VPetMove: Codable, Sendable, Equatable {
     static let limit = 20
 
     public let id: String
-    public let stage: PulsarEvolutionStage
+    public let form: VPetForm
 
     /// Web の 箱庭へ わたす 形
     public var payload: [String: String] {
-        ["id": id, "stage": stage.rawValue]
+        ["id": id, "form": form.rawValue]
     }
 }
 
@@ -24,11 +24,11 @@ public extension VPet {
         return nil
     }
 
-    /// 箱庭へ ひっこす。ウィジェットは つぎの たまごを まつ
+    /// 箱庭へ ひっこす。ウィジェットは つぎの たねを まつ
     @discardableResult
     mutating func moveOut(id: String = UUID().uuidString) -> Bool {
-        guard moveBlock == nil else { return false }
-        moves.append(VPetMove(id: id, stage: stage))
+        guard moveBlock == nil, let form else { return false }
+        moves.append(VPetMove(id: id, form: form))
         leave(.moved)
         return true
     }

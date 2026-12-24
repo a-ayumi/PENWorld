@@ -5,47 +5,24 @@
     import UserNotifications
     import WidgetKit
 
-    /// 本体の 3 つの ボタン（えらぶ / けってい / もどる）
-    public struct VPetButtonIntent: LiveActivityIntent {
-        public static let title: LocalizedStringResource = "液晶ペットの ボタン"
-        public static let description = IntentDescription("えらぶ・けってい・もどる の ボタンを 押します。")
-        public static let isDiscoverable = false
-
-        @Parameter(title: "ボタン")
-        public var button: String
-
-        public init() {}
-
-        public init(_ button: VPetButton) {
-            self.button = button.rawValue
-        }
-
-        public func perform() async throws -> some IntentResult {
-            if let input = VPetButton(rawValue: button) {
-                await VPetSync.run { $0.press(input, now: $1) }
-            }
-            return .result()
-        }
-    }
-
-    /// 液晶の アイコンを じかに 押す
-    public struct VPetMenuIntent: LiveActivityIntent {
-        public static let title: LocalizedStringResource = "液晶ペットの お世話"
-        public static let description = IntentDescription("ごはん・そうじ などの お世話を します。")
+    /// ウィジェットの キー・ペットに さわる
+    public struct VPetKeyIntent: LiveActivityIntent {
+        public static let title: LocalizedStringResource = "PULSAR の お世話"
+        public static let description = IntentDescription("ごはん・とっくん・なでる などの お世話を します。")
         public static let isDiscoverable = false
 
         @Parameter(title: "お世話")
-        public var menu: Int
+        public var key: String
 
         public init() {}
 
-        public init(_ menu: VPetMenu) {
-            self.menu = menu.rawValue
+        public init(_ key: VPetKey) {
+            self.key = key.rawValue
         }
 
         public func perform() async throws -> some IntentResult {
-            if let item = VPetMenu(rawValue: menu) {
-                await VPetSync.run { $0.choose(item, now: $1) }
+            if let input = VPetKey(rawValue: key) {
+                await VPetSync.run { $0.press(input, now: $1) }
             }
             return .result()
         }
@@ -80,7 +57,7 @@
             center.removePendingNotificationRequests(withIdentifiers: alertIDs + ["pulsar.care.hunger", "pulsar.care.clean"])
             for (id, alert) in zip(alertIDs, pet.alerts(from: now, limit: alertIDs.count)) {
                 let content = UNMutableNotificationContent()
-                content.title = pet.stage.displayName
+                content.title = pet.name
                 content.body = alert.kind.body
                 content.sound = .default
                 let trigger = UNTimeIntervalNotificationTrigger(

@@ -28,7 +28,7 @@ enum WidgetShellSkinOption: String, AppEnum {
 enum WidgetColorModeOption: String, AppEnum {
     case appDefault, color, monochrome
 
-    static var typeDisplayRepresentation: TypeDisplayRepresentation { "ペットの色" }
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "画面の色" }
 
     static var caseDisplayRepresentations: [WidgetColorModeOption: DisplayRepresentation] {
         [
@@ -44,13 +44,13 @@ enum WidgetColorModeOption: String, AppEnum {
 }
 
 struct LcdWidgetConfigIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource { "液晶ペットの設定" }
-    static var description: IntentDescription { "本体の色と、ペットの色を えらびます。" }
+    static var title: LocalizedStringResource { "PULSAR の設定" }
+    static var description: IntentDescription { "本体の色と、画面の色を えらびます。" }
 
     @Parameter(title: "本体の色", default: .appDefault)
     var skin: WidgetShellSkinOption
 
-    @Parameter(title: "ペットの色", default: .appDefault)
+    @Parameter(title: "画面の色", default: .appDefault)
     var colorMode: WidgetColorModeOption
 }
 
@@ -101,42 +101,31 @@ struct VPetBody: View {
     var body: some View {
         let palette = ShellPalette.forSkin(entry.skin)
         switch family {
-        case .systemSmall:
-            VStack(spacing: 7) {
-                lcd(palette, dot: 1.25, tappable: false)
-                HStack(spacing: 0) { buttons(palette, size: 23) }
-                    .frame(height: 28)
-            }
-            .padding(EdgeInsets(top: 10, leading: 10, bottom: 11, trailing: 10))
-        case .systemLarge:
-            VStack(spacing: 14) {
-                lcd(palette, dot: 2.5, tappable: true)
-                HStack(spacing: 0) { buttons(palette, size: 42) }
-                    .frame(height: 54)
-                    .padding(.horizontal, 30)
-            }
-            .padding(EdgeInsets(top: 16, leading: 16, bottom: 14, trailing: 16))
-        default:
-            HStack(spacing: 6) {
-                lcd(palette, dot: 1.65, tappable: true)
-                VStack(spacing: 0) { buttons(palette, size: 30) }
-                    .frame(width: 48)
-            }
-            .padding(EdgeInsets(top: 11, leading: 12, bottom: 12, trailing: 7))
+        case .systemLarge: layout(palette, dot: 2.1, keyHeight: 62, gap: 10, inset: 13)
+        case .systemSmall: layout(palette, dot: 1.15, keyHeight: 36, gap: 6, inset: 9)
+        default: layout(palette, dot: 1.25, keyHeight: 36, gap: 7, inset: 10)
         }
     }
 
-    private func lcd(_ palette: ShellPalette, dot: CGFloat, tappable: Bool) -> some View {
-        VPetLcd(pet: entry.pet, date: entry.date, colorMode: entry.colorMode, tappable: tappable, dot: dot)
-            .padding(dot * 2)
-            .background(palette.bezel, in: RoundedRectangle(cornerRadius: 7 + dot * 2))
-    }
-
-    @ViewBuilder
-    private func buttons(_ palette: ShellPalette, size: CGFloat) -> some View {
-        ShellButton(button: .select, label: "A", size: size, palette: palette)
-        ShellButton(button: .confirm, label: "B", size: size, palette: palette)
-        ShellButton(button: .cancel, label: "C", size: size, palette: palette)
+    private func layout(_ palette: ShellPalette, dot: CGFloat, keyHeight: CGFloat, gap: CGFloat, inset: CGFloat) -> some View {
+        VStack(spacing: gap) {
+            VPetRoom(pet: entry.pet, date: entry.date, colorMode: entry.colorMode, dot: dot)
+                .padding(2)
+                .background(palette.bezel, in: RoundedRectangle(cornerRadius: 12))
+            HStack(spacing: gap) {
+                ForEach(entry.pet.keys(wide: family != .systemSmall), id: \.rawValue) { key in
+                    ShellKey(
+                        key: key,
+                        pet: entry.pet,
+                        palette: palette,
+                        stacked: family == .systemLarge,
+                        dot: family == .systemLarge ? 2 : 1.6
+                    )
+                }
+            }
+            .frame(height: keyHeight)
+        }
+        .padding(inset)
     }
 }
 
@@ -149,8 +138,8 @@ struct VPetWidget: Widget {
         ) { entry in
             VPetWidgetView(entry: entry)
         }
-        .configurationDisplayName("PULSAR 液晶ペット")
-        .description("ウィジェットだけで たまごから 育てる 液晶ペット。A＝えらぶ・B＝けってい・C＝もどる")
+        .configurationDisplayName("PULSAR")
+        .description("ほしのたねから 育てる ドットの いきもの。さわると なでて、キーで すぐ お世話")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }

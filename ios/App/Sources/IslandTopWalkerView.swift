@@ -1,11 +1,11 @@
-import PENWorldCore
 import SwiftUI
 import UIKit
 
-/// アプリ起動中限定：Dynamic Island のフチの上をドットモンスターがトコトコ歩いて覗き込む演出
+/// アプリを ひらいて いる 間だけ：Dynamic Island の ふちの 上を ペットが 歩く
 struct IslandTopWalkerView: View {
-    let stage: PulsarEvolutionStage
-    let colorMode: LcdColorMode
+    /// ウィジェットと 同じ 絵（`WidgetExtension/Resources/Art`、1 コマ 72×68・8×2）
+    let sheet: String
+    let mono: Bool
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.45)) { context in
@@ -14,39 +14,17 @@ struct IslandTopWalkerView: View {
             // 0..9: 左→右へ移動 / 10..19: 右→左へ移動
             let goingRight = cycle < 10
             let progress = goingRight ? Double(cycle) / 9.0 : Double(19 - cycle) / 9.0
-            let offsetX = (progress - 0.5) * 96.0
-            let useWalk = (tick % 2 == 1)
-            let hopY: CGFloat = (tick % 5 == 0) ? -4.0 : 0.0
-            let resName = useWalk ? stage.walkResourceName : stage.idleResourceName
-
             VStack {
-                ZStack {
-                    if let url = Bundle.main.url(forResource: resName, withExtension: "png"),
-                       let uiImg = UIImage(contentsOfFile: url.path)
-                    {
-                        if colorMode == .monochrome {
-                            Image(uiImage: uiImg)
-                                .renderingMode(.template)
-                                .interpolation(.none)
-                                .resizable()
-                                .scaledToFit()
-                                .foregroundStyle(Color(red: 0.72, green: 0.84, blue: 0.62))
-                                .frame(width: 24, height: 24)
-                                .scaleEffect(x: goingRight ? -1 : 1, y: 1)
-                        } else {
-                            Image(uiImage: uiImg)
-                                .interpolation(.none)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 24, height: 24)
-                                .scaleEffect(x: goingRight ? -1 : 1, y: 1)
-                        }
-                    }
+                if let image = Self.frame(sheet, step: tick % 2 == 1) {
+                    Image(uiImage: image)
+                        .interpolation(.none)
+                        .resizable()
+                        .frame(width: 27.5, height: 26)
+                        .grayscale(mono ? 1 : 0)
+                        .scaleEffect(x: goingRight ? 1 : -1, y: 1)
+                        .offset(x: (progress - 0.5) * 96.0, y: tick % 5 == 0 ? -4 : 0)
+                        .animation(.linear(duration: 0.42), value: tick)
                 }
-                .offset(x: offsetX, y: hopY)
-                .animation(.linear(duration: 0.42), value: tick)
-                .padding(.top, 2)
-
                 Spacer()
             }
             .frame(maxWidth: .infinity)
@@ -54,5 +32,13 @@ struct IslandTopWalkerView: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
+    }
+
+    private static func frame(_ sheet: String, step: Bool) -> UIImage? {
+        guard let url = Bundle.main.url(forResource: sheet, withExtension: "png"),
+              let part = UIImage(contentsOfFile: url.path)?.cgImage?
+                  .cropping(to: CGRect(x: step ? 144 : 0, y: 0, width: 72, height: 68))
+        else { return nil }
+        return UIImage(cgImage: part)
     }
 }

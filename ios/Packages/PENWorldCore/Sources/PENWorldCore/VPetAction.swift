@@ -7,262 +7,393 @@ public enum VPetScreen: String, Codable, Sendable {
     case game
 }
 
-/// 液晶の 上と 下に ならぶ アイコン
-public enum VPetMenu: Int, Codable, Sendable, CaseIterable {
+/// いる お世話
+public enum VPetNeed: String, Codable, Sendable {
+    case heal
+    case clean
     case food
-    case light
     case play
-    case medicine
-    case toilet
-    case status
-    case scold
 
     public var title: String {
         switch self {
+        case .heal: "てあて"
+        case .clean: "ノイズそうじ"
         case .food: "ごはん"
-        case .light: "でんき"
-        case .play: "あそぶ"
-        case .medicine: "くすり"
-        case .toilet: "おそうじ"
-        case .status: "ようす"
-        case .scold: "しかる"
+        case .play: "とっくん"
         }
     }
 }
 
-public enum VPetButton: String, Codable, Sendable {
-    /// えらぶ / けってい / もどる
-    case select
-    case confirm
-    case cancel
+/// 押せる もの。1 回 押せば すぐ そのことが おきる（カーソルは ない）
+public enum VPetKey: String, Codable, Sendable, CaseIterable {
+    case food
+    case play
+    /// いま いちばん いる お世話
+    case care
+    case status
+    /// ペットに さわる
+    case pat
+    case back
+    case meat
+    case bean
+    case berry
+    case wave
+    case spike
+    case block
+    case seed0
+    case seed1
+    case seed2
+
+    static let seeds: [VPetKey] = [.seed0, .seed1, .seed2]
 }
 
-/// どっちを むくか あてる あそび（3 回）
+/// お世話の あとの 動き（0.5 秒で 1 コマ）
+public enum VPetAct: String, Codable, Sendable {
+    case eat
+    case glad
+    case refuse
+    case sad
+    case clean
+    case heal
+
+    public static let beat = 0.5
+
+    /// どの コマを 出すか（`VPetFrame` の 番号）
+    var frames: [VPetFrame] {
+        switch self {
+        case .eat: [.eat, .eat2, .eat, .eat2, .glad]
+        case .glad: [.glad, .jump, .glad2, .jump, .glad]
+        case .refuse: [.angry, .angry, .angry]
+        case .sad: [.hurt, .worry, .worry, .worry]
+        case .clean: [.idle, .idle2, .idle, .glad, .glad2]
+        case .heal: [.worry, .worry, .glad, .jump, .glad2]
+        }
+    }
+}
+
+/// お世話の あとの 動きの、いまの コマ
+public struct VPetMotion: Sendable, Equatable {
+    public let act: VPetAct
+    public let frame: VPetFrame
+    public let beat: Int
+}
+
+/// 絵の コマ（`tools/widget/build.py` の ならび。8 × 2）
+public enum VPetFrame: Int, Codable, Sendable {
+    case idle, idle2, step, step2, jump, eat, eat2, sleep
+    case attack, hurt, hungry, hungry2, glad, glad2, angry, worry
+}
+
+/// はどう あわせ：はじめに 見える なみの 順番を おぼえて、同じ 順に 押す
 public struct VPetGame: Codable, Sendable, Equatable {
-    public internal(set) var round = 0
-    public internal(set) var wins = 0
-    /// さっき ペットが むいた ほう（右 = true）と あたったか
-    public internal(set) var facedRight: Bool?
-    public internal(set) var lastHit = false
+    public internal(set) var pattern: [VPetSignal]
+    public internal(set) var input: [VPetSignal] = []
+    public internal(set) var shownAt: Date
 
-    public init() {}
+    /// なみが 見えて いる 長さ（秒）
+    public static let look = 3.0
 
-    public static let rounds = 3
-    public var isOver: Bool {
-        round >= Self.rounds
+    public var isOver: Bool { input.count >= pattern.count }
+    public var hits: Int { zip(pattern, input).count { $0 == $1 } }
+    public var isPerfect: Bool { isOver && hits == pattern.count }
+
+    /// いま 見本が 見えて いるか（1 つ でも 押したら かくす）
+    public func isShowing(at now: Date) -> Bool {
+        input.isEmpty && now.timeIntervalSince(shownAt) < Self.look
     }
 }
 
 public extension VPet {
-    /// あたらしい たまごを うけとる
-    mutating func startEgg(now: Date, seed newSeed: UInt64) {
-        guard phase != .alive else { return }
-        var egg = VPet()
-        egg.phase = .alive
-        egg.generation = generation + 1
-        egg.records = records
-        egg.moves = moves
-        egg.skin = skin
-        egg.colorMode = colorMode
-        egg.clock = now
-        egg.seed = newSeed
-        self = egg
-        say("たまごが とどいた", now)
+    /// ならべる キー。場所は いつも 同じ（`wide` = 4 つ ならぶ 大きさ）
+    func keys(wide: Bool) -> [VPetKey] {
+        guard phase == .alive else { return VPetKey.seeds }
+        guard grade > .seed else { return wide ? [.pat, .status] : [.pat] }
+        switch screen {
+        case .food: return [.meat, .bean, .berry] + (wide ? [.back] : [])
+        case .game:
+            if game?.isOver != false { return [.play, .back] }
+            return [.wave, .spike, .block] + (wide ? [.back] : [])
+        case .home, .status:
+            if wide { return [.food, .play, .care, .status] }
+            return [.food, careTitle == nil ? .play : .care]
+        }
     }
 
-    /// 3 つの ボタン。さきに `advance(to:)` して おく
-    mutating func press(_ button: VPetButton, now: Date) {
+    /// 「おせわ」キーで する こと（ない 時は nil）
+    var careTitle: String? {
+        if needs.contains(.heal) { return "てあて" }
+        if needs.contains(.clean) { return "そうじ" }
+        return asleep && !tucked ? "もうふ" : nil
+    }
+
+    func title(of key: VPetKey) -> String {
+        switch key {
+        case .food: "ごはん"
+        case .play: screen == .game ? "もういちど" : "とっくん"
+        case .care: careTitle ?? "おせわ"
+        case .status: "ようす"
+        case .pat: phase == .alive && grade == .seed ? "あたためる" : "なでる"
+        case .back: "もどる"
+        case .meat: VPetFood.meat.title
+        case .bean: VPetFood.bean.title
+        case .berry: VPetFood.berry.title
+        case .wave: "なみ"
+        case .spike: "とげ"
+        case .block: "しかく"
+        case .seed0, .seed1, .seed2: offer(key)?.title ?? ""
+        }
+    }
+
+    func offer(_ key: VPetKey) -> VPetFamily? {
+        VPetKey.seeds.firstIndex(of: key).flatMap { offers.indices.contains($0) ? offers[$0] : nil }
+    }
+
+    /// 目だたせる キー（いま いる こと）
+    func isWanted(_ key: VPetKey) -> Bool {
+        switch key {
+        case .food: needs.contains(.food) || wish?.food != nil
+        case .play: needs.contains(.play) || wish == .play
+        case .care: careTitle != nil
+        case .meat, .bean, .berry: wish?.food?.rawValue == key.rawValue
+        default: false
+        }
+    }
+
+    /// 押した。さきに `advance(to:)` して おく
+    mutating func press(_ key: VPetKey, now: Date) {
         idleMinutes = 0
         guard phase == .alive else {
-            if button == .confirm { startEgg(now: now, seed: UInt64(max(1, now.timeIntervalSince1970 * 1000))) }
+            if let family = offer(key) { start(family, now: now, seed: UInt64(max(1, now.timeIntervalSince1970 * 1000))) }
             return
         }
-        switch screen {
-        case .home: pressHome(button, now: now)
-        case .food:
-            switch button {
-            case .select: snackSelected.toggle()
-            case .confirm: eat(now: now)
-            case .cancel: goHome()
-            }
-        case .status:
-            if button == .cancel { goHome() } else { statusPage = (statusPage + 1) % 4 }
-        case .game:
-            switch button {
-            case .select: guess(right: false, now: now)
-            case .confirm: guess(right: true, now: now)
-            case .cancel: goHome()
-            }
+        guard grade > .seed else {
+            pressSeed(key, now: now)
+            return
+        }
+        switch key {
+        case .food: enter(.food, now: now)
+        case .play: enter(.game, now: now)
+        case .care: careFor(now: now)
+        case .status: turnStatus()
+        case .pat: pat(now: now)
+        case .back: goHome()
+        case .meat: eat(.meat, now: now)
+        case .bean: eat(.bean, now: now)
+        case .berry: eat(.berry, now: now)
+        case .wave: signal(.wave, now: now)
+        case .spike: signal(.spike, now: now)
+        case .block: signal(.block, now: now)
+        case .seed0, .seed1, .seed2: break
         }
     }
 
-    /// アイコンを じかに 押した
-    mutating func choose(_ menu: VPetMenu, now: Date) {
-        idleMinutes = 0
-        guard phase == .alive else { return }
-        let wasStatus = screen == .status
-        goHome()
-        guard grade > .egg || menu == .status else {
-            say("まだ たまご", now)
-            return
+    /// あたらしい たねを えらぶ
+    mutating func start(_ family: VPetFamily, now: Date, seed newSeed: UInt64) {
+        guard phase != .alive else { return }
+        var next = VPet()
+        next.phase = .alive
+        next.family = family
+        next.generation = generation + 1
+        next.offers = offers
+        next.found = found
+        next.records = records
+        next.moves = moves
+        next.skin = skin
+        next.colorMode = colorMode
+        next.clock = now
+        next.seed = newSeed
+        // 前の 子から：とくいな 力と、きずなの 1 わり
+        if form != nil {
+            next.grow(topAxis, 3)
+            next.bond = bond / 10
         }
-        cursor = menu
-        switch menu {
-        case .food:
-            if refuses(now) { return }
-            screen = .food
-        case .light: toggleLight(now: now)
-        case .play:
-            if refuses(now) { return }
-            if hunger == 0 {
-                say("おなか ぺこぺこ", now)
-                return
-            }
-            screen = .game
-            game = VPetGame()
-        case .medicine: takeMedicine(now: now)
-        case .toilet: clean(now: now)
-        case .status: screen = wasStatus ? .home : .status
-        case .scold: scold(now: now)
-        }
+        self = next
+        say("たねが ひかった！", .glad, now)
     }
 
     func activeNote(at now: Date) -> String? {
-        let passed = now.timeIntervalSince(noteAt)
+        let passed = now.timeIntervalSince(actAt)
         return !note.isEmpty && passed > -1 && passed < 4 ? note : nil
     }
 
-    /// 水で ながす 演出の コマ（0 ..< 4）
-    func flushFrame(at now: Date) -> Int? {
-        let passed = now.timeIntervalSince(flushAt)
-        return passed > -1 && passed < 2.4 ? min(3, max(0, Int(passed / 0.6))) : nil
+    /// お世話の あとの 動きの、いまの コマ（おわったら nil）
+    func activeAct(at now: Date) -> VPetMotion? {
+        guard let act else { return nil }
+        let passed = now.timeIntervalSince(actAt)
+        guard passed > -1 else { return nil }
+        let beat = max(0, Int(passed / VPetAct.beat + 0.01))
+        return beat < act.frames.count ? VPetMotion(act: act, frame: act.frames[beat], beat: beat) : nil
+    }
+}
+
+public extension VPetWish {
+    var food: VPetFood? {
+        if case let .food(food) = self { return food }
+        return nil
     }
 }
 
 private extension VPet {
-    mutating func say(_ text: String, _ now: Date) {
+    mutating func say(_ text: String, _ motion: VPetAct?, _ now: Date) {
         note = text
-        noteAt = now
+        act = motion
+        actAt = now
     }
 
-    mutating func pressHome(_ button: VPetButton, now: Date) {
-        switch button {
-        case .select:
-            let all = VPetMenu.allCases
-            // さいしょの 1 回は、いま いる お世話に あわせる
-            cursor = cursor.map { all[($0.rawValue + 1) % all.count] } ?? needs.first ?? .food
-        case .confirm:
-            if let cursor { choose(cursor, now: now) } else { cursor = needs.first ?? .food }
-        case .cancel: goHome()
+    mutating func pressSeed(_ key: VPetKey, now: Date) {
+        switch key {
+        case .status: turnStatus()
+        case .pat:
+            // あたためると 1 分 はやく かえる（3 分まで）
+            if warmth < 3 {
+                warmth += 1
+                stageMinutes += 1
+            }
+            say("ぽかぽか…", .glad, now)
+        default: goHome()
         }
     }
 
-    /// ごはんや あそびを ことわる 時
+    mutating func turnStatus() {
+        if screen != .status {
+            goHome()
+            screen = .status
+        } else if statusPage < 2 {
+            statusPage += 1
+        } else {
+            goHome()
+        }
+    }
+
+    /// ごはんや とっくんを ことわる 時
     mutating func refuses(_ now: Date) -> Bool {
         if asleep {
-            say("ねているよ", now)
+            say("すやすや…", nil, now)
         } else if sick {
-            say("ぐあいが わるそう", now)
-        } else if tantrum {
-            say("ぷいっ", now)
+            say("ぐったり…", .sad, now)
         } else {
             return false
         }
+        goHome()
         return true
     }
 
-    mutating func eat(now: Date) {
-        if snackSelected {
-            mood = min(VPetLimit.hearts, mood + 1)
-            weight = min(99, weight + 2)
-            snackRun += 1
-            say("おやつ ♥+1", now)
-            if snackRun >= 5 {
-                fallSick()
-                say("おなかが いたい…", now)
-                goHome()
-            }
-            return
-        }
-        guard hunger < VPetLimit.hearts else {
-            say("おなか いっぱい", now)
-            return
-        }
-        if hunger == 0 { hungerClock = 0 }
-        hunger += 1
-        weight = min(99, weight + 1)
-        snackRun = 0
-        say("もぐもぐ", now)
-    }
-
-    mutating func toggleLight(now: Date) {
-        guard asleep else {
-            say("まだ ねむくない", now)
-            return
-        }
-        lightOff.toggle()
-        say(lightOff ? "おやすみ" : "まぶしい…", now)
-    }
-
-    mutating func takeMedicine(now: Date) {
-        guard sick else {
-            mood = max(0, mood - 1)
-            say("げんきなのに…", now)
-            return
-        }
-        medicineLeft -= 1
-        if medicineLeft <= 0 {
-            sick = false
-            say("なおった！", now)
-        } else {
-            say("もう 1かい", now)
-        }
-    }
-
-    mutating func clean(now: Date) {
-        flushAt = now
-        if poop > 0 {
-            say("きれいに なった", now)
-            poop = 0
-        }
-    }
-
-    mutating func scold(now: Date) {
-        if tantrum {
-            tantrum = false
-            discipline = min(100, discipline + 20)
-            say("しつけ ↑", now)
-        } else if asleep {
-            say("ねているよ", now)
-        } else {
-            mood = max(0, mood - 1)
-            say("なんで？", now)
-        }
-    }
-
-    mutating func guess(right: Bool, now: Date) {
-        guard var play = game, !play.isOver else {
+    mutating func enter(_ next: VPetScreen, now: Date) {
+        if refuses(now) { return }
+        if screen == next, next == .food {
             goHome()
             return
         }
-        let faced = random(2) == 1
-        play.facedRight = faced
-        play.lastHit = faced == right
-        play.round += 1
-        if play.lastHit { play.wins += 1 }
+        goHome()
+        if next == .game {
+            guard hunger > 0 else {
+                say("おなか ぺこぺこ", .sad, now)
+                return
+            }
+            let length = grade == .elder ? 5 : grade == .adult ? 4 : 3
+            game = VPetGame(pattern: (0 ..< length).map { _ in VPetSignal.allCases[random(3)] }, shownAt: now)
+            act = nil
+            note = ""
+        }
+        screen = next
+    }
+
+    mutating func eat(_ food: VPetFood, now: Date) {
+        if refuses(now) { return }
+        screen = .food
+        let wished = wish == .food(food)
+        guard hunger < VPetLimit.gauge || wished else {
+            say("おなか いっぱい", .refuse, now)
+            return
+        }
+        if hunger == 0 { hungerClock = 0 }
+        hunger = min(VPetLimit.gauge, hunger + 1)
+        fuel = food.axis
+        grow(food.axis, 1)
+        if wished {
+            grantWish(now: now, .eat)
+        } else if food == favorite {
+            favoriteKnown = true
+            mood = min(VPetLimit.gauge, mood + 1)
+            if ageMinutes - lastTreatAge >= VPetLimit.patGap {
+                lastTreatAge = ageMinutes
+                addBond(nature == .hungry ? 3 : 2)
+            }
+            say("だいこうぶつ！", .eat, now)
+        } else {
+            say("もぐもぐ \(food.axis.title)↑", .eat, now)
+        }
+    }
+
+    mutating func grantWish(now: Date, _ motion: VPetAct) {
+        wish = nil
+        mood = min(VPetLimit.gauge, mood + 1)
+        addBond(6)
+        say("ねがいが かなった！", motion, now)
+    }
+
+    mutating func pat(now: Date) {
+        if screen != .home {
+            // 画面を ひらいて いる 時は、さわると とじる
+            goHome()
+            return
+        }
+        guard !asleep else {
+            say("すやすや…", nil, now)
+            return
+        }
+        if wish == .pat {
+            grantWish(now: now, .glad)
+            return
+        }
+        guard ageMinutes - lastPatAge >= VPetLimit.patGap else {
+            say("えへへ", .glad, now)
+            return
+        }
+        lastPatAge = ageMinutes
+        mood = min(VPetLimit.gauge, mood + 2)
+        addBond(nature == .lonely ? 3 : 2)
+        say("きずな ↑", .glad, now)
+    }
+
+    mutating func careFor(now: Date) {
+        goHome()
+        if sick {
+            sick = false
+            sickCall = 0
+            say("げんきに なった！", .heal, now)
+        } else if !asleep, noise > 0 {
+            noise = 0
+            dirtyMinutes = 0
+            say("すっきり！", .clean, now)
+        } else if asleep, !tucked {
+            tucked = true
+            say("おやすみ…", nil, now)
+        } else {
+            say(asleep ? "すやすや…" : "いまは だいじょうぶ", nil, now)
+        }
+    }
+
+    mutating func signal(_ value: VPetSignal, now: Date) {
+        guard screen == .game, var play = game, !play.isOver else { return }
+        play.input.append(value)
         game = play
         guard play.isOver else { return }
-        weight = max(VPetRule.of(grade).weight, weight - 1)
-        if play.wins >= 2 {
-            mood = min(VPetLimit.hearts, mood + 1)
-            say("かち！ ♥+1", now)
+        let wished = wish == .play
+        // 力が のびるのは 1 時間に 1 回（つづけて やっても 進化は 早まらない）
+        let counts = ageMinutes - lastTrainAge >= VPetLimit.trainGap
+        if counts { lastTrainAge = ageMinutes }
+        if play.hits > 0 { mood = min(VPetLimit.gauge, mood + (play.isPerfect ? 2 : 1)) }
+        if play.isPerfect {
+            if counts {
+                grow(fuel, nature == .playful ? 4 : 3)
+                addBond(3)
+            }
+            say(counts ? "かんぺき！ \(fuel.title)↑↑" : "かんぺき！", .glad, now)
         } else {
-            say("まけ…", now)
+            if counts { grow(fuel, 1) }
+            say("\(play.hits)/\(play.pattern.count) あたり", play.hits > 0 ? .glad : .sad, now)
         }
-        // とっくんに 数えるのは 1 時間に 1 回（つづけて 遊んでも 進化は 早まらない）
-        if ageMinutes - lastTrainAge >= VPetLimit.trainGap {
-            training += 1
-            lastTrainAge = ageMinutes
-        }
+        if wished { grantWish(now: now, .glad) }
     }
 }

@@ -2,60 +2,72 @@ import PENWorldCore
 import SwiftUI
 import UIKit
 
-/// ペットの 絵。`walking` の 時は 1 秒ごとに 動く フォント（タイマーの 数字が 絵に なって いる）で 歩かせる
+/// `Resources/Art` の 絵（`tools/widget/build.py` が つくる）
+enum PetArt {
+    static let cell = CGSize(width: 72, height: 68)
+    static let columns = 8
+
+    static func image(_ name: String) -> UIImage? {
+        Bundle.main.url(forResource: name, withExtension: "png").flatMap { UIImage(contentsOfFile: $0.path) }
+    }
+
+    /// 1 コマだけ 切りだす
+    static func frame(_ sheet: String, _ frame: VPetFrame) -> UIImage? {
+        let origin = CGPoint(
+            x: CGFloat(frame.rawValue % columns) * cell.width,
+            y: CGFloat(frame.rawValue / columns) * cell.height
+        )
+        guard let part = image(sheet)?.cgImage?.cropping(to: CGRect(origin: origin, size: cell)) else { return nil }
+        return UIImage(cgImage: part)
+    }
+}
+
+extension VPet {
+    var sheet: String { form?.image ?? family.seedImage }
+}
+
+/// ペットの 絵 1 コマ（右むき）
 struct VPetSprite: View {
-    let stage: PulsarEvolutionStage
-    let colorMode: LcdColorMode
-    let size: CGFloat
-    var step = 0
-    var facingRight = false
-    var ink = LcdTheme.ink
-    var paper = LcdTheme.light
+    let sheet: String
+    var frame = VPetFrame.idle
+    let height: CGFloat
+    var flipped = false
 
     var body: some View {
-        let name = step % 2 == 1 ? stage.walkResourceName : stage.idleResourceName
-        if let url = Bundle.main.url(forResource: name, withExtension: "png"), let image = UIImage(contentsOfFile: url.path) {
-            let mono = colorMode == .monochrome
-            // モノクロは 液晶の 色の こい・うすいで（顔が 見えるように ぬりつぶさない）
+        if let image = PetArt.frame(sheet, frame) {
             Image(uiImage: image)
                 .interpolation(.none)
                 .resizable()
-                .scaledToFit()
-                .grayscale(mono ? 1 : 0)
-                .contrast(mono ? 1.5 : 1)
-                .colorMultiply(mono ? paper : .white)
-                .frame(width: size, height: size)
-                .scaleEffect(x: facingRight ? -1 : 1, y: 1)
-        } else {
-            PixelIcon(kind: .star, dot: size / 9, color: ink)
+                .frame(width: height * PetArt.cell.width / PetArt.cell.height, height: height)
+                .scaleEffect(x: flipped ? -1 : 1, y: 1)
         }
     }
 }
 
-struct VPetWalker: View {
-    let stage: PulsarEvolutionStage
-    let colorMode: LcdColorMode
+/// 1 秒ごとに 動く 絵。タイマーの 1 の 位の 数字が 絵に なって いる フォント（10 コマで 1 まわり）
+struct VPetTicker: View {
+    let font: String
+    /// コマの 高さ（幅は 160 : 72）
     let height: CGFloat
     let from: Date
 
     var body: some View {
-        let font = stage.walkFontName(colorMode: colorMode)
-        let width = height * (160.0 / 72.0)
-        if UIFont(name: font, size: height) != nil {
-            Text(
-                timerInterval: from ... from.addingTimeInterval(3600),
-                pauseTime: nil,
-                countsDown: false,
-                showsHours: false
-            )
-            .font(.custom(font, size: height))
-            .lineLimit(1)
-            .multilineTextAlignment(.trailing)
-            .frame(width: width * 4, height: height, alignment: .trailing)
-            .frame(width: width, height: height, alignment: .trailing)
-            .clipped()
-        } else {
-            VPetSprite(stage: stage, colorMode: colorMode, size: height)
-        }
+        let width = height * 160 / 72
+        Text(
+            timerInterval: from ... from.addingTimeInterval(3600),
+            pauseTime: nil,
+            countsDown: false,
+            showsHours: false
+        )
+        .font(.custom(font, size: height))
+        .lineLimit(1)
+        .multilineTextAlignment(.trailing)
+        .frame(width: width * 4, height: height, alignment: .trailing)
+        .frame(width: width, height: height, alignment: .trailing)
+        .clipped()
+    }
+
+    static func exists(_ font: String) -> Bool {
+        UIFont(name: font, size: 12) != nil
     }
 }
