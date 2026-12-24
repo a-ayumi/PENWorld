@@ -1606,7 +1606,11 @@ export function mountAlleys(this: World, ctx: ReturnType<World['eraCtx']>) {
   const hs = [...this.houses].filter((o) => o.stage === here)
   const land = this.stage.obstacles.filter((o) => Math.hypot(o.x - st.x, o.z - st.z) < rings[rings.length - 1].r + 3)
   const gates = rings.flatMap((rg) => this.ringGates(rg).map((a) => ({ x: rg.cx + Math.cos(a) * rg.r, z: rg.cz + Math.sin(a) * rg.r })))
-  const walls = this.wallObs.filter((o) => Math.hypot(o.x - st.x, o.z - st.z) < rings[rings.length - 1].r + 2)
+  // くずれた 所・まだ 無い 所も 壁が ある つもりで 数える（あとで なおると とじこめる）
+  const walls = [
+    ...this.wallObs.filter((o) => Math.hypot(o.x - st.x, o.z - st.z) < rings[rings.length - 1].r + 2),
+    ...rings.flatMap((rg, i) => this.wallSegs(rg, i < rings.length - 1).map((sg) => ({ x: sg.x, z: sg.z, r: 0.55 * BUILD_SCALE }))),
+  ]
   const all = planAlleys({
     cx: st.x, cz: st.z, keep, heightAt: h,
     rings: rings.map((rg, i) => ({ r: rg.r, seed: i + 1 + Math.round(rg.r) })),
