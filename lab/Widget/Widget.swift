@@ -1,3 +1,4 @@
+import ActivityKit
 import SwiftUI
 import WidgetKit
 
@@ -40,7 +41,25 @@ struct LabView: View {
     }
 }
 
-@main struct LabWidget: Widget {
+struct LabLive: Widget {
+    static func tint(_ kind: Int) -> Color? { kind == 0 ? .clear : kind == 1 ? nil : .black }
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: LabAttributes.self) { context in
+            HStack { Color.orange; Color.green; Text(["clear", "nil", "black"][context.state.kind]).bold() }
+                .frame(height: 60).padding(14)
+                .activityBackgroundTint(Self.tint(context.state.kind))
+        } dynamicIsland: { _ in
+            DynamicIsland { DynamicIslandExpandedRegion(.bottom) { Color.orange.frame(height: 60) } }
+            compactLeading: { Color.orange.frame(width: 40, height: 30) }
+            compactTrailing: { Color.green.frame(width: 40, height: 30) }
+            minimal: { Color.pink.frame(width: 20, height: 20) }
+        }
+    }
+}
+
+@main struct LabBundle: WidgetBundle { var body: some Widget { LabWidget(); LabLive() } }
+
+struct LabWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "lab", provider: Provider()) { LabView(kind: $0.kind) }
             .configurationDisplayName("Zlab").supportedFamilies([.systemSmall, .systemMedium]).contentMarginsDisabled()

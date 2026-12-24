@@ -5,13 +5,13 @@ targets:
   Lab:
     type: application
     platform: iOS
-    sources: [App]
-    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.example.lab } }
+    sources: [App, Shared]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.example.lab, INFOPLIST_KEY_NSSupportsLiveActivities: YES } }
     dependencies: [{ target: LabWidget, embed: true }]
   LabWidget:
     type: app-extension
     platform: iOS
-    sources: [Widget]
+    sources: [Widget, Shared]
     info: { path: Widget/Info.plist, properties: { CFBundleDisplayName: Zlab, NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension } } }
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.example.lab.widget, GENERATE_INFOPLIST_FILE: NO } }
   LabUITests:

@@ -45,5 +45,17 @@ final class LabUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(2)
         shot("final")
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(3)
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        shot("lock")
+        for title in ["Allow", "許可"] where home.buttons[title].exists { home.buttons[title].tap(); sleep(2); shot("lock-allowed") }
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
+        sleep(3)
+        shot("lock-open")
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        shot("end")
     }
 }
