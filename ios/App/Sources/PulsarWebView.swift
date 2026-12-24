@@ -2,37 +2,39 @@ import Foundation
 import PENWorldCore
 import SwiftUI
 import WebKit
-import WidgetKit
 
+/// ひっこす 子を Web の 箱庭へ わたす。箱庭の セーブに 入ったと わかるまで 記録は けさない
 @MainActor
-final class PulsarWebBridgeController {
-    weak var webView: WKWebView?
+final class DioramaBridge {
+    fileprivate weak var webView: WKWebView?
+    private var isReady = false
+    private let store = VPetStore()
 
-    func requestSnapshot() {
-        webView?.evaluateJavaScript("window.__pulsarRequestSnapshot && window.__pulsarRequestSnapshot()", completionHandler: nil)
+    /// ページが 読めた：もう セーブに 入っている 子を けして、のこりを わたす
+    func pageReady(arrived: Set<String>) {
+        isReady = true
+        if store.load().moves.contains(where: { arrived.contains($0.id) }) {
+            _ = try? store.update { $0.confirmMoves(arrived) }
+        }
+        sendMoves()
     }
 
-    func applyPendingWidgetCare(_ actions: [PulsarPendingAction]) {
-        guard !actions.isEmpty else { return }
-        let kinds = actions.map(\.kind.rawValue)
-        guard let jsonData = try? JSONEncoder().encode(kinds),
-              let jsonString = String(data: jsonData, encoding: .utf8)
-        else {
-            return
-        }
-        webView?.evaluateJavaScript(
-            "window.__pulsarApplyWidgetCare && window.__pulsarApplyWidgetCare(\(jsonString))",
-            completionHandler: nil
-        )
+    func sendMoves() {
+        let moves = store.load().moves.map(\.payload)
+        guard isReady, !moves.isEmpty, let webView,
+              let data = try? JSONSerialization.data(withJSONObject: moves),
+              let json = String(data: data, encoding: .utf8) else { return }
+        // callAsyncJavaScript は つかわない：Swift 専用の 追加ライブラリが いり、無い 環境では 起動で おちる。
+        // 中身は 番号（UUID）と すがたの 名前だけ なので、JSON を そのまま 式に できる
+        webView.evaluateJavaScript("window.__pulsarMoves && window.__pulsarMoves(\(json))", completionHandler: nil)
     }
 }
 
 struct PulsarWebView: UIViewRepresentable {
-    let bridgeController: PulsarWebBridgeController
-    let onSnapshotReceived: @MainActor (PulsarWidgetSnapshot, String) -> Void
+    let bridge: DioramaBridge
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onSnapshotReceived: onSnapshotReceived)
+        Coordinator(bridge: bridge)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -48,13 +50,13 @@ struct PulsarWebView: UIViewRepresentable {
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
+        bridge.webView = webView
         webView.isOpaque = true
         webView.backgroundColor = UIColor(red: 0.11, green: 0.10, blue: 0.09, alpha: 1.0)
         webView.scrollView.isScrollEnabled = false
         webView.scrollView.bounces = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
 
-        bridgeController.webView = webView
         webView.load(URLRequest(url: PulsarSchemeHandler.baseURL))
         return webView
     }
@@ -111,11 +113,10 @@ struct PulsarWebView: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
-        private static let maxPayloadBytes = 3_000_000
-        private let onSnapshotReceived: @MainActor (PulsarWidgetSnapshot, String) -> Void
+        private let bridge: DioramaBridge
 
-        init(onSnapshotReceived: @escaping @MainActor (PulsarWidgetSnapshot, String) -> Void) {
-            self.onSnapshotReceived = onSnapshotReceived
+        init(bridge: DioramaBridge) {
+            self.bridge = bridge
         }
 
         func webView(
@@ -140,33 +141,16 @@ struct PulsarWebView: UIViewRepresentable {
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.name == "pulsarNative",
                   let dict = message.body as? [String: Any],
-                  let type = dict["type"] as? String
-            else {
+                  let type = dict["type"] as? String else { return }
+            if type == "ready" {
+                let arrived = Set((dict["arrived"] as? [String] ?? []).prefix(100))
+                Task { @MainActor [bridge] in bridge.pageReady(arrived: arrived) }
                 return
             }
-
-            if type == "haptic" {
-                let styleRaw = (dict["style"] as? String) ?? "light"
-                let style: UIImpactFeedbackGenerator.FeedbackStyle = styleRaw == "medium" ? .medium : .light
-                Task { @MainActor in
-                    let generator = UIImpactFeedbackGenerator(style: style)
-                    generator.impactOccurred()
-                }
-                return
-            }
-
-            guard type == "widgetSnapshot",
-                  let payloadObj = dict["payload"],
-                  let payloadData = try? JSONSerialization.data(withJSONObject: payloadObj),
-                  payloadData.count <= Self.maxPayloadBytes,
-                  let snapshot = try? JSONDecoder().decode(PulsarWidgetSnapshot.self, from: payloadData)
-            else {
-                return
-            }
-
-            let reason = (dict["reason"] as? String) ?? "unknown"
+            guard type == "haptic" else { return }
+            let style: UIImpactFeedbackGenerator.FeedbackStyle = (dict["style"] as? String) == "medium" ? .medium : .light
             Task { @MainActor in
-                onSnapshotReceived(snapshot, reason)
+                UIImpactFeedbackGenerator(style: style).impactOccurred()
             }
         }
     }

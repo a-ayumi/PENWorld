@@ -1,0 +1,66 @@
+# iOS の 確認だけ：書き方・テスト・シミュレーターの ビルド・ウィジェットの 絵。
+# 署名も 秘密の 鍵も 使わない。TestFlight や App Store には 何も 送らない
+name: iOS check
+
+on:
+  push:
+    branches-ignore:
+      - main
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-check.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Web をつくる
+        run: npm ci && ./ios/scripts/build-web.sh
+      - name: 道具
+        run: brew install swiftformat swiftlint xcodegen
+      - name: 書き方と ルールの テスト
+        working-directory: ios
+        run: |
+          swiftformat --lint .
+          swiftlint lint --strict --quiet
+          (cd Packages/PENWorldCore && swift test)
+      - name: ビルドと 画面の 絵
+        working-directory: ios
+        run: |
+          xcodegen generate --spec project.yml
+          mkdir -p "$RUNNER_TEMP/gallery"
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | test("iPhone"))][0].udid')
+          set -o pipefail
+          TEST_RUNNER_GALLERY_DIR="$RUNNER_TEMP/gallery" xcodebuild test \
+            -project PENWorld.xcodeproj -scheme PENWorld -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/xcode.log" | grep -E "error:|warning: .*ios/|✘|✔|TEST|BUILD" || { grep -E "error" "$RUNNER_TEMP/xcode.log" | head -40; exit 1; }
+      - name: 落ちた 時の 記録
+        if: failure()
+        run: |
+          ls -la ~/Library/Logs/DiagnosticReports || true
+          for f in ~/Library/Logs/DiagnosticReports/PENWorld*.ips; do
+            [ -f "$f" ] || continue
+            tail -n +2 "$f" | jq -r '"CRASH \(.exception) \(.asi // {}) \(.termination // {})", (.lastExceptionBacktrace // [] | .[:25][] | "CRASH last \(.symbol // .imageOffset)"), (.usedImages as $img | .threads[] | select(.triggered) | .frames[:35][] | "CRASH \($img[.imageIndex].name) \(.symbol // .imageOffset) \(.sourceFile // ""):\(.sourceLine // "")")'
+            break
+          done
+          grep -nE "Fatal|Terminating|reason:|assert" "$RUNNER_TEMP/xcode.log" | head -20 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widget-gallery
+          path: ${{ runner.temp }}/gallery
+          if-no-files-found: ignore

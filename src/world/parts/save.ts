@@ -10,14 +10,15 @@ import { SHOP } from '../shop'
 import { MissionBook, isSeason, sanitizeStats } from '../../missions'
 import { backfill, loadRoad, newRoad, saveRoad } from '../../roadmap'
 import type { World } from '../World'
-import { EXTRAS, type TownRing, type PetPlan, PET_PLANS, type TownPlan, TOWN_PLANS, Creature, House, LIFESPAN, FRIEND_LIFE, MAX_ORDERS, newLife, isSpecies, num, SAVE_KEY, houseLevel } from '../World'
+import { isMoverId, isMoverLook, moverBase } from '../movers'
+import { EXTRAS, type TownRing, type PetPlan, PET_PLANS, type TownPlan, TOWN_PLANS, Creature, House, LIFESPAN, FRIEND_LIFE, MOVER_LIFE, MAX_ORDERS, newLife, isSpecies, num, SAVE_KEY, houseLevel } from '../World'
 import { DINER_MAX, MAX_ROOMS } from './village'
 
 export function save(this: World) {
   if (!this.pet || this.saveLocked) return
   const c2 = (c: Creature) => ({
     sp: c.sp.id, hp: Math.round(c.hp), maxHp: c.maxHp, atk: c.atk, hunger: Math.round(c.hunger), energy: Math.round(c.energy), grow: c.grow,
-    xp: c.xp, care: c.care, bias: c.bias, seed: c.seed, rare: c.rare, age: Math.round(c.age), life: Math.round(c.life), nick: c.nick, fav: c.fav || undefined,
+    xp: c.xp, care: c.care, bias: c.bias, seed: c.seed, rare: c.rare, age: Math.round(c.age), life: Math.round(c.life), nick: c.nick, fav: c.fav || undefined, mover: c.mover,
   })
   const friends = this.creatures.filter((c) => c.team === 'friend')
   const ownerKey = (h: House) => (h.owner === this.pet ? 'pet' : h.owner && friends.includes(h.owner) ? `f${friends.indexOf(h.owner)}` : '')
@@ -48,6 +49,7 @@ export function save(this: World) {
     eggs: this.eggs.map((e) => ({ x: e.x, z: e.z, t: e.t, parents: e.parents, kind: e.kind, wild: e.wild, lucky: e.lucky, deco: e.deco, luck: e.luck })),
     secrets: this.saveSecrets(friends),
     lucky: this.luckySave,
+    movers: this.moverIds.length ? this.moverIds : undefined,
   }
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(data))
@@ -55,6 +57,13 @@ export function save(this: World) {
     /* noop */
   }
   this.onSave?.()
+}
+
+const CARES: Care[] = ['power', 'guard', 'spirit']
+/** 育ちの 3 つの 数（数で ない 物・知らない 名前は すてる） */
+const careOf = (v: unknown): Record<Care, number> => {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  return { power: num(o.power, 0, 1e6, 0), guard: num(o.guard, 0, 1e6, 0), spirit: num(o.spirit, 0, 1e6, 0) }
 }
 
 export function load(this: World): boolean {
@@ -69,12 +78,15 @@ export function load(this: World): boolean {
     const d = JSON.parse(raw)
     if (!d || typeof d !== 'object' || !d.pet || !isSpecies(d.pet.sp)) return false
     this.coins = num(d.coins, 0, 999999, 50)
-    this.care = { power: 0, guard: 0, spirit: 0, ...d.care }
-    this.xp = d.xp ?? 0
-    this.stats = { ...this.stats, ...d.stats }
-    this.stats.gen = Math.round(num(this.stats.gen, 1, 999, 1))
-    this.stats.petAge = num(this.stats.petAge, 0, 1e7, 0)
-    this.stats.lineage = (Array.isArray(this.stats.lineage) ? this.stats.lineage : []).filter((n: unknown) => typeof n === 'string').slice(-12).map((n: string) => n.slice(0, 12))
+    this.care = careOf(d.care)
+    this.xp = num(d.xp, 0, 1e6, 0)
+    const s0 = (d.stats && typeof d.stats === 'object' ? d.stats : {}) as Record<string, unknown>
+    this.stats = {
+      trains: Math.round(num(s0.trains, 0, 1e9, 0)), wins: Math.round(num(s0.wins, 0, 1e9, 0)), children: Math.round(num(s0.children, 0, 1e9, 0)),
+      mood: num(s0.mood, 0, 100, 80), born: num(s0.born, 0, 8.64e15, this.stats.born),
+      gen: Math.round(num(s0.gen, 1, 999, 1)), petAge: num(s0.petAge, 0, 1e7, 0), lineage: [],
+    }
+    this.stats.lineage = (Array.isArray(s0.lineage) ? s0.lineage : []).filter((n: unknown) => typeof n === 'string').slice(-12).map((n: string) => n.slice(0, 12))
     this.oldWarned = this.stats.petAge / LIFESPAN > 0.85
     this.land = Math.round(num(d.land, 0, LAND_SIZES.length - 1, 0))
     // 大きな 世界の セーブは 世界の 広さで 読む（古い 1 まいの セーブは その 広さで 読んで あとで ずらす）
@@ -87,9 +99,10 @@ export function load(this: World): boolean {
       for (const [k, v] of Object.entries(d.dexRare)) if (isSpecies(k) && (v === 1 || v === 2)) this.dexRare[k] = v
     this.dexClaimed = Math.round(num(d.dexClaimed, 0, 6, 0))
     this.luckySave = d.lucky ?? null
+    this.moverIds = (Array.isArray(d.movers) ? d.movers : []).filter(isMoverId).slice(-60)
     this.counters = sanitizeStats(d.counters)
     this.book = MissionBook.from(d.missions)
-    this.nightTarget = this.night = d.night ?? 0
+    this.nightTarget = this.night = num(d.night, 0, 1, 0)
     // 置き物：種類・数・場所を検査してから使う（ステージごとの上限つき）
     type SavedItem = { kind: unknown; stage: unknown; x: unknown; z: unknown; grow: unknown; rot: unknown }
     const itemCount = new Map<string, number>()
@@ -108,7 +121,7 @@ export function load(this: World): boolean {
     }
     type SavedHouse = { stage: number; x: number; z: number; ownerSp: SpeciesId; owner: string; mats: number; hp: number; era?: number; age?: number }
     const savedHouses = ((Array.isArray(d.houses) ? d.houses : []) as SavedHouse[]).filter((h) => h && typeof h.owner === 'string').slice(0, 40)
-    this.houses = savedHouses.map((h) => ({ stage: h.stage, x: h.x, z: h.z, owner: null, ownerSp: isSpecies(h.ownerSp) ? h.ownerSp : 'mebu', mats: num(h.mats, 0, 12), hp: num(h.hp, 0, 100), mesh: null, shake: 0, level: houseLevel(h.mats), alerted: 0, era: Math.round(num(h.era, 1, 9, 3)), age: num(h.age, 0, 1e7, 0) }))
+    this.houses = savedHouses.map((h) => ({ stage: Math.round(num(h.stage, 0, STAGES.length - 1, 0)), x: num(h.x, -HALF, HALF, 0), z: num(h.z, -HALF, HALF, 0), owner: null, ownerSp: isSpecies(h.ownerSp) ? h.ownerSp : 'mebu', mats: num(h.mats, 0, 12), hp: num(h.hp, 0, 100), mesh: null, shake: 0, level: houseLevel(num(h.mats, 0, 12)), alerted: 0, era: Math.round(num(h.era, 1, 9, 3)), age: num(h.age, 0, 1e7, 0) }))
     // 城壁の 輪（ステージごと・数は 検査する）
     const parseRing = (r: Record<string, unknown>): TownRing => ({
       r: num(r.r as number, 2, 80, 10), era: Math.round(num(r.era as number, 1, 9, 2)), built: Math.round(num(r.built as number, 0, 400, 0)), age: num(r.age as number, 0, 1e7, 0),
@@ -214,20 +227,21 @@ export function load(this: World): boolean {
     }
     // 古い 1 まいの セーブを 大きな 世界から もどす 時も ステージ 0 から
     this.loadStage(this.worldMode ? 0 : Math.min(STAGES.length - 1, Math.round(num(d.stage, 0, STAGES.length - 1))))
-    type Saved = { sp: SpeciesId; hp: number; maxHp: number; atk: number; hunger: number; energy: number; grow: number; xp?: number; care?: Record<Care, number>; bias?: Care; seed?: number; rare?: boolean; age?: number; life?: number; nick?: unknown; fav?: unknown }
+    type Saved = { sp: SpeciesId; hp: number; maxHp: number; atk: number; hunger: number; energy: number; grow: number; xp?: number; care?: Record<Care, number>; bias?: Care; seed?: number; rare?: boolean; age?: number; life?: number; nick?: unknown; fav?: unknown; mover?: unknown }
     /** 見た目のシード（古いセーブには無いので、その時は新しく決める）。色ちがいは 保存されたものだけ */
     const lookOfSaved = (s: Saved) => ({ seed: Math.round(num(s.seed, 0, 0x7fffffff, newSeed())), rare: s.rare === true && SPECIES[s.sp].tier > 0 })
     const apply = (c: Creature, s: Saved) => {
       Object.assign(c, { hp: num(s.hp, 0, 9999), maxHp: num(s.maxHp, 1, 9999, 10), atk: num(s.atk, 0, 9999, 1), hunger: num(s.hunger, 0, 100, 50), energy: num(s.energy, 0, 100, 50), grow: num(s.grow, 0, 1, 0) })
-      if (s.xp !== undefined) c.xp = s.xp
-      if (s.care) c.care = Object.assign({ power: 0, guard: 0, spirit: 0 }, s.care)
-      if (s.bias) c.bias = s.bias
+      if (s.xp !== undefined) c.xp = num(s.xp, 0, 1e6, 0)
+      if (s.care) c.care = careOf(s.care)
+      if (CARES.includes(s.bias as Care)) c.bias = s.bias as Care
       // ニックネーム（カタカナ・ひらがな・ー・★ だけ 8 文字まで。古い セーブは spawn で つけた 名前の まま）
       if (typeof s.nick === 'string' && /^[\u3040-\u30ffー]{1,8}$/.test(s.nick)) c.nick = s.nick
       if (s.fav === true && c.team === 'friend') c.fav = true
+      if (isMoverLook(s.mover) && c.team === 'friend' && moverBase(s.mover) === c.sp.id) this.dressMover(c, s.mover)
       // じゅみょう（古いセーブには無い：その時は今から数える）
       if (c.team !== 'pet' && c.sp.temper !== 'wild') {
-        c.life = num(s.life, FRIEND_LIFE[0] * 0.5, FRIEND_LIFE[1], newLife())
+        c.life = num(s.life, FRIEND_LIFE[0] * 0.5, c.mover ? MOVER_LIFE : FRIEND_LIFE[1], newLife())
         c.age = num(s.age, 0, c.life, 0)
       }
       c.anim.setHeight(this.size(c))

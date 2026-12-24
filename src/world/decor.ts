@@ -3,6 +3,7 @@ import { mergeByColor } from './eras'
 import { psx } from './psx'
 import { rng } from './textures'
 import type { NavGrid } from './nav'
+import { streetSpots, type Street } from './street'
 import type { Family } from './families'
 
 /**
@@ -19,6 +20,8 @@ export interface DecorInput {
   high: boolean
   /** 町に住む 仲間の 系統（区画ごとの 飾りを 混ぜる） */
   families?: Family[]
+  /** 町の 大通り（街灯・花だん・ベンチ・道しるべを 道ぞいに） */
+  street?: Street
 }
 
 const STONE = ['#cbb690', '#b9a680', '#a9a394', '#d6c6a4', '#bfae8c']
@@ -27,6 +30,7 @@ const STEP = ['#b4b8a4', '#a4aa98', '#c0c2ae']
 let M: {
   stone: THREE.Material; wood: THREE.Material; dark: THREE.Material; band: THREE.Material
   leaf: THREE.Material; glow: THREE.Material; fl: THREE.Material[]
+  lamp: THREE.MeshBasicMaterial
   brass: THREE.Material; red: THREE.Material; fire: THREE.Material; water: THREE.Material; crystal: THREE.Material
 } | null = null
 const shared = <T extends THREE.Material>(mat: T): T => {
@@ -41,6 +45,8 @@ const mats = () =>
     band: shared(psx(new THREE.MeshLambertMaterial({ color: '#3c4048', flatShading: true }))),
     leaf: shared(psx(new THREE.MeshLambertMaterial({ color: '#4c7a36', flatShading: true }))),
     glow: shared(psx(new THREE.MeshBasicMaterial({ color: '#ffd68a' }))),
+    // 街灯の あかり：夜は updateLightPools が 明るく する
+    lamp: shared(psx(new THREE.MeshBasicMaterial({ color: '#ffd68a' }))),
     fl: ['#e86a5a', '#ffd86a', '#cdb8ea', '#f4f0e8'].map((c) => shared(psx(new THREE.MeshLambertMaterial({ color: c, flatShading: true })))),
     brass: shared(psx(new THREE.MeshLambertMaterial({ color: '#c9a44a', flatShading: true }))),
     red: shared(psx(new THREE.MeshLambertMaterial({ color: '#d84a4a', flatShading: true }))),
@@ -89,6 +95,73 @@ function familyProp(fam: Family): THREE.Group {
   }
   return g
 }
+
+/** 大通りの 物（原点 = 地面・+z = 道の がわ） */
+function streetProp(kind: 'lamp' | 'bed' | 'bench' | 'sign', r: () => number): THREE.Group {
+  const m = mats()
+  const g = new THREE.Group()
+  if (kind === 'lamp') {
+    // 背の 高い 街灯：石の 台・鉄の 柱・四角い あかり・とんがり ぼうし
+    g.add(
+      cyl(0.13, 0.17, 0.18, m.stone, 0, 0.09, 0, 6), cyl(0.045, 0.06, 1.6, m.dark, 0, 0.9, 0, 6), box(0.3, 0.05, 0.05, m.dark, 0, 1.52, 0),
+      box(0.24, 0.05, 0.24, m.dark, 0, 1.7, 0), box(0.2, 0.26, 0.2, m.lamp, 0, 1.85, 0), cyl(0.02, 0.2, 0.16, m.dark, 0, 2.06, 0, 4), box(0.05, 0.08, 0.05, m.brass, 0, 2.17, 0),
+    )
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(box(0.03, 0.26, 0.03, m.dark, x * 0.105, 1.85, z * 0.105))
+  } else if (kind === 'bed') {
+    // 石で かこんだ 花だん
+    g.add(box(1.0, 0.2, 0.4, m.stone, 0, 0.1, 0), box(0.88, 0.1, 0.28, m.leaf, 0, 0.22, 0))
+    const base = m.fl[Math.floor(r() * m.fl.length)]
+    for (let i = 0; i < 9; i++) {
+      const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.065, 0), r() < 0.25 ? m.fl[Math.floor(r() * m.fl.length)] : base)
+      b.position.set(-0.4 + i * 0.1, 0.32 + r() * 0.05, (r() - 0.5) * 0.18)
+      g.add(b)
+    }
+  } else if (kind === 'bench') {
+    g.add(box(0.95, 0.06, 0.3, m.wood, 0, 0.32, 0), box(0.95, 0.07, 0.05, m.wood, 0, 0.5, -0.16), box(0.95, 0.07, 0.05, m.wood, 0, 0.62, -0.18))
+    for (const x of [-0.38, 0.38]) g.add(box(0.06, 0.32, 0.26, m.dark, x, 0.16, 0), box(0.05, 0.36, 0.05, m.dark, x, 0.48, -0.19))
+  } else {
+    // 道しるべ：東と 西を さす 2 まいの 板
+    g.add(cyl(0.05, 0.06, 1.25, m.wood, 0, 0.62, 0, 5), box(0.62, 0.17, 0.05, m.wood, 0.2, 1.08, 0.04), box(0.52, 0.15, 0.05, m.wood, -0.16, 0.84, 0.04), box(0.4, 0.03, 0.02, m.dark, 0.2, 1.08, 0.075), box(0.32, 0.03, 0.02, m.dark, -0.16, 0.84, 0.075))
+    const tip = (x: number, y: number, d: number, k: number) => {
+      const t = cyl(d, d, 0.05, m.wood, x, y, 0.04, 3)
+      t.rotation.set(Math.PI / 2, 0, 0)
+      t.rotateY(k)
+      return t
+    }
+    g.add(tip(0.53, 1.08, 0.1, Math.PI / 2), tip(-0.44, 0.84, 0.09, -Math.PI / 2))
+  }
+  return g
+}
+
+/** 街灯の 足もとの あかり（まるい 面を 1 つに まとめる。まんなかが 明るく ふちは 0） */
+function haloMesh(lamps: { x: number; z: number }[], heightAt: (x: number, z: number) => number) {
+  const pos: number[] = []
+  const col: number[] = []
+  const N = 14
+  const R = [0, 0.7, 1.5, 2.2]
+  const K = [0.75, 0.5, 0.18, 0]
+  const put = (l: { x: number; z: number }, ri: number, i: number) => {
+    const a = (i / N) * Math.PI * 2
+    const x = l.x + Math.cos(a) * R[ri]
+    const z = l.z + Math.sin(a) * R[ri]
+    pos.push(x, heightAt(x, z) + 0.15, z)
+    col.push(K[ri], K[ri] * 0.5, K[ri] * 0.12)
+  }
+  for (const l of lamps) for (let ri = 0; ri < 3; ri++) for (let i = 0; i < N; i++) {
+    put(l, ri, i); put(l, ri + 1, i + 1); put(l, ri + 1, i)
+    if (ri) { put(l, ri, i); put(l, ri, i + 1); put(l, ri + 1, i + 1) }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  haloMat ??= shared(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }))
+  const m = new THREE.Mesh(g, haloMat)
+  m.name = 'halo'
+  m.userData.lamp = mats().lamp
+  m.visible = false
+  return m
+}
+let haloMat: THREE.MeshBasicMaterial | null = null
 
 /** 小物 1 つ（原点 = 地面） */
 function prop(kind: number, r: () => number): THREE.Group {
@@ -169,7 +242,7 @@ export function buildDecor(inp: DecorInput): THREE.Group {
   const used = new Set<string>()
   const put = (x: number, z: number, step: boolean, dir: number) => {
     const k = Math.round(x * 2.2) + "," + Math.round(z * 2.2)
-    if (used.has(k) || !nav.standable(x, z, false)) return
+    if (used.has(k) || !nav.standable(x, z, false) || (inp.street && inp.street.sd(x, z) < 0.15)) return
     used.add(k)
     stones.push({ x, z, step, dir })
   }
@@ -245,12 +318,27 @@ export function buildDecor(inp: DecorInput): THREE.Group {
     group.add(im)
   }
   // --- 小物：家のまわり（入口の正面は あける）。坂・道の上・ほかの物の中には 置かない
-  const nearStone = (x: number, z: number) => stones.some((s) => Math.hypot(s.x - x, s.z - z) < 0.45)
+  const nearStone = (x: number, z: number) => (inp.street?.sd(x, z) ?? 9) < 0.35 || stones.some((s) => Math.hypot(s.x - x, s.z - z) < 0.45)
   const placed: { x: number; z: number }[] = []
   // 街灯の 場所（World が 夜の 光だまりに 使う）
   const lamps: { x: number; y: number; z: number }[] = []
   const fams = inp.families?.length ? inp.families : []
   const props = new THREE.Group()
+  if (inp.street) {
+    for (const s of streetSpots(inp.street)) {
+      // 建物・水・坂の 所は ぬかす
+      if (!nav.standable(s.x, s.z, false) || nodes.some((n) => Math.hypot(n.x - s.x, n.z - s.z) < n.r + 0.35)) continue
+      if (Math.abs(heightAt(s.x + 0.4, s.z) - heightAt(s.x - 0.4, s.z)) + Math.abs(heightAt(s.x, s.z + 0.4) - heightAt(s.x, s.z - 0.4)) > 0.35) continue
+      if (!inp.high && s.kind === 'bed') continue
+      const p = streetProp(s.kind, rng(Math.round(s.x * 41 + s.z * 23) + 9))
+      p.position.set(s.x, heightAt(s.x, s.z) - 0.02, s.z)
+      p.rotation.y = s.rot
+      p.scale.setScalar(0.76)
+      props.add(p)
+      placed.push({ x: s.x, z: s.z })
+      if (s.kind === 'lamp') lamps.push({ x: s.x, y: heightAt(s.x, s.z) + 1.4, z: s.z })
+    }
+  }
   for (const n of nodes) {
     if (!n.house) continue
     const r = rng(Math.round(n.x * 97 + n.z * 57) + 11)
@@ -307,6 +395,11 @@ export function buildDecor(inp: DecorInput): THREE.Group {
     props.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
   }
   group.userData.lamps = lamps
+  if (lamps.length) {
+    const halo = haloMesh(lamps, heightAt)
+    group.add(halo)
+    group.userData.halo = halo
+  }
   return group
 }
 

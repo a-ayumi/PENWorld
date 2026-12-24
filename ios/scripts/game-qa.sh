@@ -122,17 +122,17 @@ else
 fi
 
 echo ""
-echo "5. Core Loop & Widget<->App Sync Integrity"
-if grep -q "__pulsarApplyWidgetCare" "$IOS_DIR/App/Sources/PulsarWebView.swift" && grep -q "__pulsarApplyWidgetCare" "$ROOT_DIR/src/iosBridge.ts"; then
-  ok "ウィジェットお世話 → 街アプリ反映ブリッジ接続済み"
+echo "5. ウィジェットの ペットは アプリと べつ"
+if grep -rq "__pulsarApplyWidgetCare" "$IOS_DIR/App/Sources" "$ROOT_DIR/src"; then
+  fail "ウィジェットのお世話がアプリのペットに反映される古い経路が残っています"
 else
-  fail "ウィジェットお世話 → 街アプリの双方向同期ブリッジが欠損しています"
+  ok "ウィジェットのペットは独立（アプリの経験値・コインに影響しない）"
 fi
 
-if grep -q "scheduleCareReminders" "$IOS_DIR/App/Sources/ContentView.swift"; then
-  ok "バックグラウンド遷移時の育成リマインド通知予約あり"
+if grep -q "scheduleAlerts" "$IOS_DIR/App/Sources/ContentView.swift"; then
+  ok "お世話の通知の予約あり"
 else
-  warn "育成リマインド通知の予約処理が見つかりません"
+  warn "お世話の通知の予約処理が見つかりません"
 fi
 
 echo ""

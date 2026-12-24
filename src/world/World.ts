@@ -6,6 +6,7 @@
  * `名前 = Cr.名前` の 行で つなぐ（parts の 関数は `this: World` を 1 番目の 引数に 書く）。
  * 毎コマの 入り口は update()（parts/update.ts）と render()（parts/ui.ts）。
  */
+import type { MoverLook } from './movers'
 import * as THREE from 'three'
 import { OUT, RES, psx } from './psx'
 import { DioramaLook } from './diorama'
@@ -117,6 +118,8 @@ export interface Creature {
   nick?: string
   /** おきにいり（推し・セーブする）：長生き＆目印つき */
   fav?: boolean
+  /** ウィジェットで 育って ひっこしてきた 子の すがた（この 子は もう 進化しない） */
+  mover?: MoverLook
   /** 住民どうしの ふきだし会話（セーブしない） */
   chat?: { text: string; start: number; until: number; /** 主人公への ひとこと（画面に 入って いる 間も 出す） */ hero?: boolean }
   /** 遠方 AI 間引き用の蓄積 delta（セーブしない） */
@@ -268,6 +271,8 @@ export const PLAN_DESC: Record<PetPlan, string> = {
 export const LIFESPAN = 120 * 60
 /** なかま・野生のおとなしい子の じゅみょう（秒）。1 匹ずつ この間でばらつく */
 export const FRIEND_LIFE: [number, number] = [12 * 60, 18 * 60]
+/** ウィジェットで 何日も かけて 育てた 子は ずっと 長く いる（秒） */
+export const MOVER_LIFE = 90 * 60
 export const newLife = () => FRIEND_LIFE[0] + Math.random() * (FRIEND_LIFE[1] - FRIEND_LIFE[0])
 /** はじめ（新しいゲーム・ステージに入った直後）は、敵がおそってこない秒数 */
 export const PEACE_TIME = 90
@@ -592,8 +597,11 @@ export class World {
   castleWants = Vi.castleWants
   castleAdd = Vi.castleAdd
   castleSpot = Vi.castleSpot
+  ringGates = Vi.ringGates
   canHeal = Cr.canHeal
   castHeal = Cr.castHeal
+  welcomeMover = Cr.welcomeMover
+  dressMover = Cr.dressMover
   healJob = Cr.healJob
   updateWish = Vi.updateWish
   grantWish = Vi.grantWish
@@ -854,6 +862,9 @@ export class World {
   heroFollow = false
   /** 画面の 右が さす 地面の 向き（毎フレーム。生き物の 左右の 向きに 使う） */
   faceR = new THREE.Vector3(1, 0, 0)
+  /** 大通りの 石だたみ（updateDecor が 時代ごとに しきなおす） */
+  streetMesh: THREE.Mesh | null = null
+  streetKey = ''
   boltT = 20
   decorKey = ''
   decorT = 0
@@ -1221,6 +1232,8 @@ export class World {
   // ================= うんだめし（lucky.ts）とのつなぎ口 =================
   /** うんだめしの保存データ（中身は lucky.ts が検査する。セーブに一緒に入る） */
   luckySave: unknown = null
+  /** ウィジェットから ひっこしてきた 子の 番号（同じ 子が 2 回 こない ように。セーブする） */
+  moverIds: string[] = []
   /** きょうのおみくじの収入ボーナス（20 秒ごとのコインに足される） */
   luckIncome = 0
   sparSeq = 0
