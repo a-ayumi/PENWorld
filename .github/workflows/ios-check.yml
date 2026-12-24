@@ -54,7 +54,7 @@ jobs:
           ls -la ~/Library/Logs/DiagnosticReports || true
           for f in ~/Library/Logs/DiagnosticReports/PENWorld*.ips; do
             [ -f "$f" ] || continue
-            tail -n +2 "$f" | jq -r '"CRASH \(.exception) \(.asi // {})", (.lastExceptionBacktrace // [] | .[:25][] | "CRASH last \(.symbol // .imageOffset)"), (.usedImages as $img | .threads[] | select(.triggered) | .frames[:35][] | "CRASH \($img[.imageIndex].name) \(.symbol // .imageOffset) \(.sourceFile // ""):\(.sourceLine // "")")'
+            tail -n +2 "$f" | jq -r '"CRASH \(.exception) \(.asi // {}) \(.termination // {})", (.lastExceptionBacktrace // [] | .[:25][] | "CRASH last \(.symbol // .imageOffset)"), (.usedImages as $img | .threads[] | select(.triggered) | .frames[:35][] | "CRASH \($img[.imageIndex].name) \(.symbol // .imageOffset) \(.sourceFile // ""):\(.sourceLine // "")")'
             break
           done
           grep -nE "Fatal|Terminating|reason:|assert" "$RUNNER_TEMP/xcode.log" | head -20 || true

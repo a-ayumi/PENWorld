@@ -21,14 +21,12 @@ final class DioramaBridge {
 
     func sendMoves() {
         let moves = store.load().moves.map(\.payload)
-        guard isReady, !moves.isEmpty, let webView else { return }
-        webView.callAsyncJavaScript(
-            "window.__pulsarMoves && window.__pulsarMoves(moves)",
-            arguments: ["moves": moves],
-            in: nil,
-            in: .page,
-            completionHandler: nil
-        )
+        guard isReady, !moves.isEmpty, let webView,
+              let data = try? JSONSerialization.data(withJSONObject: moves),
+              let json = String(data: data, encoding: .utf8) else { return }
+        // callAsyncJavaScript は つかわない：Swift 専用の 追加ライブラリが いり、無い 環境では 起動で おちる。
+        // 中身は 番号（UUID）と すがたの 名前だけ なので、JSON を そのまま 式に できる
+        webView.evaluateJavaScript("window.__pulsarMoves && window.__pulsarMoves(\(json))", completionHandler: nil)
     }
 }
 
