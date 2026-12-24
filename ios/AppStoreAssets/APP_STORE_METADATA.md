@@ -40,8 +40,8 @@ PULSAR（PENWorld）は、iPhone のホーム画面ウィジェットと Dynamic
 ・大きく育った子は、アプリの箱庭へ引っ越して町のなかまに
 ・画面はカラーとモノクロを切替可能
 
-【Dynamic Island に相棒が常駐】
-・ロック画面や他アプリ利用中も、Dynamic Island の上でドット絵モンスターがトコトコ歩きます
+【はしごをのぼって Dynamic Island へ】
+・ウィジェットのはしごを押すと、相棒が Dynamic Island の「屋根裏」へ。ロック画面や他アプリ利用中も様子が見え、呼ぶと下りてきます
 ・長押しでミニお世話コンソールを開き、すぐにアクション可能
 
 【アプリ内は 2.5D ドット絵の街づくり＆冒険】
@@ -80,5 +80,5 @@ PULSAR（PENWorld）は、iPhone のホーム画面ウィジェットと Dynamic
 ```text
 No login required. All game data is stored locally on device (App Group: group.com.daso.penworld).
 To test the interactive Home Screen Widget, add the "PULSAR" Medium Widget from the iOS Widget Gallery.
-Dynamic Island Live Activity starts automatically from the app or widget console.
+To start the Dynamic Island Live Activity: after the pet hatches (about 5 minutes) and while it is awake, tap the ladder in the widget, or use "はしご：のぼる" in the app's top-right menu. Tap it again to end the Live Activity.
 ```
