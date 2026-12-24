@@ -14,3 +14,4 @@ ios/.harness-artifacts/
 ios/App/Resources/WebDist/
 ios/Packages/**/.build/
 ios/Packages/**/.swiftpm/
+__pycache__/

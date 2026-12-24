@@ -3,17 +3,17 @@ import PENWorldCore
 import SwiftUI
 import WidgetKit
 
-/// ウィジェット長押し「ウィジェットを編集」から えらぶ 本体の 色
+/// ウィジェット長押し「ウィジェットを編集」から えらぶ キーの 色
 enum WidgetShellSkinOption: String, AppEnum {
     case appDefault, steelBlue, clearIce, retroIvory, crimson, stealthBlack
 
-    static var typeDisplayRepresentation: TypeDisplayRepresentation { "本体の色" }
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "キーの色" }
 
     static var caseDisplayRepresentations: [WidgetShellSkinOption: DisplayRepresentation] {
         [
             .appDefault: "アプリの設定に合わせる",
             .steelBlue: "スチールブルー",
-            .clearIce: "クリアスケルトン",
+            .clearIce: "クリアアイス",
             .retroIvory: "レトロアイボリー",
             .crimson: "クリムゾン",
             .stealthBlack: "ステルスブラック",
@@ -28,7 +28,7 @@ enum WidgetShellSkinOption: String, AppEnum {
 enum WidgetColorModeOption: String, AppEnum {
     case appDefault, color, monochrome
 
-    static var typeDisplayRepresentation: TypeDisplayRepresentation { "ペットの色" }
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "画面の色" }
 
     static var caseDisplayRepresentations: [WidgetColorModeOption: DisplayRepresentation] {
         [
@@ -44,13 +44,13 @@ enum WidgetColorModeOption: String, AppEnum {
 }
 
 struct LcdWidgetConfigIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource { "液晶ペットの設定" }
-    static var description: IntentDescription { "本体の色と、ペットの色を えらびます。" }
+    static var title: LocalizedStringResource { "PULSAR の設定" }
+    static var description: IntentDescription { "キーの色と、画面の色を えらびます。" }
 
-    @Parameter(title: "本体の色", default: .appDefault)
+    @Parameter(title: "キーの色", default: .appDefault)
     var skin: WidgetShellSkinOption
 
-    @Parameter(title: "ペットの色", default: .appDefault)
+    @Parameter(title: "画面の色", default: .appDefault)
     var colorMode: WidgetColorModeOption
 }
 
@@ -87,56 +87,71 @@ struct VPetWidgetView: View {
     let entry: VPetEntry
 
     var body: some View {
-        let palette = ShellPalette.forSkin(entry.skin)
         VPetBody(entry: entry, family: family)
             .widgetURL(PulsarConstants.deepLinkURL)
-            .containerBackground(for: .widget) { ShellBackground(palette: palette) }
+            .containerBackground(for: .widget) { HomeScenery(entry: entry) }
     }
 }
 
+/// 景色 いっぱい（本体の 形も 画面の わくも ない）。キーは 景色の 上に うかぶ
 struct VPetBody: View {
+    @Environment(\.showsWidgetContainerBackground) private var hasScenery
+    @Environment(\.widgetRenderingMode) private var mode
     let entry: VPetEntry
     let family: WidgetFamily
+    /// テスト用：背景が 無い 時の 絵に する
+    var floating = false
 
     var body: some View {
-        let palette = ShellPalette.forSkin(entry.skin)
         switch family {
-        case .systemSmall:
-            VStack(spacing: 7) {
-                lcd(palette, dot: 1.25, tappable: false)
-                HStack(spacing: 0) { buttons(palette, size: 23) }
-                    .frame(height: 28)
-            }
-            .padding(EdgeInsets(top: 10, leading: 10, bottom: 11, trailing: 10))
-        case .systemLarge:
-            VStack(spacing: 14) {
-                lcd(palette, dot: 2.5, tappable: true)
-                HStack(spacing: 0) { buttons(palette, size: 42) }
-                    .frame(height: 54)
-                    .padding(.horizontal, 30)
-            }
-            .padding(EdgeInsets(top: 16, leading: 16, bottom: 14, trailing: 16))
-        default:
-            HStack(spacing: 6) {
-                lcd(palette, dot: 1.65, tappable: true)
-                VStack(spacing: 0) { buttons(palette, size: 30) }
-                    .frame(width: 48)
-            }
-            .padding(EdgeInsets(top: 11, leading: 12, bottom: 12, trailing: 7))
+        case .systemLarge: layout(dot: 2.5, key: 58, gap: 8, inset: 14)
+        case .systemSmall: layout(dot: 1.3, key: 32, gap: 6, inset: 11)
+        default: layout(dot: 1.45, key: 30, gap: 6, inset: 12)
         }
     }
 
-    private func lcd(_ palette: ShellPalette, dot: CGFloat, tappable: Bool) -> some View {
-        VPetLcd(pet: entry.pet, date: entry.date, colorMode: entry.colorMode, tappable: tappable, dot: dot)
-            .padding(dot * 2)
-            .background(palette.bezel, in: RoundedRectangle(cornerRadius: 7 + dot * 2))
+    /// はしごの 場所（部屋の はば → 左からの きょり）。よこに 広い 大きさは 画面の まんなか = アイランドの 真下
+    private func ladderX(_ room: CGFloat) -> CGFloat {
+        switch family {
+        case .systemSmall: room * 0.68
+        case .systemMedium: (room + 64) / 2
+        default: room / 2
+        }
     }
 
-    @ViewBuilder
-    private func buttons(_ palette: ShellPalette, size: CGFloat) -> some View {
-        ShellButton(button: .select, label: "A", size: size, palette: palette)
-        ShellButton(button: .confirm, label: "B", size: size, palette: palette)
-        ShellButton(button: .cancel, label: "C", size: size, palette: palette)
+    /// 横長は キーを 右に たてに ならべる（たねを えらぶ 時は 下に よこ）
+    private func layout(dot: CGFloat, key: CGFloat, gap: CGFloat, inset: CGFloat) -> some View {
+        let cut = floating || !hasScenery
+        let column = family == .systemMedium && entry.pet.phase == .alive
+        let keys = entry.pet.keys(wide: family != .systemSmall)
+        let stack = column ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
+        let bar = column ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
+        return stack {
+            VPetRoom(
+                pet: entry.pet,
+                date: entry.date,
+                colorMode: entry.colorMode,
+                dot: dot,
+                lift: cut && family == .systemMedium ? 10 : 0,
+                inset: inset,
+                ladder: ladderX,
+                still: mode != .fullColor
+            )
+            bar {
+                ForEach(keys, id: \.rawValue) { item in
+                    FloatingKey(
+                        key: item,
+                        pet: entry.pet,
+                        palette: .forSkin(entry.skin),
+                        dot: key / 16
+                    )
+                    .frame(maxHeight: key)
+                }
+            }
+            .frame(width: column ? 58 : nil, height: column ? nil : key)
+        }
+        .padding(inset)
+        .background(alignment: .bottom) { if cut { CutScenery(entry: entry, wide: family == .systemMedium) } }
     }
 }
 
@@ -149,8 +164,8 @@ struct VPetWidget: Widget {
         ) { entry in
             VPetWidgetView(entry: entry)
         }
-        .configurationDisplayName("PULSAR 液晶ペット")
-        .description("ウィジェットだけで たまごから 育てる 液晶ペット。A＝えらぶ・B＝けってい・C＝もどる")
+        .configurationDisplayName("PULSAR")
+        .description("ほしのたねから 育てる ドットの いきもの。さわると なでて、キーで すぐ お世話")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }

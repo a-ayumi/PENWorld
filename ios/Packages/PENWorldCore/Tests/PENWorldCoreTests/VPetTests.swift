@@ -2,90 +2,57 @@ import Foundation
 @testable import PENWorldCore
 import Testing
 
-private let tokyo = TimeZone(secondsFromGMT: 9 * 3600)!
-/// 2026-01-05 の 朝 8:00（日本）
-private let morning = Date(timeIntervalSince1970: 1_767_567_600)
-
-private func after(_ minutes: Int, _ from: Date = morning) -> Date {
-    from.addingTimeInterval(Double(minutes) * 60)
-}
-
-private func hatched(seed: UInt64 = 7) -> VPet {
-    var pet = VPet()
-    pet.startEgg(now: morning, seed: seed)
-    return pet
-}
-
-/// 1 回 見に いって、いる お世話を ぜんぶ する
-private func visit(_ pet: inout VPet, now: Date, play: Bool, scold: Bool, extraPlay: Bool = false) {
-    if pet.sick {
-        pet.choose(.medicine, now: now)
-        pet.choose(.medicine, now: now)
-    }
-    if pet.asleep {
-        if !pet.lightOff { pet.choose(.light, now: now) }
-        return
-    }
-    if pet.tantrum, scold { pet.choose(.scold, now: now) }
-    if pet.poop > 0 { pet.choose(.toilet, now: now) }
-    guard !pet.sick, !pet.tantrum else { return }
-    while pet.hunger < 4 {
-        pet.choose(.food, now: now)
-        pet.press(.confirm, now: now)
-    }
-    if play {
-        for _ in 0 ..< 6 where pet.mood < 4 || extraPlay {
-            pet.choose(.play, now: now)
-            (0 ..< 3).forEach { _ in pet.press(.select, now: now) }
+@Suite("ウィジェットの ペット：すがた")
+struct VPetFormTests {
+    @Test("42 種。番号は かさならず、知らない 名前は 読めない")
+    func table() {
+        #expect(VPetForm.all.count == 42)
+        #expect(Set(VPetForm.all.map(\.rawValue)).count == 42 && Set(VPetForm.all.map(\.name)).count == 42)
+        for form in VPetForm.all {
+            #expect(VPetForm(rawValue: form.rawValue) == form)
         }
-    } else {
-        while pet.mood < 3 {
-            pet.choose(.food, now: now)
-            pet.press(.select, now: now)
-            pet.press(.confirm, now: now)
+        #expect(VPetForm(rawValue: "pixelDragon") == nil)
+        #expect((try? JSONDecoder().decode([VPetForm].self, from: Data(#"["konomi"]"#.utf8)))?.first?.name == "コノミ")
+        #expect((try? JSONDecoder().decode([VPetForm].self, from: Data(#"["x"]"#.utf8))) == nil)
+    }
+
+    @Test("どの すがたにも なれる。ぬしは それ以上 かわらない")
+    func reachable() {
+        for family in VPetFamily.allCases {
+            var seen = [VPetForm(family, 0)]
+            for form in seen where form.grade == .baby {
+                var queue = [form]
+                while let one = queue.popLast() {
+                    for next in VPetAxis.allCases.compactMap(one.next) where !seen.contains(next) {
+                        #expect(next.grade.rawValue == one.grade.rawValue + 1)
+                        seen.append(next)
+                        queue.append(next)
+                    }
+                }
+            }
+            #expect(seen.count == family.line.count)
         }
     }
 }
 
-/// `every` 分ごとに 見に いく（赤ちゃんの 間は 5 分ごと）
-private func raise(
-    seed: UInt64,
-    days: Int,
-    every: Int,
-    play: Bool = true,
-    scold: Bool = true
-) -> (pet: VPet, seen: [PulsarEvolutionStage]) {
-    var pet = hatched(seed: seed)
-    var seen: [PulsarEvolutionStage] = []
-    for minute in 1 ... (days * 1440) {
-        let now = after(minute)
-        pet.advance(to: now, timeZone: tokyo)
-        if seen.last != pet.stage { seen.append(pet.stage) }
-        guard pet.phase == .alive else { break }
-        guard minute % (pet.grade <= .baby ? 5 : every) == 0 else { continue }
-        visit(&pet, now: now, play: play, scold: scold, extraPlay: minute % 120 == 0)
-    }
-    return (pet, seen)
-}
-
-@Suite("ウィジェットの ペット：時間と 進化")
+@Suite("ウィジェットの ペット：時間と 育ち")
 struct VPetLifeTests {
-    @Test("ボタンを 押すまで 時間は すすまない")
+    @Test("たねを えらぶまで 時間は すすまない")
     func waitsForStart() {
         var pet = VPet()
         pet.advance(to: after(100_000), timeZone: tokyo)
+        #expect(pet.phase == .waiting && pet.ageMinutes == 0)
+        pet.press(.pat, now: morning)
         #expect(pet.phase == .waiting)
-        #expect(pet.ageMinutes == 0)
-        pet.press(.select, now: morning)
-        #expect(pet.phase == .waiting)
-        pet.press(.confirm, now: morning)
-        #expect(pet.phase == .alive && pet.stage == .egg && pet.generation == 1)
+        #expect(pet.keys(wide: false) == [.seed0, .seed1, .seed2])
+        pet.press(.seed1, now: morning)
+        #expect(pet.phase == .alive && pet.form == nil && pet.family == .volcano && pet.generation == 1)
     }
 
     @Test("何回に わけて すすめても 同じ 結果に なる")
     func advanceIsComposable() {
         for seed in 1 ... 20 {
-            let start = hatched(seed: UInt64(seed))
+            let start = planted(seed: UInt64(seed))
             let once = start.advanced(to: after(2000), timeZone: tokyo)
             var many = start
             var minute = 0.0
@@ -98,192 +65,288 @@ struct VPetLifeTests {
         }
     }
 
-    @Test("5 分で かえり、1 時間で 成長期に なる")
+    @Test("5 分で かえり（あたためると 3 分まで はやく）、1 時間で こどもに なる")
     func hatchAndGrow() {
-        let pet = hatched()
-        #expect(pet.advanced(to: after(4), timeZone: tokyo).stage == .egg)
+        let pet = planted(.cat)
+        #expect(pet.advanced(to: after(4), timeZone: tokyo).form == nil)
         let baby = pet.advanced(to: after(5), timeZone: tokyo)
-        #expect(baby.stage == .baby && baby.hunger == 1)
-        #expect(baby.advanced(to: after(66), timeZone: tokyo).stage == .rookie)
+        #expect(baby.form?.rawValue == "kedama" && baby.hunger == 1 && baby.found.count == 1)
+        #expect(baby.advanced(to: after(66), timeZone: tokyo).grade == .child)
+        var warm = pet
+        for _ in 0 ..< 20 {
+            warm.press(.pat, now: morning)
+        }
+        #expect(warm.advanced(to: after(1), timeZone: tokyo).form == nil)
+        #expect(warm.advanced(to: after(2), timeZone: tokyo).grade == .baby)
     }
 
-    @Test("ていねいに 育てると 完成期まで いき、寿命で おわる")
+    @Test("ていねいに 育てると ぬしまで いき、寿命で おわる")
     func goodCare() {
         for seed in 1 ... 12 {
-            let life = raise(seed: UInt64(seed), days: 14, every: 45)
-            #expect(life.seen.count == 5, "\(seed): \(life.seen)")
-            #expect(life.seen.last == .pixelDragon || life.seen.last == .mechaKnight, "\(seed): \(life.seen)")
+            let life = raise(seed: UInt64(seed), days: 16, every: 60)
+            #expect(life.seen.count == 4 && life.seen.last?.grade == .elder, "\(seed): \(life.seen)")
             #expect(life.pet.phase == .gone && life.pet.cause == .age)
-            #expect((7 ... 10).contains(life.pet.ageDays), "\(life.pet.ageDays)")
+            #expect((10 ... 12).contains(life.pet.ageDays), "\(life.pet.ageDays)")
+            #expect(life.pet.found == life.seen)
         }
     }
 
-    @Test("育て方で 進化先が かわる")
+    @Test("食べた ものと とっくんで 行き先が かわる")
     func branches() {
-        let trained = raise(seed: 3, days: 2, every: 30)
-        #expect(trained.pet.stage == .championPower)
-        let gentle = raise(seed: 3, days: 2, every: 30, play: false)
-        #expect(gentle.pet.stage == .championGuard)
-        var pet = hatched()
-        pet.stage = .rookie
-        pet.mistakes = 4
-        #expect(pet.nextStage() == .cyberWolf)
-        pet.stage = .championPower
-        pet.mistakes = 5
-        #expect(pet.nextStage() == .phantomGhost)
+        func last(_ family: VPetFamily, _ food: VPetFood) -> [String] {
+            raise(family, seed: 3, days: 5, every: 60, care: Care(food: food)).seen.map(\.rawValue)
+        }
+        #expect(last(.volcano, .meat) == ["hinokoro", "moguma", "dokango", "yougan"])
+        #expect(last(.volcano, .bean) == ["hinokoro", "moguma", "iwayoro", "yougan"])
+        #expect(last(.volcano, .berry) == ["hinokoro", "moguma", "hinohitsuji", "yougan"])
     }
 
-    @Test("朝・昼・夜の 1 日 3 回でも 育つ")
+    @Test("きずなが たりないと、おとなの まま ぬしに ならない")
+    func bondGate() {
+        var pet = grown(.forest, 3)
+        pet.stageMinutes = 48 * 60
+        pet.ageMinutes = 73 * 60
+        pet.bond = 49
+        #expect(pet.advanced(to: after(1), timeZone: tokyo).grade == .adult)
+        pet.bond = 50
+        #expect(pet.advanced(to: after(1), timeZone: tokyo).grade == .elder)
+    }
+
+    @Test("朝・昼・夜の 1 日 3 回でも おとなに 育つ")
     func casualCare() {
         for seed in 1 ... 12 {
-            var pet = hatched(seed: UInt64(seed))
+            var pet = planted(seed: UInt64(seed))
             // さいしょの 1 時間は 10 分ごとに 見る
             var visits = Array(stride(from: 10, through: 70, by: 10))
-            for day in 0 ..< 5 {
+            for day in 0 ..< 4 {
                 visits += [4 * 60 + 30, 10 * 60, 13 * 60 + 5, 24 * 60].map { $0 + day * 1440 }
             }
             for minute in visits {
                 let now = after(minute)
                 pet.advance(to: now, timeZone: tokyo)
-                visit(&pet, now: now, play: false, scold: true)
+                visit(&pet, now: now, care: Care(train: false))
             }
-            #expect(pet.phase == .alive, "\(seed) \(String(describing: pet.cause))")
-            #expect(pet.grade == .final, "\(seed) \(pet.stage)")
+            let state = "\(seed) \(pet.ageMinutes / 60)h ミス\(pet.neglect) きずな\(pet.bond)"
+            #expect(pet.phase == .alive && pet.grade >= .adult, "\(state)")
         }
     }
 
     @Test("ほうっておくと 1 日 もつが、3 日で しぬ")
     func neglect() {
         for seed in 1 ... 20 {
-            var pet = hatched(seed: UInt64(seed))
-            pet.stage = .rookie
+            var pet = grown()
+            pet.seed = UInt64(seed)
             #expect(pet.advanced(to: after(24 * 60), timeZone: tokyo).phase == .alive, "\(seed)")
             let end = pet.advanced(to: after(3 * 24 * 60), timeZone: tokyo)
-            #expect(end.phase == .gone && end.cause != .age)
+            #expect(end.phase == .gone && end.cause != .age && end.neglect > 0)
             #expect(end.records.count == 1)
+            #expect(end.offers.count == 3 && Set(end.offers).count == 3 && end.offers[0] == .forest)
         }
     }
 
-    @Test("夜は 寝て、おなかも ごきげんも へらない。電気の けし忘れだけ ミスに なる")
+    @Test("夜は 寝て、おなかも きげんも へらない。もうふを かけると 朝 ごきげん")
     func night() {
-        var pet = hatched()
-        pet.stage = .rookie
+        var pet = grown()
         let evening = after(13 * 60 + 1) // 21:01
         pet.clock = evening
+        pet.mood = 3
         pet.advance(to: after(2, evening), timeZone: tokyo)
-        #expect(pet.asleep && pet.needs == [.light] && pet.isCalling)
-        let before = (pet.hunger, pet.mood, pet.mistakes)
-        let dark = {
-            var copy = pet
-            copy.choose(.light, now: evening)
-            return copy.advanced(to: after(9 * 60, evening), timeZone: tokyo)
-        }()
-        #expect((dark.hunger, dark.mood, dark.mistakes) == before && !dark.isCalling)
-        #expect(pet.advanced(to: after(9 * 60, evening), timeZone: tokyo).mistakes == before.2 + 1)
-        let woke = dark.advanced(to: after(10 * 60, evening), timeZone: tokyo)
-        #expect(!woke.asleep && !woke.lightOff)
+        #expect(pet.asleep && pet.careTitle == "もうふ" && !pet.isCalling)
+        let hunger = pet.hunger
+        var warm = pet
+        warm.press(.care, now: evening)
+        #expect(warm.tucked && warm.careTitle == nil)
+        #expect(warm.advanced(to: after(9 * 60, evening), timeZone: tokyo).hunger == hunger)
+        // 7:00 に おきる
+        let woke = warm.advanced(to: after(10 * 60, evening), timeZone: tokyo)
+        #expect(!woke.asleep && !woke.tucked && woke.mood == 4 && woke.bond == 2)
+        #expect(pet.advanced(to: after(10 * 60, evening), timeZone: tokyo).mood == 3)
     }
 
     @Test("時計を もどしても こわれない")
     func clockBack() {
-        var pet = hatched().advanced(to: after(300), timeZone: tokyo)
+        var pet = planted().advanced(to: after(300), timeZone: tokyo)
         let age = pet.ageMinutes
         pet.advance(to: after(-5000), timeZone: tokyo)
         #expect(pet.ageMinutes == age)
         pet.advance(to: after(-4990), timeZone: tokyo)
         #expect(pet.ageMinutes == age + 10)
     }
+
+    @Test("つぎの 子は 前の 子の 力と きずなを すこし 引きつぐ")
+    func inherits() {
+        var pet = grown(.cat, 5)
+        pet.spirit = 40
+        pet.bond = 90
+        pet.found = [VPetForm(.cat, 5)]
+        pet.leave(.age)
+        pet.press(.seed0, now: after(5))
+        #expect(pet.family == .cat && pet.generation == 2 && pet.spirit == 3 && pet.power == 0 && pet.bond == 9)
+        #expect(pet.found.count == 1 && pet.records.count == 1)
+    }
 }
 
-@Suite("ウィジェットの ペット：お世話と ボタン")
+@Suite("ウィジェットの ペット：お世話と キー")
 struct VPetCareTests {
-    private func child() -> VPet {
-        var pet = hatched()
-        pet.stage = .rookie
-        pet.weight = 15
-        return pet
+    @Test("キーの 場所は かわらない。ごはんは 2 回・そうじは 1 回で すむ")
+    func keys() {
+        var pet = grown()
+        pet.nature = .calm
+        pet.favorite = .berry
+        #expect(pet.keys(wide: true) == [.food, .play, .care, .status])
+        #expect(pet.keys(wide: false) == [.food, .play])
+        pet.noise = 2
+        pet.hunger = 2
+        #expect(pet.keys(wide: true) == [.food, .play, .care, .status])
+        #expect(pet.keys(wide: false) == [.food, .care] && pet.isWanted(.care))
+        pet.press(.care, now: morning)
+        #expect(pet.noise == 0)
+        pet.press(.food, now: morning)
+        #expect(pet.keys(wide: false) == [.meat, .bean, .berry])
+        pet.press(.bean, now: morning)
+        // つづけて あげられる
+        #expect(pet.hunger == 3 && pet.guarding == 1 && pet.fuel == .guarding && pet.screen == .food)
+        pet.press(.pat, now: morning)
+        #expect(pet.screen == .home)
     }
 
-    @Test("3 つの ボタンで ごはんと おやつを えらべる")
-    func buttons() {
-        var pet = child()
-        pet.hunger = 1
-        pet.press(.select, now: morning)
-        #expect(pet.cursor == .food)
-        pet.press(.confirm, now: morning)
-        #expect(pet.screen == .food)
-        pet.press(.confirm, now: morning)
-        #expect(pet.hunger == 2 && pet.weight == 16)
-        pet.press(.select, now: morning)
-        pet.mood = 1
-        pet.press(.confirm, now: morning)
-        #expect(pet.mood == 2 && pet.weight == 18)
-        pet.press(.cancel, now: morning)
-        #expect(pet.screen == .home && pet.cursor == nil)
-        for expected in [VPetMenu.food, .light, .play, .medicine, .toilet, .status, .scold, .food] {
-            pet.press(.select, now: morning)
-            #expect(pet.cursor == expected)
+    @Test("ようすは 3 ページ めくると とじる・2 分で もとの 画面に もどる")
+    func status() {
+        var pet = grown()
+        for page in 0 ..< 3 {
+            pet.press(.status, now: morning)
+            #expect(pet.screen == .status && pet.statusPage == page)
         }
-    }
-
-    @Test("いま いる お世話に カーソルが あう・2 分で もとの 画面に もどる")
-    func cursorHint() {
-        var pet = child()
-        pet.poop = 1
-        pet.press(.select, now: morning)
-        #expect(pet.cursor == .toilet)
-        pet.press(.confirm, now: morning)
-        #expect(pet.poop == 0 && pet.flushFrame(at: morning) == 0)
-        pet.choose(.status, now: morning)
-        #expect(pet.screen == .status)
+        pet.press(.status, now: morning)
+        #expect(pet.screen == .home)
+        pet.press(.food, now: morning)
         #expect(pet.advanced(to: after(2), timeZone: tokyo).screen == .home)
     }
 
-    @Test("おなか いっぱい・おやつの たべすぎ・くすり")
-    func foodAndMedicine() {
-        var pet = child()
-        pet.choose(.food, now: morning)
-        pet.press(.confirm, now: morning)
-        #expect(pet.hunger == 4 && pet.weight == 15)
-        pet.press(.select, now: morning)
-        for _ in 0 ..< 5 {
-            pet.press(.confirm, now: morning)
-        }
-        #expect(pet.sick && pet.needs.first == .medicine)
-        pet.choose(.food, now: morning)
-        #expect(pet.screen == .home)
-        pet.choose(.medicine, now: morning)
-        #expect(pet.sick)
-        pet.choose(.medicine, now: morning)
-        #expect(!pet.sick)
+    @Test("おなか いっぱいなら ことわる。すきな ものは なつく")
+    func food() {
+        var pet = grown()
+        pet.nature = .calm
+        pet.favorite = .berry
+        pet.press(.berry, now: morning)
+        #expect(pet.act == .refuse && pet.spirit == 0 && pet.bond == 0)
+        pet.hunger = 2
+        pet.press(.berry, now: morning)
+        #expect(pet.favoriteKnown && pet.bond == 2)
+        pet.press(.berry, now: morning)
+        #expect(pet.bond == 2 && pet.hunger == 4)
     }
 
-    @Test("わがままは しかると しつけが 上がる。用も ないのに しかると きらわれる")
-    func discipline() {
-        var pet = child()
-        pet.tantrum = true
-        #expect(pet.isCalling && pet.needs.isEmpty)
-        pet.choose(.food, now: morning)
-        #expect(pet.screen == .home)
-        pet.choose(.scold, now: morning)
-        #expect(pet.discipline == 20 && !pet.tantrum)
-        pet.choose(.scold, now: morning)
-        #expect(pet.discipline == 20 && pet.mood == 3)
+    @Test("なでると なつく。つづけて なでても きずなは ふえない")
+    func pats() {
+        var pet = grown()
+        pet.nature = .calm
+        for _ in 0 ..< 30 {
+            pet.press(.pat, now: morning)
+        }
+        #expect(pet.bond == 2)
+        pet.advance(to: after(30), timeZone: tokyo)
+        pet.press(.pat, now: after(30))
+        #expect(pet.bond == 4)
     }
 
-    @Test("あそびは 3 回で おわり、とっくんは 1 時間に 1 回だけ 数える")
-    func game() {
-        var pet = child()
-        for _ in 0 ..< 10 {
-            pet.choose(.play, now: morning)
-            for _ in 0 ..< 3 {
-                pet.press(.select, now: morning)
-            }
-            #expect(pet.game?.isOver == true)
+    @Test("ねがいを かなえると きずなが 大きく ふえる")
+    func wishes() {
+        var pet = grown()
+        pet.wish = .food(.bean)
+        #expect(pet.isWanted(.food) && pet.isWanted(.bean) && !pet.isWanted(.meat))
+        pet.press(.bean, now: morning)
+        #expect(pet.wish == nil && pet.bond == 6)
+        pet.wish = .play
+        playPerfect(&pet, now: morning)
+        #expect(pet.wish == nil && pet.bond == 15)
+        pet.wish = .pat
+        #expect(pet.advanced(to: after(61), timeZone: tokyo).wish != .pat)
+    }
+
+    @Test("びょうきの 時は ごはんも とっくんも ことわる。てあてで なおる")
+    func sickness() {
+        var pet = grown()
+        pet.sick = true
+        pet.press(.food, now: morning)
+        #expect(pet.screen == .home && pet.act == .sad)
+        pet.press(.play, now: morning)
+        #expect(pet.screen == .home)
+        pet.press(.care, now: morning)
+        #expect(!pet.sick && pet.act == .heal)
+    }
+
+    @Test("とっくん：3 秒で 見本が かくれ、食べた ものの 力が のびる。のびるのは 1 時間に 1 回")
+    func game() throws {
+        var pet = grown()
+        pet.nature = .calm
+        pet.fuel = .spirit
+        pet.press(.play, now: morning)
+        let game = try #require(pet.game)
+        #expect(game.pattern.count == 3 && game.isShowing(at: morning))
+        #expect(!game.isShowing(at: morning.addingTimeInterval(3)))
+        let hide = pet.timeline(from: morning, timeZone: tokyo).first { $0.pet.game?.isShowing(at: $0.date) == false }
+        #expect(try #require(hide).date.timeIntervalSince(morning) < 3.2)
+        playPerfect(&pet, now: morning)
+        #expect(pet.spirit == 3)
+        playPerfect(&pet, now: morning)
+        #expect(pet.spirit == 3 && pet.screen == .home)
+        #expect(grown(.forest, 3).keys(wide: true).count == 4)
+    }
+
+    @Test("はしご：のぼると 上に だけ いて、よぶと おりる。時間が たつと 自分で おりる")
+    func ladder() {
+        var pet = grown()
+        pet.hunger = 1
+        pet.press(.ladder, now: morning)
+        #expect(pet.isUp && pet.keys(wide: false) == [.ladder] && pet.isWanted(.ladder))
+        // 上に いる 間も お世話できる
+        pet.press(.pat, now: morning)
+        #expect(pet.isUp)
+        let stay = Int(VPetLimit.atticStay / 60)
+        #expect(pet.advanced(to: after(stay - 1), timeZone: tokyo).isUp)
+        #expect(!pet.advanced(to: after(stay), timeZone: tokyo).isUp)
+        #expect(pet.timeline(from: morning, timeZone: tokyo).contains { !$0.pet.isUp })
+        var called = pet
+        called.press(.ladder, now: morning)
+        #expect(!called.isUp && called.activeAct(at: morning)?.act == .descend)
+        pet.press(.food, now: morning)
+        #expect(!pet.isUp && pet.screen == .food)
+    }
+
+    @Test("ねて いる・ぐあいが わるい・たねの 間は のぼらない。いなく なれば 屋根裏も からに なる")
+    func ladderLimits() {
+        var asleep = grown()
+        asleep.asleep = true
+        var sick = grown()
+        sick.sick = true
+        for start in [asleep, sick, planted()] {
+            var pet = start
+            pet.press(.ladder, now: morning)
+            #expect(!pet.isUp)
         }
-        #expect(pet.training == 1 && pet.weight >= 15)
-        pet.press(.confirm, now: morning)
-        #expect(pet.screen == .home && pet.game == nil)
+        var pet = grown()
+        pet.press(.ladder, now: morning)
+        // 上で ねても、よべば おりて くる
+        pet.asleep = true
+        var called = pet
+        called.press(.ladder, now: morning)
+        #expect(!called.isUp && called.asleep)
+        var shut = pet
+        shut.returnFromAttic(now: morning)
+        #expect(!shut.isUp && shut.activeMarks(at: morning) == [.miss])
+        pet.leave(.age)
+        #expect(!pet.isUp)
+    }
+
+    @Test("お世話の 動きは コマ送りで 出て、おわると もどる")
+    func motion() {
+        var pet = grown()
+        pet.hunger = 1
+        pet.press(.meat, now: morning)
+        let frames = pet.timeline(from: morning, timeZone: tokyo).prefix(8).map { $0.pet.activeAct(at: $0.date)?.frame }
+        #expect(frames.prefix(6).map(\.self) == [.eat, .eat2, .eat, .eat2, .glad, nil])
+        #expect(pet.activeNote(at: after(1)) == nil)
     }
 
     @Test("めちゃくちゃに 押しても 数が はみ出さない")
@@ -294,133 +357,13 @@ struct VPetCareTests {
         for _ in 0 ..< 20000 {
             now = now.addingTimeInterval(Double(Int.random(in: 0 ... 1500, using: &random)))
             pet.advance(to: now, timeZone: tokyo)
-            if Bool.random(using: &random) {
-                try pet.press(#require([.select, .confirm, .cancel].randomElement(using: &random)), now: now)
-            } else {
-                try pet.choose(#require(VPetMenu.allCases.randomElement(using: &random)), now: now)
-            }
+            try pet.press(#require(VPetKey.allCases.randomElement(using: &random)), now: now)
             var clean = pet
             clean.sanitize()
+            clean.found = pet.found
             #expect(clean == pet)
+            #expect(!pet.keys(wide: true).isEmpty && pet.keys(wide: false).count <= 3)
         }
         #expect(pet.generation > 1)
-    }
-}
-
-@Suite("ウィジェットの ペット：予告と セーブ")
-struct VPetStoreTests {
-    @Test("タイムラインの 予告は 本番と 同じ")
-    func timelineMatches() {
-        let pet = hatched().advanced(to: after(200), timeZone: tokyo)
-        let entries = pet.timeline(from: after(200), timeZone: tokyo)
-        #expect(entries.count > 8 && entries.count <= 41)
-        for entry in entries {
-            #expect(entry.pet == pet.advanced(to: entry.date, timeZone: tokyo) || entry.date < after(201))
-        }
-        #expect(zip(entries, entries.dropFirst()).allSatisfy { $0.date < $1.date })
-    }
-
-    @Test("お知らせは これから おきる ことだけ・時間の 順")
-    func alerts() {
-        var pet = hatched().advanced(to: after(120), timeZone: tokyo)
-        pet.hunger = 2
-        pet.mood = 3
-        let list = pet.alerts(from: after(120), timeZone: tokyo)
-        #expect(list.contains { $0.kind == .hungry } && list.count <= 5)
-        #expect(list.allSatisfy { $0.at > after(120) })
-        #expect(zip(list, list.dropFirst()).allSatisfy { $0.at <= $1.at })
-        #expect(VPet().alerts(from: morning).isEmpty)
-    }
-
-    @Test("書いて 読むと 同じ。項目が たりない・こわれた セーブも 読める")
-    func saves() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let store = VPetStore(baseDirectory: dir)
-        #expect(store.load() == VPet())
-        try store.save(hatched())
-        #expect(store.load() == hatched())
-        try Data(#"{"phase":"alive","stage":"rookie","hunger":99,"poop":-3,"weight":1}"#.utf8).write(to: store.petURL)
-        let old = store.load()
-        #expect(old.phase == .alive && old.hunger == 4 && old.poop == 0 && old.weight == 5 && old.mood == 4)
-        try Data("こわれた".utf8).write(to: store.petURL)
-        #expect(store.load().phase == .waiting)
-    }
-
-    @Test("前の 版からは 色の 設定だけ 引きつぐ")
-    func migration() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let store = VPetStore(baseDirectory: dir)
-        try Data(#"{"shellSkin":"crimson","colorMode":"monochrome","power":80}"#.utf8).write(to: store.oldCareURL)
-        let pet = store.load()
-        #expect(pet.skin == .crimson && pet.colorMode == .monochrome && pet.phase == .waiting)
-    }
-}
-
-@Suite("ウィジェットの ペット：ひっこし")
-struct VPetMoveTests {
-    private func grown() -> VPet {
-        var pet = VPet.sample
-        pet.stage = .cyberWolf
-        pet.clock = morning
-        return pet
-    }
-
-    @Test("おとなで 元気な 時だけ ひっこせる")
-    func onlyGrown() {
-        #expect(VPet().moveBlock != nil)
-        #expect(VPet.sample.moveBlock != nil)
-        #expect(grown().moveBlock == nil)
-        let changes: [(inout VPet) -> Void] = [{ $0.sick = true }, { $0.asleep = true }, { $0.phase = .gone }]
-        for change in changes {
-            var pet = grown()
-            change(&pet)
-            let before = pet
-            let moved = pet.moveOut()
-            #expect(!moved)
-            #expect(pet == before)
-        }
-    }
-
-    @Test("ひっこすと 時間が とまり、つぎの たまごに しても 記録は のこる")
-    func keepsRecordUntilConfirmed() throws {
-        var pet = grown()
-        let first = pet.moveOut(id: "a")
-        #expect(first)
-        #expect(pet.phase == .moved && pet.records.last?.cause == .moved)
-        let second = pet.moveOut(id: "b")
-        #expect(!second)
-        #expect(pet.alerts(from: morning, timeZone: tokyo).isEmpty)
-        let still = pet.advanced(to: after(3 * 1440), timeZone: tokyo)
-        #expect(still.phase == .moved && still.moves == pet.moves)
-        pet.press(.confirm, now: after(5))
-        #expect(pet.phase == .alive && pet.stage == .egg)
-        let read = try #require(VPetStore.decode(JSONEncoder().encode(pet)))
-        #expect(read.moves == [VPetMove(id: "a", stage: .cyberWolf)])
-        pet.confirmMoves(["x"])
-        #expect(pet.moves.count == 1)
-        pet.confirmMoves(["a"])
-        #expect(pet.moves.isEmpty)
-    }
-}
-
-@Suite("ウィジェットの ペット：バランス")
-struct VPetBalanceTests {
-    private func finals(every: Int, play: Bool, scold: Bool) -> (stages: [PulsarEvolutionStage], days: Double) {
-        let lives = (100 ..< 130).map { raise(seed: UInt64($0), days: 14, every: every, play: play, scold: scold) }
-        return (lives.map(\.pet.stage), Double(lives.map(\.pet.ageDays).reduce(0, +)) / Double(lives.count))
-    }
-
-    @Test("こまめに 育てるほど 強く 長生き・雑だと ゴーストで 短命")
-    func careMatters() {
-        let best = finals(every: 30, play: true, scold: true)
-        let normal = finals(every: 240, play: true, scold: true)
-        let rough = finals(every: 480, play: false, scold: false)
-        #expect(best.stages.count { $0 == .pixelDragon } >= 24)
-        #expect(normal.stages.count { $0 == .mechaKnight } >= 24)
-        #expect(rough.stages.count { $0 == .phantomGhost } >= 24)
-        #expect(best.days > normal.days && normal.days > rough.days)
     }
 }

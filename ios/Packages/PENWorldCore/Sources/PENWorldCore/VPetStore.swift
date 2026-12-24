@@ -75,28 +75,35 @@ extension VPet {
             min(high, max(low, value))
         }
         let year = 60 * 24 * 365
-        hunger = clamp(hunger, 0, VPetLimit.hearts)
-        mood = clamp(mood, 0, VPetLimit.hearts)
-        weight = clamp(weight, 5, 99)
-        discipline = clamp(discipline, 0, 100)
-        poop = clamp(poop, 0, VPetLimit.poop)
+        if let form { family = form.family }
+        hunger = clamp(hunger, 0, VPetLimit.gauge)
+        mood = clamp(mood, 0, VPetLimit.gauge)
+        noise = clamp(noise, 0, VPetLimit.noise)
+        bond = clamp(bond, 0, VPetLimit.bond)
         generation = clamp(generation, 0, 9999)
         ageMinutes = clamp(ageMinutes, 0, year)
         stageMinutes = clamp(stageMinutes, 0, year)
-        mistakes = clamp(mistakes, 0, 999)
-        totalMistakes = clamp(totalMistakes, 0, 9999)
-        training = clamp(training, 0, 999)
-        statusPage = clamp(statusPage, 0, 3)
-        medicineLeft = clamp(medicineLeft, 0, VPetLimit.medicine)
+        neglect = clamp(neglect, 0, 999)
+        statusPage = clamp(statusPage, 0, 2)
+        warmth = clamp(warmth, 0, 3)
+        for key: WritableKeyPath<VPet, Int> in [\.power, \.guarding, \.spirit] {
+            self[keyPath: key] = clamp(self[keyPath: key], 0, VPetLimit.growth)
+        }
+        offers = Array(offers.prefix(3))
+        if offers.isEmpty { offers = VPet().offers }
+        found = VPetForm.all.filter(Set(found).contains)
         records = Array(records.suffix(20))
         moves = Array(moves.suffix(VPetMove.limit))
+        if let play = game, !(1 ... 5).contains(play.pattern.count) || play.input.count > play.pattern.count { goHome() }
+        if screen == .game, game == nil { goHome() }
         for key: WritableKeyPath<VPet, Int> in [
-            \.hungerClock, \.moodClock, \.poopClock, \.hungerCall, \.moodCall, \.lightCall, \.sickCall,
-            \.dirtyMinutes, \.starveMinutes, \.sickMinutes, \.snackRun, \.tantrumMinutes, \.idleMinutes,
+            \.hungerClock, \.moodClock, \.noiseClock, \.hungerCall, \.moodCall, \.sickCall,
+            \.dirtyMinutes, \.starveMinutes, \.sickMinutes, \.wishMinutes, \.idleMinutes,
         ] {
             self[keyPath: key] = clamp(self[keyPath: key], 0, year)
         }
         lastTrainAge = clamp(lastTrainAge, -VPetLimit.trainGap, ageMinutes)
-        if grade == .final { lifespan = clamp(lifespan, 0, ageMinutes + 6 * 24 * 60) }
+        lastPatAge = clamp(lastPatAge, -VPetLimit.patGap, ageMinutes)
+        lastTreatAge = clamp(lastTreatAge, -VPetLimit.patGap, ageMinutes)
     }
 }

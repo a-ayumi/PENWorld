@@ -5,47 +5,24 @@
     import UserNotifications
     import WidgetKit
 
-    /// 本体の 3 つの ボタン（えらぶ / けってい / もどる）
-    public struct VPetButtonIntent: LiveActivityIntent {
-        public static let title: LocalizedStringResource = "液晶ペットの ボタン"
-        public static let description = IntentDescription("えらぶ・けってい・もどる の ボタンを 押します。")
-        public static let isDiscoverable = false
-
-        @Parameter(title: "ボタン")
-        public var button: String
-
-        public init() {}
-
-        public init(_ button: VPetButton) {
-            self.button = button.rawValue
-        }
-
-        public func perform() async throws -> some IntentResult {
-            if let input = VPetButton(rawValue: button) {
-                await VPetSync.run { $0.press(input, now: $1) }
-            }
-            return .result()
-        }
-    }
-
-    /// 液晶の アイコンを じかに 押す
-    public struct VPetMenuIntent: LiveActivityIntent {
-        public static let title: LocalizedStringResource = "液晶ペットの お世話"
-        public static let description = IntentDescription("ごはん・そうじ などの お世話を します。")
+    /// ウィジェットの キー・ペットに さわる
+    public struct VPetKeyIntent: LiveActivityIntent {
+        public static let title: LocalizedStringResource = "PULSAR の お世話"
+        public static let description = IntentDescription("ごはん・とっくん・なでる などの お世話を します。")
         public static let isDiscoverable = false
 
         @Parameter(title: "お世話")
-        public var menu: Int
+        public var key: String
 
         public init() {}
 
-        public init(_ menu: VPetMenu) {
-            self.menu = menu.rawValue
+        public init(_ key: VPetKey) {
+            self.key = key.rawValue
         }
 
         public func perform() async throws -> some IntentResult {
-            if let item = VPetMenu(rawValue: menu) {
-                await VPetSync.run { $0.choose(item, now: $1) }
+            if let input = VPetKey(rawValue: key) {
+                await VPetSync.press(input)
             }
             return .result()
         }
@@ -53,22 +30,56 @@
 
     /// ペットを かえた あとに、ウィジェット・Dynamic Island・通知を そろえる
     public enum VPetSync {
-        static func run(_ change: @Sendable (inout VPet, Date) -> Void) async {
+        @discardableResult
+        public static func press(_ key: VPetKey) async -> VPet? {
             let now = Date()
-            guard let pet = try? VPetStore().update(now: now, { change(&$0, now) }) else { return }
+            let store = VPetStore()
+            guard var pet = try? store.update(now: now, { $0.press(key, now: now) }) else { return nil }
+            if await !syncAttic(for: pet, canOpen: true, now: now) {
+                pet = (try? store.update(now: now) { $0.returnFromAttic(now: now) }) ?? pet
+            }
             WidgetCenter.shared.reloadTimelines(ofKind: PulsarConstants.widgetKind)
-            await updateActivities(now: now)
             await scheduleAlerts(for: pet, now: now)
+            return pet
         }
 
-        public static func updateActivities(step: Int? = nil, now: Date = Date()) async {
-            for activity in Activity<PulsarLiveActivityAttributes>.activities {
+        /// アプリを ひらいた 時：屋根裏が もう しまわれて いたら、ペットを 下に もどす
+        public static func settleAttic() async {
+            let now = Date()
+            let store = VPetStore()
+            let pet = store.load().advanced(to: now)
+            guard await !syncAttic(for: pet, canOpen: false, now: now) else { return }
+            _ = try? store.update(now: now) { $0.returnFromAttic(now: now) }
+            WidgetCenter.shared.reloadTimelines(ofKind: PulsarConstants.widgetKind)
+        }
+
+        /// 屋根裏（Dynamic Island と ロック画面）は、ペットが 上に いる 間だけ ある。上に いるのに 出せない 時は false
+        private static func syncAttic(for pet: VPet, canOpen: Bool, now: Date) async -> Bool {
+            let open = Activity<PulsarLiveActivityAttributes>.activities
+                .filter { $0.activityState == .active || $0.activityState == .stale }
+            guard let upAt = pet.upAt else {
+                for activity in Activity<PulsarLiveActivityAttributes>.activities {
+                    await activity.end(nil, dismissalPolicy: .immediate)
+                }
+                return true
+            }
+            let leaves = upAt.addingTimeInterval(VPetLimit.atticStay)
+            if open.isEmpty {
+                guard canOpen, ActivityAuthorizationInfo().areActivitiesEnabled else { return false }
+                let content = ActivityContent(
+                    state: PulsarLiveActivityAttributes.ContentState(updatedAt: now),
+                    staleDate: leaves
+                )
+                return (try? Activity.request(attributes: PulsarLiveActivityAttributes(), content: content, pushType: nil)) != nil
+            }
+            for activity in open {
                 let state = PulsarLiveActivityAttributes.ContentState(
-                    walkStep: step ?? activity.content.state.walkStep + 1,
+                    walkStep: activity.content.state.walkStep + 1,
                     updatedAt: now
                 )
-                await activity.update(ActivityContent(state: state, staleDate: now.addingTimeInterval(15 * 60)))
+                await activity.update(ActivityContent(state: state, staleDate: leaves))
             }
+            return true
         }
 
         private static let alertIDs = (0 ..< 5).map { "pulsar.vpet.\($0)" }
@@ -80,7 +91,7 @@
             center.removePendingNotificationRequests(withIdentifiers: alertIDs + ["pulsar.care.hunger", "pulsar.care.clean"])
             for (id, alert) in zip(alertIDs, pet.alerts(from: now, limit: alertIDs.count)) {
                 let content = UNMutableNotificationContent()
-                content.title = pet.stage.displayName
+                content.title = pet.name
                 content.body = alert.kind.body
                 content.sound = .default
                 let trigger = UNTimeIntervalNotificationTrigger(

@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +30,14 @@ jobs:
       - name: Web をつくる
         run: npm ci && ./ios/scripts/build-web.sh
       - name: 道具
-        run: brew install swiftformat swiftlint xcodegen
+        # Intel の Mac では brew が その場で 作りはじめて 長いので、できあがった 物を とる
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
+          for u in yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip nicklockwood/SwiftFormat/releases/latest/download/swiftformat.zip realm/SwiftLint/releases/latest/download/portable_swiftlint.zip; do
+            curl -fsSL --retry 5 -o tool.zip "https://github.com/$u" && unzip -qo tool.zip
+          done
+          echo "$PWD" >> "$GITHUB_PATH"
+          echo "$PWD/xcodegen/bin" >> "$GITHUB_PATH"
       - name: 書き方と ルールの テスト
         working-directory: ios
         run: |

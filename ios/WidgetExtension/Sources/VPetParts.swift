@@ -2,46 +2,153 @@ import AppIntents
 import PENWorldCore
 import SwiftUI
 
-enum LcdTheme {
-    static let light = Color(red: 0.74, green: 0.80, blue: 0.68)
-    static let dark = Color(red: 0.66, green: 0.73, blue: 0.60)
-    static let ink = Color(red: 0.12, green: 0.17, blue: 0.16)
-}
-
 /// ドット絵の アイコン（オリジナル。1 文字 = 1 ドット）
 enum PixelIconKind {
-    case food, light, play, medicine, toilet, status, scold, call
-    case heart, heartEmpty, poop, sleep, sick, star, home
+    case food, train, broom, heal, blanket, status, hand, back, meat, bean, berry
+    case wave, spike, block, heart, sleep, star, home, miss, hidden, seed
+    case rise, next, good, eye, sun, face, alert
+    case ladder
+    case leaf, flame, cat, gear, wing, drop, ghost
 
-    init(_ menu: VPetMenu) {
-        switch menu {
+    init(_ key: VPetKey, pet: VPet) {
+        switch key {
         case .food: self = .food
-        case .light: self = .light
-        case .play: self = .play
-        case .medicine: self = .medicine
-        case .toilet: self = .toilet
+        case .play: self = .train
+        case .care:
+            self = pet.needs.contains(.heal) ? .heal : pet.asleep ? .blanket : .broom
         case .status: self = .status
-        case .scold: self = .scold
+        case .pat: self = .hand
+        case .ladder: self = .ladder
+        case .back: self = .back
+        case .meat: self = .meat
+        case .bean: self = .bean
+        case .berry: self = .berry
+        case .wave: self = .wave
+        case .spike: self = .spike
+        case .block: self = .block
+        case .seed0, .seed1, .seed2: self = pet.offer(key).map(PixelIconKind.init) ?? .seed
+        }
+    }
+
+    init(_ food: VPetFood) {
+        switch food {
+        case .meat: self = .meat
+        case .bean: self = .bean
+        case .berry: self = .berry
+        }
+    }
+
+    init(_ family: VPetFamily) {
+        switch family {
+        case .forest: self = .leaf
+        case .volcano: self = .flame
+        case .cat: self = .cat
+        case .machine: self = .gear
+        case .bird: self = .wing
+        case .water: self = .drop
+        case .monster: self = .ghost
+        }
+    }
+
+    init(_ mark: VPetMark) {
+        switch mark {
+        case .heart: self = .heart
+        case .star: self = .star
+        case .food: self = .food
+        case .meat: self = .meat
+        case .bean: self = .bean
+        case .berry: self = .berry
+        case .rise: self = .rise
+        case .good: self = .good
+        case .miss: self = .miss
+        }
+    }
+
+    init(_ need: VPetNeed) {
+        switch need {
+        case .heal: self = .heal
+        case .clean: self = .broom
+        case .food: self = .food
+        case .play: self = .train
+        }
+    }
+
+    init(_ nature: VPetNature) {
+        switch nature {
+        case .hungry: self = .food
+        case .playful: self = .train
+        case .calm: self = .sleep
+        case .lonely: self = .hand
+        case .tidy: self = .broom
+        }
+    }
+
+    init(_ signal: VPetSignal) {
+        switch signal {
+        case .wave: self = .wave
+        case .spike: self = .spike
+        case .block: self = .block
         }
     }
 
     var rows: [String] {
         switch self {
-        case .food: ["...###...", "..#####..", ".#######.", "#########", ".........", "#########", ".#######.", "..#####.."]
-        case .light: ["...###...", "..#...#..", ".#..#..#.", ".#.#.#.#.", "..#.#.#..", "...###...", "...###...", "....#...."]
-        case .play: ["...###...", ".##.#.##.", ".#..#..#.", "#...#...#", "#########", ".#..#..#.", ".##.#.##.", "...###..."]
-        case .medicine: ["..#####..", "...###...", ".#######.", ".##.#.##.", ".#.....#.", ".##.#.##.", ".#######.", ".#######."]
-        case .toilet: [".......##", "......##.", ".....##..", "..####...", ".######..", "########.", "#.#.#.##.", "#.#.#.#.."]
-        case .status: ["#########", "#.......#", "#.###...#", "#.......#", "#.#####.#", "#.......#", "#########", "....#...."]
-        case .scold: ["#....#...", ".#..##..#", "...###.#.", "######...", "######.##", "...###...", ".#..##.#.", "#....#..#"]
-        case .call: ["....#....", "...###...", "..#####..", "..#####..", "..#####..", ".#######.", "#########", "....#...."]
+        case .food: ["..#...#..", "...#...#.", "..#...#..", ".........", "#########", "#########", ".#######.", "..#####.."]
+        case .train: ["......##.", ".....##..", "....##...", "...#####.", "..#####..", "....##...", "...##....", "..##....."]
+        case .broom: ["#...#...#", ".#..#..#.", "...###...", "##.###.##", "...###...", ".#..#..#.", "#...#...#", "........."]
+        case .heal: ["...###...", "...###...", "...###...", "#########", "#########", "...###...", "...###...", "...###..."]
+        case .blanket: ["........", "##......", "###.....", "########", "########", "########", "##....##", "##....##"]
+        case .status: [".......##", ".......##", "....##.##", "....##.##", ".##.##.##", ".##.##.##", ".##.##.##", ".##.##.##"]
+        case .hand: ["...#.#...", ".#.#.#.#.", ".#.#.#.#.", ".#.#.#.#.", ".#######.", ".#######.", "..#####..", "..#####.."]
+        case .back: ["...#.....", "..##.....", ".######..", "#######..", ".######..", "..##..##.", "...#..##.", "...####.."]
+        case .meat: ["....####.", "...######", "...######", "...######", "...#####.", "..####...", "###......", ".##......"]
+        case .bean: ["......##.", ".....#...", "..####...", ".######..", "###.####.", "######.##", ".#######.", "...####.."]
+        case .berry: ["....#.##.", "....###..", "....#....", ".##.#.##.", "####.####", "####.####", ".##...##.", "........."]
+        case .wave: [".........", "..##.....", ".#..#....", "#....#..#", "......##.", ".........", "........."]
+        case .spike: ["....#....", "....#....", "...#.#...", "...#.#...", "..#...#..", "..#...#..", "##.....##"]
+        case .block: ["..#####..", "..#...#..", "..#...#..", "..#...#..", "..#...#..", "..#...#..", "###...###"]
         case .heart: [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]
-        case .heartEmpty: [".##.##.", "#..#..#", "#.....#", ".#...#.", "..#.#..", "...#..."]
-        case .poop: ["...#...", "..##...", "..###..", ".#####.", ".#####.", "#######"]
         case .sleep: ["#####....", "...#.....", "..#......", ".#...###.", "#####..#.", "......#..", ".....###."]
-        case .sick: ["#.#.#", ".###.", "#####", ".###.", "#.#.#"]
-        case .home: ["....#....", "...###...", "..#####..", ".#######.", "#########", ".##...##.", ".##.#.##.", ".##.#.##."]
         case .star: ["....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", ".###.###.", ".#.....#."]
+        case .home: ["....#....", "...###...", "..#####..", ".#######.", "#########", ".##...##.", ".##.#.##.", ".##.#.##."]
+        case .miss: ["#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"]
+        case .hidden: [".......", ".......", "..###..", "..###..", "..###..", ".......", "......."]
+        case .rise: ["...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.."]
+        case .next: ["...#...", "...##..", "######.", "#######", "######.", "...##..", "...#..."]
+        case .good: ["........#", ".......##", "......##.", "#....##..", "##..##...", ".####....", "..##....."]
+        case .eye: ["..#####..", ".#.....#.", "#..###..#", "#..###..#", "#..###..#", ".#.....#.", "..#####.."]
+        case .sun: [
+                "....#....",
+                ".#.....#.",
+                "...###...",
+                "..#####..",
+                "#.#####.#",
+                "..#####..",
+                "...###...",
+                ".#.....#.",
+                "....#....",
+            ]
+        case .face: [".#######.", "#.......#", "#.#...#.#", "#.#...#.#", "#.......#", "#.#...#.#", "#..###..#", ".#######."]
+        case .ladder: ["##...##", "#######", "##...##", "##...##", "#######", "##...##", "##...##", "#######", "##...##"]
+        case .alert: ["##", "##", "##", "##", "..", "##"]
+        case .leaf: [".....####", "...######", "..####.##", ".####.###", ".###.####", ".##.####.", ".#.####..", "#........"]
+        case .flame: ["...#.....", "...##....", "..####.#.", ".####.##.", ".########", "###..####", "###...###", ".##...##."]
+        case .cat: ["##.....##", "###...###", "#########", "##.###.##", "##.###.##", "#########", "####.####", ".#######."]
+        case .gear: [
+                "...###...",
+                ".#.###.#.",
+                ".#######.",
+                "###...###",
+                "###...###",
+                "###...###",
+                ".#######.",
+                ".#.###.#.",
+                "...###...",
+            ]
+        case .wing: ["#######..", ".#######.", "..#######", "#.#######", ".########", "..######.", "...####..", "....#...."]
+        case .drop: ["....#....", "...###...", "...###...", "..#####..", ".#######.", ".##.####.", ".##.####.", "..#####.."]
+        case .ghost: ["..#####..", ".#######.", ".#.###.#.", ".#.###.#.", ".#######.", ".#######.", ".#######.", ".#.#.#.#."]
+        case .seed: ["...###..#", "..#####.#", ".######.#", ".######.#", ".#####.#.", "#.##..#..", "#....##..", ".####...."]
         }
     }
 }
@@ -49,7 +156,7 @@ enum PixelIconKind {
 struct PixelIcon: View {
     let kind: PixelIconKind
     let dot: CGFloat
-    var color: Color = LcdTheme.ink
+    var color: Color = .white
 
     var body: some View {
         let rows = kind.rows
@@ -66,42 +173,40 @@ struct PixelIcon: View {
     }
 }
 
-struct HeartRow: View {
+/// 電波の 強さの ような 目もり（PULSAR の しるし）。空に ちかいと 赤い
+struct SignalBars: View {
     let count: Int
-    let dot: CGFloat
+    var total = VPetLimit.gauge
+    let unit: CGFloat
+    var color = Color(red: 0.62, green: 0.95, blue: 0.78)
 
     var body: some View {
-        HStack(spacing: dot * 1.5) {
-            ForEach(0 ..< VPetLimit.hearts, id: \.self) { index in
-                PixelIcon(kind: index < count ? .heart : .heartEmpty, dot: dot)
+        HStack(alignment: .bottom, spacing: unit * 0.7) {
+            ForEach(0 ..< total, id: \.self) { index in
+                Rectangle()
+                    .fill(index < count ? (count <= 1 ? Color(red: 1, green: 0.42, blue: 0.36) : color) : .white.opacity(0.22))
+                    .frame(width: unit * 1.7, height: unit * (2.4 + CGFloat(index) * 1.15))
             }
         }
     }
 }
 
-/// 着せかえの 色（本体・ふち・ボタン・さし色）
-struct ShellPalette {
-    let top: Color
-    let bottom: Color
-    let bezel: Color
-    let button: Color
+/// キーの 色（地・いる お世話の 時）
+struct KeyPalette {
+    let base: Color
     let mark: Color
 
-    static func forSkin(_ skin: LcdShellSkin) -> ShellPalette {
+    static func forSkin(_ skin: LcdShellSkin) -> KeyPalette {
         switch skin {
-        case .steelBlue: make(0x5B84A8, 0x33567A, 0x1C2C3E, 0xF2E6C8, 0x9FD8D0)
-        case .clearIce: make(0xCFE6EE, 0x9CC4D4, 0x4A7286, 0xFFFFFF, 0x3F7F98)
-        case .retroIvory: make(0xF1E8D4, 0xD8CAAC, 0x6B5B45, 0xB8694A, 0x9A8562)
-        case .crimson: make(0xB8433F, 0x7E2628, 0x3A1216, 0xF3D9B0, 0xF0A08A)
-        case .stealthBlack: make(0x3A3E48, 0x1E2128, 0x0C0D11, 0x8D93A3, 0x6FC3B4)
+        case .steelBlue: KeyPalette(base: rgb(0x16283C), mark: rgb(0xFFB454))
+        case .clearIce: KeyPalette(base: rgb(0x2C5C74), mark: rgb(0xFFC46A))
+        case .retroIvory: KeyPalette(base: rgb(0x4A3828), mark: rgb(0xF0A060))
+        case .crimson: KeyPalette(base: rgb(0x5E181C), mark: rgb(0xFFC04A))
+        case .stealthBlack: KeyPalette(base: rgb(0x0C0D11), mark: rgb(0x5CC8B4))
         }
     }
 
-    private static func make(_ top: Int, _ bottom: Int, _ bezel: Int, _ button: Int, _ mark: Int) -> ShellPalette {
-        ShellPalette(top: hex(top), bottom: hex(bottom), bezel: hex(bezel), button: hex(button), mark: hex(mark))
-    }
-
-    private static func hex(_ value: Int) -> Color {
+    private static func rgb(_ value: Int) -> Color {
         Color(
             red: Double((value >> 16) & 0xFF) / 255,
             green: Double((value >> 8) & 0xFF) / 255,
@@ -110,60 +215,29 @@ struct ShellPalette {
     }
 }
 
-/// 本体：なめらかな 面に、PULSAR の しるし（波が 1 つ はねる 線）を 1 本
-struct ShellBackground: View {
-    let palette: ShellPalette
+/// 景色の 上に うかぶ キー（絵だけ）。押すと すぐ そのことが おきる。いま いる お世話は 色が つく
+struct FloatingKey: View {
+    let key: VPetKey
+    let pet: VPet
+    let palette: KeyPalette
+    let dot: CGFloat
 
     var body: some View {
-        ZStack {
-            LinearGradient(colors: [palette.top, palette.bottom], startPoint: .top, endPoint: .bottom)
-            Canvas { ctx, size in
-                let base = size.height - 5
-                let mid = size.width * 0.5
-                var path = Path()
-                path.move(to: CGPoint(x: 18, y: base))
-                for (right, down) in [(-16.0, 0.0), (-10, -2.5), (-4, 2), (2, -4), (8, 1.5), (13, 0)] {
-                    path.addLine(to: CGPoint(x: mid + right, y: base + down))
-                }
-                path.addLine(to: CGPoint(x: size.width - 18, y: base))
-                ctx.stroke(path, with: .color(palette.mark.opacity(0.7)), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
-            }
-        }
-    }
-}
-
-/// 本体の ボタン（当たりは 見た目より 大きい）
-struct ShellButton: View {
-    let button: VPetButton
-    let label: String
-    let size: CGFloat
-    let palette: ShellPalette
-
-    var body: some View {
-        Button(intent: VPetButtonIntent(button)) {
-            Circle()
-                .fill(palette.button)
-                .overlay(Circle().strokeBorder(.black.opacity(0.35), lineWidth: 1))
-                .overlay(Circle().inset(by: 2.5).trim(from: 0.55, to: 0.8).stroke(.white.opacity(0.7), lineWidth: 1.5))
-                .overlay(
-                    Text(label)
-                        .font(.system(size: size * 0.42, weight: .black, design: .rounded))
-                        .foregroundStyle(.black.opacity(0.55))
-                )
-                .frame(width: size, height: size)
-                .background(Circle().fill(palette.bezel).padding(-2.5))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
+        let wanted = pet.isWanted(key)
+        // する ことが ない「おせわ」は うすく
+        let idle = key == .care && !wanted
+        Button(intent: VPetKeyIntent(key)) {
+            PixelIcon(
+                kind: PixelIconKind(key, pet: pet),
+                dot: dot,
+                color: wanted ? Color(red: 0.16, green: 0.10, blue: 0.08) : .white
+            )
+            .opacity(idle ? 0.5 : 1)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(wanted ? palette.mark : palette.base.opacity(0.62), in: RoundedRectangle(cornerRadius: 16))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(accessibility)
-    }
-
-    private var accessibility: String {
-        switch button {
-        case .select: "A えらぶ"
-        case .confirm: "B けってい"
-        case .cancel: "C もどる"
-        }
+        .accessibilityLabel(pet.title(of: key))
     }
 }

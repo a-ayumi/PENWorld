@@ -8,6 +8,8 @@ App Store Connect の「1.0 提出準備中」画面へそのまま貼り付け�
 
 以下の 4 枚をそのままドラッグ＆ドロップしてください（フォルダ: `PENWorld/ios/AppStoreAssets/screenshots/`）：
 
+> **1 と 2 は 前の デザインの 絵です。新しい ウィジェットを 実機で 撮りなおしてから 出してください。**
+
 1. `01_widget_color_island.png` — ホーム画面ウィジェット（カラー液晶＆Dynamic Island）
 2. `02_widget_mono_skin.png` — 着せ替え筐体＆クラシック単色ドット液晶モード
 3. `03_town_adventure.png` — 2.5Dドット絵の街づくり＆旅人（主人公）と歩く冒険画面
@@ -18,7 +20,7 @@ App Store Connect の「1.0 提出準備中」画面へそのまま貼り付け�
 ## 2. プロモーション用テキスト（170文字以内）
 
 ```text
-ホーム画面とDynamic Islandで相棒モンスターをお世話＆進化！アプリを開けば、相棒や仲間たちが暮らす2.5Dドット絵の街を歩いて育てられる携帯液晶ペット×街づくりRPG。
+ホーム画面とDynamic Islandで相棒モンスターをお世話＆進化！アプリを開けば、相棒や仲間たちが暮らす2.5Dドット絵の街を歩いて育てられる、ペット×街づくりRPG。
 ```
 
 ---
@@ -26,18 +28,20 @@ App Store Connect の「1.0 提出準備中」画面へそのまま貼り付け�
 ## 3. 概要 / 説明文（4000文字以内）
 
 ```text
-■ ホーム画面が「あの頃の携帯液晶ペット」になる
+■ ホーム画面に、ドットの生きものの「すみか」を
 PULSAR（PENWorld）は、iPhone のホーム画面ウィジェットと Dynamic Island で相棒モンスターを育てながら、アプリ内で 2.5D ドット絵の街を発展させる育成×街づくりゲームです。
 
 【ホーム画面ウィジェットでいつでもお世話】
-・ウィジェットだけで、たまごから寿命まで育つ液晶ペット。3つのボタンとアイコンで「ごはん」「でんき」「あそぶ」「くすり」「おそうじ」「しかる」
+・「ほしのたね」を選ぶと、もり・かざん・ねこ・きかい・とり・みず・おばけの7系統が、それぞれの景色の中で暮らします
+・ペットにさわるとなでる。キーは1回押すだけで、ごはん・とっくん・そうじ
 ・歩いたり表情を変えたりするドット絵アニメーション
-・お世話のしかたで進化先が変わる全9種のすがた＆5種類の本体カラー
+・食べたものと特訓、きずなで行き先が変わる全42種のオリジナルのすがた。性格も1匹ずつちがいます
+・5種類のキーの色
 ・大きく育った子は、アプリの箱庭へ引っ越して町のなかまに
-・カラー液晶と懐かしの単色モノクロ液晶をいつでも切替可能
+・画面はカラーとモノクロを切替可能
 
-【Dynamic Island に相棒が常駐】
-・ロック画面や他アプリ利用中も、Dynamic Island の上でドット絵モンスターがトコトコ歩きます
+【はしごをのぼって Dynamic Island へ】
+・ウィジェットのはしごを押すと、相棒が Dynamic Island の「屋根裏」へ。ロック画面や他アプリ利用中も様子が見え、呼ぶと下りてきます
 ・長押しでミニお世話コンソールを開き、すぐにアクション可能
 
 【アプリ内は 2.5D ドット絵の街づくり＆冒険】
@@ -76,5 +80,5 @@ PULSAR（PENWorld）は、iPhone のホーム画面ウィジェットと Dynamic
 ```text
 No login required. All game data is stored locally on device (App Group: group.com.daso.penworld).
 To test the interactive Home Screen Widget, add the "PULSAR" Medium Widget from the iOS Widget Gallery.
-Dynamic Island Live Activity starts automatically from the app or widget console.
+To start the Dynamic Island Live Activity: after the pet hatches (about 5 minutes) and while it is awake, tap the ladder in the widget, or use "はしご：のぼる" in the app's top-right menu. Tap it again to end the Live Activity.
 ```

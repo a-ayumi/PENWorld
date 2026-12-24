@@ -4,7 +4,7 @@ public enum VPetAlertKind: String, Sendable {
     case hungry
     case bored
     case sick
-    case light
+    case wish
     case dirty
     case evolved
     case gone
@@ -12,10 +12,10 @@ public enum VPetAlertKind: String, Sendable {
     public var body: String {
         switch self {
         case .hungry: "おなかが ぺこぺこ。ごはんを あげよう"
-        case .bored: "たいくつ しているよ。あそんで あげよう"
-        case .sick: "ぐあいが わるいみたい。くすりを あげよう"
-        case .light: "ねむったよ。でんきを けして あげよう"
-        case .dirty: "おへやが よごれて いるよ。おそうじ しよう"
+        case .bored: "しょんぼり しているよ。なでて あげよう"
+        case .sick: "ぐあいが わるいみたい。てあてを して あげよう"
+        case .wish: "なにか ほしそうに して いるよ"
+        case .dirty: "へやが ノイズだらけ。そうじ しよう"
         case .evolved: "すがたが かわった！ 見に いこう"
         case .gone: "おほしさまに なりました"
         }
@@ -33,17 +33,20 @@ public extension VPet {
     func timeline(from now: Date, hours: Int = 8, limit: Int = 40, timeZone: TimeZone = .current) -> [(date: Date, pet: VPet)] {
         var pet = advanced(to: now, timeZone: timeZone)
         var out = [(date: now, pet: pet)]
-        // 一言と 水の 演出が 消える ところ
-        for offset in [0.6, 1.2, 1.8, 2.4] where pet.flushFrame(at: now) != nil {
-            out.append((now.addingTimeInterval(offset), pet))
+        // お世話の あとの 動きの コマ・一言が 消える ところ・とっくんの 見本が かくれる ところ
+        let beats = pet.act.map { act in (1 ... act.frames.count).map { Double($0) * VPetAct.beat } } ?? []
+        let shown = pet.game.map { [$0.shownAt.timeIntervalSince(pet.actAt) + VPetGame.look + 0.05] } ?? []
+        for offset in (beats + [4.05] + shown).sorted() {
+            let date = pet.actAt.addingTimeInterval(offset)
+            if date.timeIntervalSince(out[out.count - 1].date) > 0.2, date.timeIntervalSince(now) < 5 { out.append((date, pet)) }
         }
-        if pet.activeNote(at: now) != nil { out.append((now.addingTimeInterval(4), pet)) }
         var last = pet.look
         var lastAt = now
+        let busy = out[out.count - 1].date
         for minute in 1 ... (hours * 60) where out.count < limit {
             let date = now.addingTimeInterval(Double(minute) * 60)
             pet.advance(to: date, timeZone: timeZone)
-            guard pet.look != last || date.timeIntervalSince(lastAt) >= 1800 else { continue }
+            guard date > busy, pet.look != last || date.timeIntervalSince(lastAt) >= 1800 else { continue }
             out.append((date, pet))
             last = pet.look
             lastAt = date
@@ -72,20 +75,20 @@ public extension VPet {
     private func changes(since old: VPet) -> [VPetAlertKind] {
         if phase == .gone { return [.gone] }
         var out: [VPetAlertKind] = []
-        if stage != old.stage { out.append(.evolved) }
+        if form != old.form { out.append(.evolved) }
         if sick, !old.sick { out.append(.sick) }
-        if asleep, !old.asleep, !lightOff { out.append(.light) }
+        if wish != nil, old.wish == nil { out.append(.wish) }
         if hunger == 0, old.hunger > 0 { out.append(.hungry) }
         if mood == 0, old.mood > 0 { out.append(.bored) }
-        if poop >= 3, old.poop < 3 { out.append(.dirty) }
+        if noise >= 3, old.noise < 3 { out.append(.dirty) }
         return out
     }
 
     private var look: [Int] {
         [
-            phase == .alive ? 1 : 0, PulsarEvolutionStage.allCases.firstIndex(of: stage) ?? 0, hunger, mood, poop,
-            sick ? 1 : 0, asleep ? 1 : 0, lightOff ? 1 : 0, tantrum ? 1 : 0, justEvolved ? 1 : 0,
-            screen == .home ? 0 : 1, cursor?.rawValue ?? -1,
+            phase == .alive ? 1 : 0, form?.index ?? -1, hunger, mood, noise,
+            sick ? 1 : 0, asleep ? 1 : 0, tucked ? 1 : 0, wish == nil ? 0 : 1, justEvolved ? 1 : 0,
+            screen == .home ? 0 : 1, isUp ? 1 : 0,
         ]
     }
 }

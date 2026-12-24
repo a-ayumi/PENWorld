@@ -29,24 +29,8 @@ targets:
       - path: App/Sources
       - path: App/Resources/Assets.xcassets
       - path: App/Resources/PrivacyInfo.xcprivacy
-      - path: App/Resources/monster_idle.png
-      - path: App/Resources/monster_walk.png
-      - path: App/Resources/evo_egg_idle.png
-      - path: App/Resources/evo_egg_walk.png
-      - path: App/Resources/evo_baby_idle.png
-      - path: App/Resources/evo_baby_walk.png
-      - path: App/Resources/evo_power_idle.png
-      - path: App/Resources/evo_power_walk.png
-      - path: App/Resources/evo_guard_idle.png
-      - path: App/Resources/evo_guard_walk.png
-      - path: App/Resources/sp_wolf_idle.png
-      - path: App/Resources/sp_wolf_walk.png
-      - path: App/Resources/sp_knight_idle.png
-      - path: App/Resources/sp_knight_walk.png
-      - path: App/Resources/sp_dragon_idle.png
-      - path: App/Resources/sp_dragon_walk.png
-      - path: App/Resources/sp_ghost_idle.png
-      - path: App/Resources/sp_ghost_walk.png
+      # ウィジェットと 同じ ペットの 絵（tools/widget/build.py）
+      - path: WidgetExtension/Resources/Art
       - path: App/Resources/WebDist
         type: folder
     entitlements:
@@ -108,60 +92,8 @@ targets:
     sources:
       - path: WidgetExtension/Sources
       - path: WidgetExtension/Resources/PrivacyInfo.xcprivacy
-      - path: WidgetExtension/Resources/monster_idle.png
-      - path: WidgetExtension/Resources/monster_walk.png
-      - path: WidgetExtension/Resources/evo_egg_idle.png
-      - path: WidgetExtension/Resources/evo_egg_walk.png
-      - path: WidgetExtension/Resources/evo_baby_idle.png
-      - path: WidgetExtension/Resources/evo_baby_walk.png
-      - path: WidgetExtension/Resources/evo_power_idle.png
-      - path: WidgetExtension/Resources/evo_power_walk.png
-      - path: WidgetExtension/Resources/evo_guard_idle.png
-      - path: WidgetExtension/Resources/evo_guard_walk.png
-      - path: WidgetExtension/Resources/sp_wolf_idle.png
-      - path: WidgetExtension/Resources/sp_wolf_walk.png
-      - path: WidgetExtension/Resources/sp_knight_idle.png
-      - path: WidgetExtension/Resources/sp_knight_walk.png
-      - path: WidgetExtension/Resources/sp_dragon_idle.png
-      - path: WidgetExtension/Resources/sp_dragon_walk.png
-      - path: WidgetExtension/Resources/sp_ghost_idle.png
-      - path: WidgetExtension/Resources/sp_ghost_walk.png
-      - path: WidgetExtension/Resources/PulsarWalkEgg.ttf
-      - path: WidgetExtension/Resources/PulsarWalkBaby.ttf
-      - path: WidgetExtension/Resources/PulsarWalkRookie.ttf
-      - path: WidgetExtension/Resources/PulsarWalkPower.ttf
-      - path: WidgetExtension/Resources/PulsarWalkGuard.ttf
-      - path: WidgetExtension/Resources/PulsarWalkWolf.ttf
-      - path: WidgetExtension/Resources/PulsarWalkKnight.ttf
-      - path: WidgetExtension/Resources/PulsarWalkDragon.ttf
-      - path: WidgetExtension/Resources/PulsarWalkGhost.ttf
-      - path: WidgetExtension/Resources/PulsarMonoEgg.ttf
-      - path: WidgetExtension/Resources/PulsarMonoBaby.ttf
-      - path: WidgetExtension/Resources/PulsarMonoRookie.ttf
-      - path: WidgetExtension/Resources/PulsarMonoPower.ttf
-      - path: WidgetExtension/Resources/PulsarMonoGuard.ttf
-      - path: WidgetExtension/Resources/PulsarMonoWolf.ttf
-      - path: WidgetExtension/Resources/PulsarMonoKnight.ttf
-      - path: WidgetExtension/Resources/PulsarMonoDragon.ttf
-      - path: WidgetExtension/Resources/PulsarMonoGhost.ttf
-      - path: WidgetExtension/Resources/PulsarIslandLEgg.ttf
-      - path: WidgetExtension/Resources/PulsarIslandLBaby.ttf
-      - path: WidgetExtension/Resources/PulsarIslandLRookie.ttf
-      - path: WidgetExtension/Resources/PulsarIslandLPower.ttf
-      - path: WidgetExtension/Resources/PulsarIslandLGuard.ttf
-      - path: WidgetExtension/Resources/PulsarIslandLWolf.ttf
-      - path: WidgetExtension/Resources/PulsarIslandLKnight.ttf
-      - path: WidgetExtension/Resources/PulsarIslandLDragon.ttf
-      - path: WidgetExtension/Resources/PulsarIslandLGhost.ttf
-      - path: WidgetExtension/Resources/PulsarIslandREgg.ttf
-      - path: WidgetExtension/Resources/PulsarIslandRBaby.ttf
-      - path: WidgetExtension/Resources/PulsarIslandRRookie.ttf
-      - path: WidgetExtension/Resources/PulsarIslandRPower.ttf
-      - path: WidgetExtension/Resources/PulsarIslandRGuard.ttf
-      - path: WidgetExtension/Resources/PulsarIslandRWolf.ttf
-      - path: WidgetExtension/Resources/PulsarIslandRKnight.ttf
-      - path: WidgetExtension/Resources/PulsarIslandRDragon.ttf
-      - path: WidgetExtension/Resources/PulsarIslandRGhost.ttf
+      - path: WidgetExtension/Resources/Art
+      - path: WidgetExtension/Resources/Fonts
     entitlements:
       path: WidgetExtension/Entitlements/PENWorldWidgetExtension.entitlements
       properties:
@@ -174,43 +106,99 @@ targets:
         CFBundleShortVersionString: "1.0.0"
         CFBundleVersion: "3"
         ITSAppUsesNonExemptEncryption: false
+        # tools/widget/build.py の フォント ぜんぶ
         UIAppFonts:
-          - PulsarWalkEgg.ttf
-          - PulsarWalkBaby.ttf
-          - PulsarWalkRookie.ttf
-          - PulsarWalkPower.ttf
-          - PulsarWalkGuard.ttf
-          - PulsarWalkWolf.ttf
-          - PulsarWalkKnight.ttf
-          - PulsarWalkDragon.ttf
-          - PulsarWalkGhost.ttf
-          - PulsarMonoEgg.ttf
-          - PulsarMonoBaby.ttf
-          - PulsarMonoRookie.ttf
-          - PulsarMonoPower.ttf
-          - PulsarMonoGuard.ttf
-          - PulsarMonoWolf.ttf
-          - PulsarMonoKnight.ttf
-          - PulsarMonoDragon.ttf
-          - PulsarMonoGhost.ttf
-          - PulsarIslandLEgg.ttf
-          - PulsarIslandLBaby.ttf
-          - PulsarIslandLRookie.ttf
-          - PulsarIslandLPower.ttf
-          - PulsarIslandLGuard.ttf
-          - PulsarIslandLWolf.ttf
-          - PulsarIslandLKnight.ttf
-          - PulsarIslandLDragon.ttf
-          - PulsarIslandLGhost.ttf
-          - PulsarIslandREgg.ttf
-          - PulsarIslandRBaby.ttf
-          - PulsarIslandRRookie.ttf
-          - PulsarIslandRPower.ttf
-          - PulsarIslandRGuard.ttf
-          - PulsarIslandRWolf.ttf
-          - PulsarIslandRKnight.ttf
-          - PulsarIslandRDragon.ttf
-          - PulsarIslandRGhost.ttf
+          - PulsarCareAwatama.ttf
+          - PulsarCareChouchinbi.ttf
+          - PulsarCareChunta.ttf
+          - PulsarCareDaikarakuri.ttf
+          - PulsarCareDenkyu.ttf
+          - PulsarCareDokango.ttf
+          - PulsarCareDorokabe.ttf
+          - PulsarCareFuguru.ttf
+          - PulsarCareFukuroo.ttf
+          - PulsarCareHanmaro.ttf
+          - PulsarCareHappara.ttf
+          - PulsarCareHasamiza.ttf
+          - PulsarCareHayataka.ttf
+          - PulsarCareHinohitsuji.ttf
+          - PulsarCareHinokoro.ttf
+          - PulsarCareHinomijika.ttf
+          - PulsarCareIwayoro.ttf
+          - PulsarCareKasabon.ttf
+          - PulsarCareKawaraneko.ttf
+          - PulsarCareKedama.ttf
+          - PulsarCareKinkoro.ttf
+          - PulsarCareKonomi.ttf
+          - PulsarCareMakigai.ttf
+          - PulsarCareMaruhina.ttf
+          - PulsarCareMarutaguma.ttf
+          - PulsarCareMoguma.ttf
+          - PulsarCareMorinushi.ttf
+          - PulsarCareNejikko.ttf
+          - PulsarCareOnagahime.ttf
+          - PulsarCareOnigoro.ttf
+          - PulsarCareOrugon.ttf
+          - PulsarCarePowan.ttf
+          - PulsarCareSoraootori.ttf
+          - PulsarCareSuzuko.ttf
+          - PulsarCareToudaikujira.ttf
+          - PulsarCareTourojishi.ttf
+          - PulsarCareTsukikurage.ttf
+          - PulsarCareTsumemaru.ttf
+          - PulsarCareYakou.ttf
+          - PulsarCareYanegami.ttf
+          - PulsarCareYomineko.ttf
+          - PulsarCareYougan.ttf
+          - PulsarSeedBird.ttf
+          - PulsarSeedCat.ttf
+          - PulsarSeedForest.ttf
+          - PulsarSeedMachine.ttf
+          - PulsarSeedMonster.ttf
+          - PulsarSeedVolcano.ttf
+          - PulsarSeedWater.ttf
+          - PulsarWalkAwatama.ttf
+          - PulsarWalkChouchinbi.ttf
+          - PulsarWalkChunta.ttf
+          - PulsarWalkDaikarakuri.ttf
+          - PulsarWalkDenkyu.ttf
+          - PulsarWalkDokango.ttf
+          - PulsarWalkDorokabe.ttf
+          - PulsarWalkFuguru.ttf
+          - PulsarWalkFukuroo.ttf
+          - PulsarWalkHanmaro.ttf
+          - PulsarWalkHappara.ttf
+          - PulsarWalkHasamiza.ttf
+          - PulsarWalkHayataka.ttf
+          - PulsarWalkHinohitsuji.ttf
+          - PulsarWalkHinokoro.ttf
+          - PulsarWalkHinomijika.ttf
+          - PulsarWalkIwayoro.ttf
+          - PulsarWalkKasabon.ttf
+          - PulsarWalkKawaraneko.ttf
+          - PulsarWalkKedama.ttf
+          - PulsarWalkKinkoro.ttf
+          - PulsarWalkKonomi.ttf
+          - PulsarWalkMakigai.ttf
+          - PulsarWalkMaruhina.ttf
+          - PulsarWalkMarutaguma.ttf
+          - PulsarWalkMoguma.ttf
+          - PulsarWalkMorinushi.ttf
+          - PulsarWalkNejikko.ttf
+          - PulsarWalkOnagahime.ttf
+          - PulsarWalkOnigoro.ttf
+          - PulsarWalkOrugon.ttf
+          - PulsarWalkPowan.ttf
+          - PulsarWalkSoraootori.ttf
+          - PulsarWalkSuzuko.ttf
+          - PulsarWalkToudaikujira.ttf
+          - PulsarWalkTourojishi.ttf
+          - PulsarWalkTsukikurage.ttf
+          - PulsarWalkTsumemaru.ttf
+          - PulsarWalkYakou.ttf
+          - PulsarWalkYanegami.ttf
+          - PulsarWalkYomineko.ttf
+          - PulsarWalkYougan.ttf
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
@@ -235,6 +223,7 @@ targets:
         excludes:
           - PulsarWidgetBundle.swift
           - PulsarLiveActivityWidget.swift
+      - path: WidgetExtension/Resources/Fonts
     dependencies:
       - target: PENWorld
       - package: PENWorldCore
