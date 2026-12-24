@@ -13,6 +13,7 @@ VITE_NO_SW=1 npx vite build --outDir /tmp/pulsar-dist
 | `movers.cjs` | `node tools/test/movers.cjs /tmp/pulsar-dist out/` | iOS の ウィジェットからの ひっこし（アプリ役は にせもの）：来る・セーブ・2 回 来ない・満員・こわれた 値 |
 | `reach.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/reach.js` | ステージごとに 歩いて行ける割合・**平らなのに行けない升目 `flatCut`（0 にする）**・たからばこに行けるか |
 | `sprites.cjs` | `node tools/test/sprites.cjs /tmp/pulsar-dist out.png` | 全種族のドット絵（1 コマ目）の一覧。キャラの絵を直した時の見比べに |
+| `shapes.cjs` | `node tools/test/shapes.cjs /tmp/pulsar-dist out/ wide 390x844` | 本体の かたち 5 つの 絵と、つまみ・キーが 押せるか |
 | `capture.cjs` | `node tools/test/capture.cjs /tmp/pulsar-dist ./out 名前 "?look=ps1" 1 0 20 sun` | 乱数を固定した同じ村を作り、液晶の絵（960×960）を PNG に。引数は ズーム・夜(0/1)・早送り秒・天気・ステージ番号・撮る直前に走らせる JS（`P` と `w` が使える。えんしゅつを 起こして撮る時に）|
 
 - 描画は SwiftShader（遅い）。早送りは `w.render` / `w.drawHud` を空にすると速い。

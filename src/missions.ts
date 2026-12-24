@@ -232,11 +232,11 @@ export class MissionBook {
   }
 
   /** 実績を調べる（取ったものを返す） */
-  checkBadges(stats: Stats, g: Gauges): BookEvent[] {
+  checkBadges(stats: Stats, g: Gauges, day = this.day): BookEvent[] {
     const ev: BookEvent[] = []
     for (const a of ACHIEVEMENTS) {
       if (this.badges[a.id] || !a.test(stats, g)) continue
-      this.badges[a.id] = this.day || '-'
+      this.badges[a.id] = day || '-'
       ev.push({ type: 'badge', id: a.id, name: a.name, coins: a.coins })
     }
     return ev

@@ -13,10 +13,10 @@ import { HALF, SIZE, STAGES } from '../stages'
 import { EAT_KEYS, EVENT_IDS, SECRET_EVENTS, SECRET_FORMS, hintLines, hintMask, isSecretId, secretById, secretForm, type EventCtx, type EventFx, type SecretCtx, type SecretEvent } from '../secrets'
 import { STRUCTS, type StructKind } from '../structures'
 import { SHOP } from '../shop'
-import { ACHIEVEMENTS, ALL_CLEAR_BONUS, DIFF_NAME, SEASONS, SEASON_INFO, STAT_KEY, missionText, seasonNow, type BookEvent, type Gauges, type Season } from '../../missions'
+import { ACHIEVEMENTS, ALL_CLEAR_BONUS, DIFF_NAME, SEASONS, SEASON_INFO, STAT_KEY, dateKey, missionText, seasonNow, type BookEvent, type Gauges, type Season } from '../../missions'
 import { BOSS_CHAPTER, bossReady, roadStep, roadView, type Chapter, type RoadState } from '../../roadmap'
 import type { World } from '../World'
-import { Creature, ResKind, Struct, Army, Weather, FoodKind, LIFESPAN, SparSide, isSpecies, num, syncSeasonShop, SEASON_WEATHER, MAX_RES, WEATHER_MSG, WEATHER_W, WX, WX_TINT, EMBER_SUN, TMP, BOW_LEN, BOSSES } from '../World'
+import { EXTRAS, Creature, ResKind, Struct, Army, Weather, FoodKind, LIFESPAN, SparSide, isSpecies, num, syncSeasonShop, SEASON_WEATHER, MAX_RES, WEATHER_MSG, WEATHER_W, WX, WX_TINT, EMBER_SUN, TMP, BOW_LEN, BOSSES } from '../World'
 
 export function makeAmbient(this: World) {
   for (const a of this.ambient) {
@@ -437,7 +437,8 @@ export function updateMissions(this: World, dt: number) {
   }
   if (!this.counters[`seen_${season}`]) this.counters[`seen_${season}`] = 1
   const g = this.gauges()
-  const evs = [...this.book.tick(now, this.counters, g), ...this.book.checkBadges(this.counters, g)]
+  // おねがい（日替わり）は 外した あそび（EXTRAS）：判定も ごほうびも しない。バッジは のこす
+  const evs = [...(EXTRAS ? this.book.tick(now, this.counters, g) : []), ...this.book.checkBadges(this.counters, g, dateKey(now))]
   if (!evs.length) return
   for (const e of evs) this.handleBookEvent(e)
   // ごほうびはミッションの「ためる」に数えない

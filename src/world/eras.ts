@@ -141,12 +141,12 @@ class Kit {
     for (let yy = y - h / 2 + 0.1; yy < y + h / 2 - 0.05; yy += 0.26) for (const sx of [-1, 1]) this.box(0.1, 0.12, 0.1, lt, x + sx * (w / 2 - 0.03), yy, z + d / 2 - 0.03)
   }
   /** まるい塔の 石：表に ずれた 石 */
-  roundStones(R: number, y0: number, y1: number, c: string, n = 16) {
+  roundStones(R: number, y0: number, y1: number, c: string, n = 16, cx = 0) {
     const lt = mix(c, '#ffffff', 0.2)
     const dk = mix(c, '#20222a', 0.26)
     for (let i = 0; i < n; i++) {
       const a = this.r() * Math.PI * 2
-      const o = this.box(0.16 + this.r() * 0.1, 0.09, 0.03, i % 2 ? lt : dk, Math.cos(a) * R, y0 + this.r() * (y1 - y0), Math.sin(a) * R)
+      const o = this.box(0.16 + this.r() * 0.1, 0.09, 0.03, i % 2 ? lt : dk, cx + Math.cos(a) * R, y0 + this.r() * (y1 - y0), Math.sin(a) * R)
       o.rotation.y = -a + Math.PI / 2
     }
   }
@@ -1243,7 +1243,7 @@ export function eraGate(era: Era, ctx: EraCtx, wear: Wear, w: number, seed: numb
     } else {
       const hh = k.ruin && sx > 0 ? H * 0.5 : H
       k.cyl(0.42, 0.48, hh, 10, c, x, hh / 2, 0)
-      k.roundStones(0.46, 0.2, hh, c, 10)
+      k.roundStones(0.46, 0.2, hh, c, 10, x)
       if (!(k.ruin && sx > 0)) {
         k.crenel(0.46, hh + 0.12, c, 8, x, 0)
         if (era === 6) k.spire(0.5, 0.9, 10, '#3f6fc8', hh + 0.02, 4, 0, x, 0)

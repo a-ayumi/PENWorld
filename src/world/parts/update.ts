@@ -198,7 +198,7 @@ export function update(this: World, dt: number) {
       this.paths.decay()
     }
     const obs = this.obstacles()
-    this.paths.rebuild(this.scene, this.stage.heightAt, (x, z) => obs.some((o) => Math.hypot(o.x - x, o.z - z) < o.r * 0.9))
+    this.paths.rebuild(this.scene, this.stage.heightAt, (x, z) => (!!this.stage.street && this.stage.street.sd(x, z) < 0.2) || obs.some((o) => Math.hypot(o.x - x, o.z - z) < o.r * 0.9))
   }
   this.tryBreed(dt)
   this.updateChats(dt)
@@ -1594,6 +1594,13 @@ export function updateLightPools(this: World, dt: number) {
       l.userData.on = s ? s.k : 0
       if (s) l.position.set(s.x, s.y, s.z)
     })
+  }
+  // 街灯の 足もとの あかり（点の 光が とどかない 遠くの 街灯も 明るく 見える）
+  const halo = this.decor?.userData.halo as THREE.Mesh | undefined
+  if (halo) {
+    halo.visible = want > 0.05
+    ;(halo.material as THREE.MeshBasicMaterial).opacity = want * 0.75
+    ;(halo.userData.lamp as THREE.MeshBasicMaterial).color.setRGB(0.9 + want * 2.2, 0.68 + want * 1.3, 0.3 + want * 0.5)
   }
   // ゆらめき（たき火ほどでは ない）
   this.pools.forEach((l, i) => {

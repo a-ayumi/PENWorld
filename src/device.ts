@@ -2,7 +2,9 @@ import * as THREE from 'three'
 
 /**
  * 本体の 3D モデル（オリジナルデザイン「PULSAR」）。
- * 縦長カプセル型のシェル + クリーム色のフェイスプレート + 液晶 + 3 ボタン + ストラップリング。
+ * どの かたちも「中に 小さな 世界が 入っている 入れもの」：ランタン・おうち・びん・ラジオ・たんさくき。
+ * 実在の 携帯ペットに 似せない：たまご形・丸い 3 つ ならびの ボタン・キーホルダーの 輪は つかわない。
+ * 操作は 大きさも 形も ちがう 3 つ：回す つまみ（えらぶ）・横長の キー（きめる）・小さな キー（もどる）
  */
 export interface Device {
   group: THREE.Group
@@ -120,21 +122,31 @@ function roundedRect(w: number, h: number, r: number) {
   return s
 }
 
-/** 本体のかたち（かわいい系・きかい系・まる） */
-export type ShapeId = 'egg' | 'bear' | 'flower' | 'robo' | 'mecha'
+/** 本体のかたち */
+export type ShapeId = 'lantern' | 'home' | 'jar' | 'radio' | 'scope'
 export const SHAPES: Record<ShapeId, { name: string; kind: string }> = {
-  egg: { name: 'たまご', kind: 'まる' },
-  bear: { name: 'くま', kind: 'かわいい' },
-  flower: { name: 'おはな', kind: 'かわいい' },
-  robo: { name: 'ロボ', kind: 'きかい' },
-  mecha: { name: 'メカ', kind: 'きかい' },
+  lantern: { name: 'ランタン', kind: 'あかり' },
+  home: { name: 'おうち', kind: 'かわいい' },
+  jar: { name: 'びん', kind: 'かわいい' },
+  radio: { name: 'ラジオ', kind: 'きかい' },
+  scope: { name: 'たんさくき', kind: 'きかい' },
+}
+/** 前の かたちを えらんでいた 人は、いちばん 近い 新しい かたちに */
+const OLD_SHAPES: Record<string, ShapeId> = { egg: 'lantern', bear: 'home', flower: 'jar', robo: 'radio', mecha: 'scope' }
+export function shapeOf(v: string | null): ShapeId {
+  if (v && Object.hasOwn(SHAPES, v)) return v as ShapeId
+  return v && Object.hasOwn(OLD_SHAPES, v) ? OLD_SHAPES[v] : 'lantern'
 }
 
-/** フェイスプレートに印刷する文字・マーク */
+/** 操作の ならび（x と 文字） */
+const KEYS = [['A', -0.68, 'えらぶ'], ['B', 0.02, 'きめる'], ['C', 0.72, 'もどる']] as const
+const KEY_Y = -0.56
+
+/** フェイスプレートに印刷する文字 */
 const SUBTITLE: Record<ShapeId, string> = {
-  egg: 'POCKET LIFE MONITOR', bear: 'LITTLE FRIEND', flower: 'FLOWER PET DAYS', robo: 'UNIT 01  LIFE LINK', mecha: 'TACTICAL LIFE UNIT',
+  lantern: 'A LITTLE WORLD INSIDE', home: 'LITTLE TOWN HOUSE', jar: 'WORLD IN A BOTTLE', radio: 'WORLD RECEIVER', scope: 'FIELD SCOPE',
 }
-function printTexture(ink = '#3b3a36', shape: ShapeId = 'egg') {
+function printTexture(ink = '#3b3a36', shape: ShapeId = 'lantern') {
   const c = document.createElement('canvas')
   c.width = 1024
   c.height = 512
@@ -143,35 +155,30 @@ function printTexture(ink = '#3b3a36', shape: ShapeId = 'egg') {
   g.fillStyle = ink
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  // ボタン下のラベル（中央の B ボタンは弧のぶん下にあるので文字も下げる）
-  g.font = '700 44px system-ui, sans-serif'
-  ;['A', 'B', 'C'].forEach((t, i) => g.fillText(t, 512 + (i - 1) * 282, i === 1 ? 286 : 256))
-  // ロゴ
-  g.font = shape === 'mecha' || shape === 'robo' ? '900 92px "Arial Black", Impact, system-ui, sans-serif' : '900 92px "Arial Black", system-ui, sans-serif'
-  g.letterSpacing = shape === 'bear' || shape === 'flower' ? '10px' : '18px'
-  g.fillText('PULSAR', 520, 382)
-  g.letterSpacing = '6px'
-  g.font = '600 30px system-ui, sans-serif'
+  g.font = '700 38px system-ui, sans-serif'
+  for (const [, x, label] of KEYS) g.fillText(label, 512 + (x / 1.9) * 1024, 238)
+  // ロゴ：左よせの 小さな 文字と、星の 輪（星は ゆっくり 光る ランプ）
+  g.font = '900 72px "Arial Black", system-ui, sans-serif'
+  g.textAlign = 'left'
+  g.letterSpacing = '10px'
+  g.fillText('PULSAR', 190, 362)
+  g.letterSpacing = '4px'
+  g.font = '600 27px system-ui, sans-serif'
   g.globalAlpha = 0.7
-  g.fillText(SUBTITLE[shape], 516, 450)
-  if (shape === 'bear' || shape === 'flower') {
-    // かわいい系：ロゴの左右に小さなハート
-    g.globalAlpha = 0.85
-    for (const x of [90, 940]) {
-      g.beginPath()
-      g.moveTo(x, 372)
-      g.bezierCurveTo(x - 46, 330, x - 22, 296, x, 322)
-      g.bezierCurveTo(x + 22, 296, x + 46, 330, x, 372)
-      g.fill()
-    }
-  }
+  g.fillText(SUBTITLE[shape], 194, 424)
+  g.globalAlpha = 1
+  g.lineWidth = 7
+  g.strokeStyle = ink
+  g.beginPath()
+  g.ellipse(112, 380, 58, 18, -0.4, 0, Math.PI * 2)
+  g.stroke()
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 8
   return tex
 }
 
-/** かどを斜めに落とした八角形（メカ用） */
+/** かどを斜めに落とした八角形（たんさくき用） */
 function chamferRect(w: number, h: number, c: number) {
   const s = new THREE.Shape()
   const x = -w / 2
@@ -188,61 +195,43 @@ function chamferRect(w: number, h: number, c: number) {
   return s
 }
 
-/** ふちが花びらのようにふくらむ形（おはな用） */
-function scallop(rx: number, ry: number, petals: number, amp: number) {
+/** やねの ある 家の 形 */
+function houseShape(w: number, h: number, roof: number) {
   const s = new THREE.Shape()
-  const N = 220
-  for (let i = 0; i <= N; i++) {
-    const t = (i / N) * Math.PI * 2
-    // 角を少し丸い四角に寄せる（スーパー楕円）+ 花びら
-    const ex = 2 / 2.6
-    const cx = Math.sign(Math.cos(t)) * Math.abs(Math.cos(t)) ** ex
-    const cy = Math.sign(Math.sin(t)) * Math.abs(Math.sin(t)) ** ex
-    const k = 1 + amp * Math.cos(petals * t)
-    const x = rx * cx * k
-    const y = ry * cy * k
-    if (i === 0) s.moveTo(x, y)
-    else s.lineTo(x, y)
-  }
+  s.moveTo(-w / 2, -h / 2)
+  s.lineTo(w / 2, -h / 2)
+  s.lineTo(w / 2, h / 2)
+  s.lineTo(0, h / 2 + roof)
+  s.lineTo(-w / 2, h / 2)
   s.closePath()
   return s
 }
 
-function heartShape(sz: number) {
-  const s = new THREE.Shape()
-  s.moveTo(0, -sz)
-  s.bezierCurveTo(-sz * 1.5, -sz * 0.1, -sz * 0.9, sz * 0.9, 0, sz * 0.35)
-  s.bezierCurveTo(sz * 0.9, sz * 0.9, sz * 1.5, -sz * 0.1, 0, -sz)
-  return s
-}
-
-interface ShapeSpec { BW: number; BH: number; BEV: number; bevelSize: number; shell: THREE.Shape; plate: THREE.Shape; plateR: number }
+interface ShapeSpec { BW: number; BH: number; BEV: number; bevelSize: number; depth: number; shell: THREE.Shape; plate: THREE.Shape }
 function shapeSpec(shape: ShapeId): ShapeSpec {
   switch (shape) {
-    case 'bear':
-      return { BW: 2.62, BH: 3.05, BEV: 0.22, bevelSize: 0.18, shell: roundedRect(2.62, 3.05, 1.2), plate: roundedRect(2.14, 2.72, 0.95), plateR: 0.95 }
-    case 'flower':
-      return { BW: 2.64, BH: 3.32, BEV: 0.2, bevelSize: 0.14, shell: scallop(1.32, 1.66, 10, 0.03), plate: roundedRect(2.0, 2.72, 0.95), plateR: 0.95 }
-    case 'robo':
-      return { BW: 2.5, BH: 3.1, BEV: 0.1, bevelSize: 0.08, shell: roundedRect(2.5, 3.1, 0.34), plate: roundedRect(2.14, 2.76, 0.16), plateR: 0.16 }
-    case 'mecha':
-      return { BW: 2.72, BH: 3.2, BEV: 0.12, bevelSize: 0.08, shell: chamferRect(2.72, 3.2, 0.62), plate: chamferRect(2.22, 2.78, 0.42), plateR: 0.2 }
+    case 'home':
+      return { BW: 2.5, BH: 3.0, BEV: 0.08, bevelSize: 0.06, depth: 0.9, shell: houseShape(2.5, 3.0, 0.95), plate: roundedRect(2.2, 2.74, 0.08) }
+    case 'jar':
+      return { BW: 2.5, BH: 2.95, BEV: 0.24, bevelSize: 0.14, depth: 0.6, shell: roundedRect(2.5, 2.95, 0.42), plate: roundedRect(2.18, 2.72, 0.26) }
+    case 'radio':
+      return { BW: 2.6, BH: 3.0, BEV: 0.1, bevelSize: 0.08, depth: 0.75, shell: roundedRect(2.6, 3.0, 0.2), plate: roundedRect(2.24, 2.76, 0.1) }
+    case 'scope':
+      return { BW: 2.72, BH: 3.1, BEV: 0.12, bevelSize: 0.08, depth: 0.6, shell: chamferRect(2.72, 3.1, 0.5), plate: chamferRect(2.24, 2.76, 0.28) }
     default:
-      return { BW: 2.5, BH: 3.2, BEV: 0.2, bevelSize: 0.16, shell: roundedRect(2.5, 3.2, 1.05), plate: roundedRect(2.08, 2.78, 0.82), plateR: 0.82 }
+      return { BW: 2.36, BH: 2.95, BEV: 0.1, bevelSize: 0.07, depth: 0.9, shell: chamferRect(2.36, 2.95, 0.18), plate: roundedRect(2.18, 2.76, 0.1) }
   }
 }
 
-export function buildDevice(screenTexture: THREE.Texture, shape: ShapeId = 'egg'): Device {
+export function buildDevice(screenTexture: THREE.Texture, shape: ShapeId = 'lantern'): Device {
   const group = new THREE.Group()
   const sp = shapeSpec(shape)
-  const cute = shape === 'bear' || shape === 'flower'
-  const tech = shape === 'robo' || shape === 'mecha'
+  const tech = shape === 'radio' || shape === 'scope'
 
   // ---- シェル ----
-  const { BW, BH, BEV } = sp
-  const DEPTH = shape === 'robo' ? 0.62 : shape === 'mecha' ? 0.6 : 0.55
+  const { BW, BH, BEV, depth: DEPTH } = sp
   const shellGeo = new THREE.ExtrudeGeometry(sp.shell, {
-    depth: DEPTH, bevelEnabled: true, bevelThickness: BEV, bevelSize: sp.bevelSize, bevelSegments: tech ? 3 : 10, curveSegments: 48,
+    depth: DEPTH, bevelEnabled: true, bevelThickness: BEV, bevelSize: sp.bevelSize, bevelSegments: shape === 'jar' ? 10 : 4, curveSegments: 32,
   })
   shellGeo.translate(0, 0, -DEPTH / 2)
   const shellMat = new THREE.MeshPhysicalMaterial({
@@ -253,17 +242,8 @@ export function buildDevice(screenTexture: THREE.Texture, shape: ShapeId = 'egg'
   shell.receiveShadow = true
   group.add(shell)
   const front = DEPTH / 2 + BEV
-
-  // 側面のグリップ溝（左右に数本）
+  /** 柄の みぞの 色（やね・こしまわりに） */
   const grooveMat = new THREE.MeshStandardMaterial({ color: '#244f52', roughness: 0.7 })
-  if (shape === 'egg')
-    for (const side of [-1, 1])
-      for (let i = 0; i < 5; i++) {
-        const g = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.32, 4, 8), grooveMat)
-        g.position.set(side * (BW / 2 + 0.155), -0.55 + i * 0.13, 0)
-        g.rotation.x = Math.PI / 2
-        group.add(g)
-      }
 
   // ---- フェイスプレート ----
   const plateGeo = new THREE.ExtrudeGeometry(sp.plate, {
@@ -305,240 +285,155 @@ export function buildDevice(screenTexture: THREE.Texture, shape: ShapeId = 'egg'
   glass.position.set(0, SCREEN_Y, pz + 0.03)
   group.add(glass)
 
-  // 液晶の右下の小さな飾りランプ
-  const lamp = new THREE.Mesh(
-    new THREE.SphereGeometry(0.035, 16, 8),
-    new THREE.MeshStandardMaterial({ color: '#ff6b4a', emissive: '#ff4a2a', emissiveIntensity: 2.2, roughness: 0.2 }),
-  )
-  lamp.position.set(0.82, -0.27, pz + 0.01)
-  lamp.name = 'lamp'
-  group.add(lamp)
-
   // ---- 印刷 ----
   const printMat = new THREE.MeshStandardMaterial({ map: printTexture('#3b3a36', shape), transparent: true, roughness: 0.6, depthWrite: false })
   const print = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.95), printMat)
   print.position.set(0, -0.86, pz + 0.003)
   group.add(print)
 
-  // スピーカー穴（きかい系は排気スリット、かわいい系はほっぺ）
-  const holeMat = new THREE.MeshStandardMaterial({ color: '#3b3a36', roughness: 0.9 })
-  if (cute) {
-    const cheek = new THREE.MeshBasicMaterial({ color: '#ff9eb5', transparent: true, opacity: 0.7, depthWrite: false })
-    for (const sx of [-1, 1]) {
-      const c = new THREE.Mesh(new THREE.CircleGeometry(0.1, 24), cheek)
-      c.position.set(sx * 0.86, -1.02, pz + 0.004)
-      c.scale.y = 0.7
-      group.add(c)
-    }
-  } else if (tech) {
-    for (let i = 0; i < 5; i++) {
-      const v = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.025, 0.02), holeMat)
-      v.position.set(0.7, -0.94 - i * 0.07, pz + 0.004)
-      group.add(v)
-    }
-  } else {
-    const holeGeo = new THREE.CircleGeometry(0.022, 12)
-    for (let i = 0; i < 3; i++)
-      for (let j = 0; j < 3; j++) {
-        if ((i + j) % 2) continue
-        const h = new THREE.Mesh(holeGeo, holeMat)
-        h.position.set(0.62 + i * 0.07, -1.0 + j * 0.07 - 0.07, pz + 0.003)
-        group.add(h)
-      }
+  // 輪の まんなかで ゆっくり 光る 星（main.ts が 明るさを かえる）
+  const star = new THREE.Shape()
+  for (let i = 0; i < 8; i++) {
+    const r = i % 2 ? 0.026 : 0.08
+    const [x, y] = [Math.sin((i * Math.PI) / 4) * r, Math.cos((i * Math.PI) / 4) * r]
+    if (i) star.lineTo(x, y)
+    else star.moveTo(x, y)
   }
+  const lamp = new THREE.Mesh(new THREE.ShapeGeometry(star), new THREE.MeshStandardMaterial({ color: '#ffb347', emissive: '#ff9a2a', emissiveIntensity: 2.2 }))
+  lamp.position.set(-0.742, -1.09, pz + 0.008)
+  lamp.name = 'lamp'
+  group.add(lamp)
 
-  // ---- ボタン ----
+  // ---- 操作：形の ちがう 3 つ ----
   const buttonMat = new THREE.MeshPhysicalMaterial({ color: '#f2b134', roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.15 })
-  const ringMat = new THREE.MeshStandardMaterial({ color: tech ? '#8a919a' : '#cfc4ab', roughness: tech ? 0.35 : 0.6, metalness: tech ? 0.8 : 0 })
-  const buttons = {} as Device['buttons']
-  const heartGeo = cute && shape === 'flower' ? new THREE.ExtrudeGeometry(heartShape(0.16), { depth: 0.08, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.025, bevelSegments: 4, curveSegments: 16 }) : null
-  ;(['A', 'B', 'C'] as const).forEach((k, i) => {
-    const x = (i - 1) * 0.52
-    const y = -0.56 - (i === 1 ? 0.05 : 0)
-    // くぼみ
-    if (shape === 'mecha') {
-      const inset = new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(0.46, 0.36, 0.05), 8), new THREE.MeshStandardMaterial({ color: '#23262b', roughness: 0.8 }))
-      inset.position.set(x, y, pz + 0.004)
-      group.add(inset)
-    } else if (shape === 'robo') {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 6, 6), ringMat)
-      ring.position.set(x, y, pz + 0.005)
-      group.add(ring)
-    } else {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 10, 40), ringMat)
-      ring.position.set(x, y, pz + 0.005)
-      group.add(ring)
-    }
-    let b: THREE.Mesh
-    if (heartGeo) {
-      b = new THREE.Mesh(heartGeo, buttonMat)
-      b.position.set(x, y + 0.02, pz + 0.04)
-    } else if (shape === 'robo') {
-      b = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.185, 0.12, 6), buttonMat)
-      b.rotation.set(Math.PI / 2, 0, Math.PI / 6)
-      b.position.set(x, y, pz + 0.05)
-    } else if (shape === 'mecha') {
-      b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.12), buttonMat)
-      b.position.set(x, y, pz + 0.05)
-    } else {
-      b = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.175, 0.12, 40), buttonMat)
-      b.rotation.x = Math.PI / 2
-      b.position.set(x, y, pz + 0.05)
-      // 上面を少し丸く見せるキャップ
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.165, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.18), buttonMat)
-      const capTheta = Math.PI * 0.18
-      cap.scale.y = 0.55
-      cap.position.y = 0.06 - 0.55 * 0.165 * Math.cos(capTheta)
-      b.add(cap)
-    }
-    b.castShadow = true
-    b.userData = { key: k, restZ: b.position.z, press: 0 }
-    group.add(b)
-    buttons[k] = b
-  })
-
-  // ---- かたち別の飾り ----
   const metal = new THREE.MeshStandardMaterial({ color: '#d9d6cf', metalness: 1, roughness: 0.22 })
   const darkMetal = new THREE.MeshStandardMaterial({ color: '#4a4f57', metalness: 0.9, roughness: 0.35 })
-  const pink = new THREE.MeshStandardMaterial({ color: '#ff9eb5', roughness: 0.6 })
-  const addRing = (y: number, r = 0.2, m: THREE.Material = metal) => {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 16, 48), m)
-    ring.position.set(0, y, 0)
-    ring.rotation.y = Math.PI / 2
-    ring.castShadow = true
-    group.add(ring)
+  const inset = new THREE.MeshStandardMaterial({ color: '#23262b', roughness: 0.8 })
+  const buttons = {} as Device['buttons']
+  const keyGeo = (w: number, h: number, r: number) =>
+    new THREE.ExtrudeGeometry(roundedRect(w, h, r), { depth: 0.06, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 3, curveSegments: 8 })
+  for (const [k, x] of KEYS) {
+    let b: THREE.Mesh
+    if (k === 'A') {
+      // まわす つまみ：ぎざぎざの ふちと、向きの しるし
+      b = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.13, 32), buttonMat)
+      for (let i = 0; i < 16; i++) {
+        const t = (i / 16) * Math.PI * 2
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.1, 0.03), buttonMat)
+        rib.position.set(Math.sin(t) * 0.165, -0.01, Math.cos(t) * 0.165)
+        rib.rotation.y = t
+        b.add(rib)
+      }
+      const mark = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.01, 0.1), inset)
+      mark.position.set(0.05, 0.067, -0.06)
+      mark.rotation.y = -0.7
+      b.add(mark)
+      b.rotation.x = Math.PI / 2
+      b.position.set(x, KEY_Y, pz + 0.05)
+      b.userData.dial = true
+    } else {
+      const [w, h, r] = k === 'B' ? [0.7, 0.24, 0.05] : [0.26, 0.24, 0.05]
+      const well = new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(w + 0.08, h + 0.08, r + 0.03), 8), inset)
+      well.position.set(x, KEY_Y, pz + 0.004)
+      group.add(well)
+      b = new THREE.Mesh(keyGeo(w - 0.04, h - 0.04, r), k === 'B' ? buttonMat : shellMat)
+      b.position.set(x, KEY_Y, pz + 0.025)
+    }
+    b.castShadow = true
+    Object.assign(b.userData, { key: k, restZ: b.position.z, press: 0 })
+    group.add(b)
+    buttons[k] = b
   }
-  if (shape === 'egg') {
-    const lug = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.22, 24), shellMat)
-    lug.position.set(0, BH / 2 + 0.17, 0)
-    group.add(lug)
-    addRing(BH / 2 + 0.42)
-  } else if (shape === 'bear') {
-    // くまの耳：まるい耳と、中のピンク
+
+  // ---- かたち別の飾り ----
+  const glow = new THREE.MeshStandardMaterial({ color: '#ffd98a', emissive: '#ffb347', emissiveIntensity: 1.6, roughness: 0.4 })
+  const put = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z = 0) => {
+    const m = new THREE.Mesh(geo, mat)
+    m.position.set(x, y, z)
+    m.castShadow = true
+    group.add(m)
+    return m
+  }
+  /** 4 すみを もつ 台形の やね（ランタンの かさ・台） */
+  const frustum = (top: number, bottom: number, h: number) => {
+    const g = new THREE.CylinderGeometry(top / Math.SQRT2, bottom / Math.SQRT2, h, 4, 1)
+    g.rotateY(Math.PI / 4)
+    const flat = g.toNonIndexed()
+    flat.computeVertexNormals()
+    return flat
+  }
+  const wide = DEPTH + BEV * 2
+  if (shape === 'lantern') {
+    // かさ・台・四すみの 柱・大きな 手さげ
+    const zs = (wide + 0.36) / (BW + 0.5)
+    put(frustum(1.0, BW + 0.5, 0.42), shellMat, 0, BH / 2 + 0.25).scale.z = zs
+    put(frustum(BW + 0.5, BW + 0.5, 0.08), grooveMat, 0, BH / 2 + 0.03).scale.z = zs
+    put(frustum(0.7, 0.8, 0.2), grooveMat, 0, BH / 2 + 0.55).scale.z = 0.8
+    put(frustum(BW + 0.24, BW + 0.44, 0.2), grooveMat, 0, -BH / 2 - 0.12).scale.z = zs
     for (const sx of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.48, 32, 20), shellMat)
-      ear.position.set(sx * 0.98, BH / 2 - 0.06, -0.04)
-      ear.scale.set(1, 1, 0.78)
-      ear.castShadow = true
-      group.add(ear)
-      const inner = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 16), pink)
-      inner.position.set(sx * 0.98, BH / 2 - 0.08, 0.2)
-      inner.scale.set(1, 1, 0.5)
-      group.add(inner)
+      put(new THREE.CylinderGeometry(0.06, 0.06, BH, 12), metal, sx * (BW / 2 + 0.1), 0, front - 0.12)
+      put(new THREE.SphereGeometry(0.09, 16, 12), metal, sx * (BW / 2 + 0.1), BH / 2 - 0.08, front - 0.12)
+      put(new THREE.SphereGeometry(0.09, 16, 12), metal, sx * (BW / 2 + 0.1), -BH / 2 + 0.06, front - 0.12)
     }
-    const lug = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.2, 20), shellMat)
-    lug.position.set(0, BH / 2 + 0.06, 0)
-    group.add(lug)
-    addRing(BH / 2 + 0.3, 0.18)
-    // 顔：小さな はな と くち（プレートの上の飾り）
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshStandardMaterial({ color: '#5a3a3a', roughness: 0.4 }))
-    nose.position.set(0, 1.3, pz + 0.01)
-    nose.scale.set(1.3, 0.9, 0.6)
-    group.add(nose)
-  } else if (shape === 'flower') {
-    const lug = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.2, 20), shellMat)
-    lug.position.set(0, BH / 2 + 0.05, 0)
-    group.add(lug)
-    addRing(BH / 2 + 0.3, 0.18)
-    // 葉っぱ 2 まい
-    const leafMat = new THREE.MeshStandardMaterial({ color: '#7fd18b', roughness: 0.6 })
-    for (const sx of [-1, 1]) {
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 10), leafMat)
-      leaf.scale.set(1.5, 0.45, 0.8)
-      leaf.position.set(sx * 0.3, BH / 2 + 0.02, 0.05)
-      leaf.rotation.z = sx * 0.5
-      group.add(leaf)
-    }
-    // ふちのシール（小さなドット）
-    const dotCols = ['#ffffff', '#ffd1e0', '#fff1a8']
-    for (let i = 0; i < 14; i++) {
-      const t = (i / 14) * Math.PI * 2 + 0.2
-      const d = new THREE.Mesh(new THREE.CircleGeometry(0.045, 12), new THREE.MeshBasicMaterial({ color: dotCols[i % 3] }))
-      d.position.set(Math.cos(t) * 1.18, Math.sin(t) * 1.52, front + 0.004)
-      group.add(d)
-    }
-  } else if (shape === 'robo') {
-    // ロボの頭：左右の耳（ボルト）、角のネジ、アンテナ、わき腹のボルト
-    for (const sx of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 20), darkMetal)
-      ear.rotation.z = Math.PI / 2
-      ear.position.set(sx * (BW / 2 + 0.13), 0.9, 0)
-      ear.castShadow = true
-      group.add(ear)
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.06, 16), metal)
-      cap.rotation.z = Math.PI / 2
-      cap.position.set(sx * (BW / 2 + 0.3), 0.9, 0)
-      group.add(cap)
-      for (const sy of [-1, 1]) {
-        const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 12), metal)
-        screw.rotation.x = Math.PI / 2
-        screw.position.set(sx * 0.96, sy * 1.27, pz + 0.004)
-        group.add(screw)
-        const slot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.014, 0.01), darkMetal)
-        slot.position.set(sx * 0.96, sy * 1.27, pz + 0.021)
-        slot.rotation.z = sx * sy * 0.6
-        group.add(slot)
+    const handle = put(new THREE.TorusGeometry(0.72, 0.045, 12, 48, Math.PI), metal, 0, BH / 2 + 0.42)
+    handle.scale.y = 0.95
+    const grip = put(new THREE.CapsuleGeometry(0.075, 0.42, 6, 16), buttonMat, 0, BH / 2 + 1.1)
+    grip.rotation.z = Math.PI / 2
+  } else if (shape === 'home') {
+    // かわらの やね・えんとつ・屋根裏の あかり窓・げんかんの 段
+    const ang = Math.atan2(0.95, BW / 2)
+    const len = Math.hypot(0.95, BW / 2) + 0.34
+    for (const sx of [-1, 1])
+      for (let i = 0; i < 4; i++) {
+        const t = put(new THREE.BoxGeometry(len / 4 + 0.05, 0.09, wide + 0.3), i % 2 ? grooveMat : shellMat, 0, 0)
+        const d = (i + 0.5) * (len / 4)
+        t.position.set(sx * d * Math.cos(ang), BH / 2 + 1.22 - d * Math.sin(ang), 0)
+        t.rotation.z = -sx * ang
       }
-    }
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 8), metal)
-    stick.position.set(0, BH / 2 + 0.25, 0)
-    group.add(stick)
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshStandardMaterial({ color: '#ff5e5e', emissive: '#ff2a2a', emissiveIntensity: 1.4, roughness: 0.3 }))
-    ball.position.set(0, BH / 2 + 0.55, 0)
-    group.add(ball)
-    // はいきスリットの下にしま模様（ききゅう注意）
-    const stripe = document.createElement('canvas')
-    stripe.width = 256
-    stripe.height = 32
-    const sg = stripe.getContext('2d')!
-    sg.fillStyle = '#ffd23f'
-    sg.fillRect(0, 0, 256, 32)
-    sg.fillStyle = '#222'
-    for (let x = -32; x < 288; x += 48) {
-      sg.beginPath()
-      sg.moveTo(x, 32)
-      sg.lineTo(x + 24, 32)
-      sg.lineTo(x + 56, 0)
-      sg.lineTo(x + 32, 0)
-      sg.fill()
-    }
-    const st = new THREE.CanvasTexture(stripe)
-    st.colorSpace = THREE.SRGBColorSpace
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.07), new THREE.MeshBasicMaterial({ map: st }))
-    strip.position.set(0, -1.31, pz + 0.004)
-    group.add(strip)
-  } else if (shape === 'mecha') {
-    // メカ：肩のバンパー、わきの装甲、発光ライン、ごついフック
+    put(new THREE.BoxGeometry(0.3, 0.62, 0.3), grooveMat, 0.74, BH / 2 + 0.88, -0.1)
+    put(new THREE.BoxGeometry(0.38, 0.09, 0.38), metal, 0.74, BH / 2 + 1.2, -0.1)
+    put(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 32), glow, 0, BH / 2 + 0.36, front + 0.005).rotation.x = Math.PI / 2
+    put(new THREE.TorusGeometry(0.21, 0.03, 8, 32), metal, 0, BH / 2 + 0.36, front + 0.01)
+    for (const r of [0, Math.PI / 2]) put(new THREE.BoxGeometry(0.4, 0.025, 0.02), metal, 0, BH / 2 + 0.36, front + 0.025).rotation.z = r
+    put(new THREE.BoxGeometry(BW + 0.3, 0.14, wide + 0.3), grooveMat, 0, -BH / 2 - 0.09)
+  } else if (shape === 'jar') {
+    // びんの 口・コルクの ふた・めばえ
+    const cork = new THREE.MeshStandardMaterial({ color: '#c89a63', roughness: 0.9 })
+    const leaf = new THREE.MeshStandardMaterial({ color: '#7fb86a', roughness: 0.6 })
+    const z = (wide / BW) * 1.05
+    put(new THREE.CylinderGeometry(0.98, 1.06, 0.2, 40), shellMat, 0, BH / 2 + 0.18).scale.z = z
+    const lip = put(new THREE.TorusGeometry(0.98, 0.07, 12, 48), grooveMat, 0, BH / 2 + 0.28)
+    lip.rotation.x = Math.PI / 2
+    lip.scale.y = z
+    put(new THREE.CylinderGeometry(0.92, 0.84, 0.36, 40), cork, 0, BH / 2 + 0.46).scale.z = z
+    put(new THREE.CylinderGeometry(0.025, 0.035, 0.34, 8), leaf, 0, BH / 2 + 0.78)
     for (const sx of [-1, 1]) {
-      const bump = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.2, 0.42), darkMetal)
-      bump.position.set(sx * 0.82, BH / 2 + 0.03, 0.02)
-      bump.rotation.z = sx * -0.08
-      bump.castShadow = true
-      group.add(bump)
-      const armor = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.5, 0.36), darkMetal)
-      armor.position.set(sx * (BW / 2 + 0.03), -0.2, 0)
-      group.add(armor)
-      for (let k = 0; k < 3; k++) {
-        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 8), metal)
-        bolt.rotation.z = Math.PI / 2
-        bolt.position.set(sx * (BW / 2 + 0.09), 0.3 - k * 0.5, 0.1)
-        group.add(bolt)
-      }
-      const led = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.2, 0.012), new THREE.MeshStandardMaterial({ color: '#5ef2ff', emissive: '#2ad4ff', emissiveIntensity: 2.4 }))
-      led.position.set(sx * 1.05, 0.38, pz + 0.004)
-      group.add(led)
+      const l = put(new THREE.SphereGeometry(0.17, 16, 10), leaf, sx * 0.17, BH / 2 + 0.98)
+      l.scale.set(1.25, 0.4, 0.75)
+      l.rotation.z = sx * 0.5
     }
-    // 液晶まわりの ななめのカット線
+  } else if (shape === 'radio') {
+    // ななめの アンテナ・横の つまみ・かたい 取っ手・足・音の すきま
+    const stick = put(new THREE.CylinderGeometry(0.022, 0.032, 1.5, 8), metal, 1.42, BH / 2 + 0.66, -0.2)
+    stick.rotation.z = -0.5
+    put(new THREE.SphereGeometry(0.06, 12, 8), metal, 1.78, BH / 2 + 1.31, -0.2)
+    put(new THREE.BoxGeometry(1.5, 0.11, 0.2), darkMetal, -0.2, BH / 2 + 0.42)
+    for (const x of [-0.9, 0.5]) put(new THREE.BoxGeometry(0.11, 0.34, 0.2), darkMetal, x, BH / 2 + 0.24)
+    for (const [y, r] of [[0.75, 0.2], [0.2, 0.14]]) put(new THREE.CylinderGeometry(r, r, 0.16, 20), darkMetal, BW / 2 + 0.15, y).rotation.z = Math.PI / 2
+    for (const sx of [-1, 1]) put(new THREE.BoxGeometry(0.4, 0.12, wide * 0.9), darkMetal, sx * 0.85, -BH / 2 - 0.12)
+    for (let i = 0; i < 5; i++) put(new THREE.BoxGeometry(0.42, 0.026, 0.02), inset, 0.76, -0.98 - i * 0.075, pz + 0.004)
+  } else {
+    // 肩の バンパー・わきの 装甲・発光ライン・上の レンズ
     for (const sx of [-1, 1]) {
-      const cut = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.015, 0.01), darkMetal)
-      cut.position.set(sx * 0.95, 1.28, pz + 0.004)
-      cut.rotation.z = sx * -0.6
-      group.add(cut)
+      put(new THREE.BoxGeometry(0.8, 0.2, 0.46), darkMetal, sx * 0.86, BH / 2 + 0.06, 0.02).rotation.z = sx * -0.12
+      put(new THREE.BoxGeometry(0.16, 1.7, 0.42), darkMetal, sx * (BW / 2 + 0.05), -0.1)
+      for (let k = 0; k < 3; k++) put(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 8), metal, sx * (BW / 2 + 0.14), 0.45 - k * 0.55, 0.1).rotation.z = Math.PI / 2
+      put(new THREE.BoxGeometry(0.03, 1.2, 0.012), new THREE.MeshStandardMaterial({ color: '#5ef2ff', emissive: '#2ad4ff', emissiveIntensity: 2.4 }), sx * 0.98, 0.42, pz + 0.004)
     }
-    const hook = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.3), darkMetal)
-    hook.position.set(0, BH / 2 + 0.1, 0)
-    group.add(hook)
-    addRing(BH / 2 + 0.34, 0.22, darkMetal)
+    for (const [x, r] of [[-0.24, 0.2], [0.22, 0.14]]) {
+      put(new THREE.CylinderGeometry(r, r * 1.1, 0.5, 24), darkMetal, x, BH / 2 + 0.22, 0.05).rotation.x = Math.PI / 2
+      put(new THREE.CylinderGeometry(r * 0.75, r * 0.75, 0.02, 24), glow, x, BH / 2 + 0.22, 0.31).rotation.x = Math.PI / 2
+    }
   }
 
   const setSkin = (id: SkinId) => {

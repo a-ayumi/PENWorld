@@ -597,6 +597,7 @@ export class World {
   castleWants = Vi.castleWants
   castleAdd = Vi.castleAdd
   castleSpot = Vi.castleSpot
+  ringGates = Vi.ringGates
   canHeal = Cr.canHeal
   castHeal = Cr.castHeal
   welcomeMover = Cr.welcomeMover
@@ -861,6 +862,9 @@ export class World {
   heroFollow = false
   /** 画面の 右が さす 地面の 向き（毎フレーム。生き物の 左右の 向きに 使う） */
   faceR = new THREE.Vector3(1, 0, 0)
+  /** 大通りの 石だたみ（updateDecor が 時代ごとに しきなおす） */
+  streetMesh: THREE.Mesh | null = null
+  streetKey = ''
   boltT = 20
   decorKey = ''
   decorT = 0
