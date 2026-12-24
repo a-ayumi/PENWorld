@@ -72,7 +72,7 @@ public struct VPetRecord: Codable, Sendable, Equatable {
 /// ＝ タイムラインや 通知の 予告が 本番と ずれない
 public struct VPet: Codable, Sendable, Equatable {
     public internal(set) var phase: VPetPhase = .waiting
-    public internal(set) var family: VPetFamily = .dog
+    public internal(set) var family: VPetFamily = .forest
     /// nil = まだ たね
     public internal(set) var form: VPetForm?
     public internal(set) var generation = 0
@@ -104,7 +104,7 @@ public struct VPet: Codable, Sendable, Equatable {
     public internal(set) var neglect = 0
 
     /// えらべる たね・これまでに 会った すがた・記録
-    public internal(set) var offers: [VPetFamily] = [.dog, .dragon, .cat]
+    public internal(set) var offers: [VPetFamily] = [.forest, .volcano, .cat]
     public internal(set) var found: [VPetForm] = []
     public internal(set) var records: [VPetRecord] = []
     /// 箱庭へ ひっこした 子の 記録。箱庭の セーブに 入ったと わかるまで のこす（`confirmMoves`）
@@ -147,8 +147,8 @@ public struct VPet: Codable, Sendable, Equatable {
     public static var sample: VPet {
         var pet = VPet()
         pet.phase = .alive
-        pet.family = .dragon
-        pet.form = VPetForm(.dragon, 1)
+        pet.family = .volcano
+        pet.form = VPetForm(.volcano, 1)
         pet.generation = 1
         pet.ageMinutes = 26 * 60
         pet.stageMinutes = 60

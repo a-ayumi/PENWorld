@@ -1,6 +1,7 @@
 import { PAD, SpriteAnim, buildSheet, pixelSprite, type AnimDef, type Sheet } from './sprites'
 import { SECRET_FORMS, secretSpecies, type SecretId } from './secrets'
 import { CHAINS, FAMILIES, FAMILY_OF, FAMILY_SPEED, TIER_BASE, WATER_NEW, EVOLVE, type Look, type Family } from './families'
+import { MOVER_LOOKS, moverArt, moverFrame } from './movers'
 
 /**
  * オリジナルのモンスター 14 種（仲間になれる 11 種 + 敵 4 種のうち ノイズ を含む）。すべてコードで描く 2.5D ドット絵（色・陰影・アウトライン付き）。
@@ -3492,11 +3493,20 @@ function paintFrame(g: G, id: SpeciesId, p: Pose, i: number, vk: number) {
   if (vk >= 8) drawStar(g, geo, i)
 }
 
+/** この 番号から 上は ウィジェットで 育った 子の 絵（MOVER_VK + `MOVER_LOOKS` の 順） */
+export const MOVER_VK = 100
+
 const cache = new Map<string, Sheet>()
 /** スプライトシート：id × 見た目 vk（0〜15、8 以上 = 色ちがい）。生成時に 1 回だけ焼いてキャッシュする */
 export function sheetFor(id: SpeciesId, vk = 0): Sheet {
   const key = `${id}:${vk}`
   let s = cache.get(key)
+  if (!s && vk >= MOVER_VK) {
+    const art = moverArt(MOVER_LOOKS[vk - MOVER_VK])
+    if (!art) return sheetFor(id)
+    s = buildSheet(POSES.map((_, i) => moverFrame(art, i)), ANIMS)
+    cache.set(key, s)
+  }
   if (!s) {
     // 2 倍の解像度（68×64）で描き、自動陰影と色付き輪郭をかける
     const frames = POSES.map((p, i) => pixelSprite(68, 64, (g) => paintFrame(g, id, p, i, vk), '#1a1530', { shade: true }))
@@ -3512,7 +3522,7 @@ export function portraitFor(id: SpeciesId, vk = 0): HTMLCanvasElement {
   const key = `${id}:${vk}`
   let c = portraits.get(key)
   if (!c) {
-    const sh = cache.get(key)
+    const sh = vk >= MOVER_VK ? sheetFor(id, vk) : cache.get(key)
     if (sh) {
       // 焼いてあるシートがあれば、その 1 コマ目だけを切りだす（シートをそのまま返すと全コマが並んだ絵になる）
       const atlas = sh.texture.image as HTMLCanvasElement

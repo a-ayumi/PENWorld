@@ -9,13 +9,13 @@ func after(_ minutes: Int, _ from: Date = morning) -> Date {
     from.addingTimeInterval(Double(minutes) * 60)
 }
 
-func planted(_ family: VPetFamily = .dog, seed: UInt64 = 7) -> VPet {
+func planted(_ family: VPetFamily = .forest, seed: UInt64 = 7) -> VPet {
     var pet = VPet()
     pet.start(family, now: morning, seed: seed)
     return pet
 }
 
-func grown(_ family: VPetFamily = .dog, _ index: Int = 1) -> VPet {
+func grown(_ family: VPetFamily = .forest, _ index: Int = 1) -> VPet {
     var pet = planted(family)
     pet.form = VPetForm(family, index)
     return pet
@@ -58,7 +58,7 @@ func visit(_ pet: inout VPet, now: Date, care: Care) {
 
 /// `every` 分ごとに 見に いく（うまれたての 間は 5 分ごと）
 func raise(
-    _ family: VPetFamily = .dog,
+    _ family: VPetFamily = .forest,
     seed: UInt64,
     days: Int,
     every: Int,

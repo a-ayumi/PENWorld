@@ -10,7 +10,7 @@ import { SHOP } from '../shop'
 import { MissionBook, isSeason, sanitizeStats } from '../../missions'
 import { backfill, loadRoad, newRoad, saveRoad } from '../../roadmap'
 import type { World } from '../World'
-import { isMoverId } from '../movers'
+import { isMoverId, isMoverLook, moverBase } from '../movers'
 import { EXTRAS, type TownRing, type PetPlan, PET_PLANS, type TownPlan, TOWN_PLANS, Creature, House, LIFESPAN, FRIEND_LIFE, MOVER_LIFE, MAX_ORDERS, newLife, isSpecies, num, SAVE_KEY, houseLevel } from '../World'
 import { DINER_MAX, MAX_ROOMS } from './village'
 
@@ -228,7 +228,7 @@ export function load(this: World): boolean {
       // ニックネーム（カタカナ・ひらがな・ー・★ だけ 8 文字まで。古い セーブは spawn で つけた 名前の まま）
       if (typeof s.nick === 'string' && /^[\u3040-\u30ffー]{1,8}$/.test(s.nick)) c.nick = s.nick
       if (s.fav === true && c.team === 'friend') c.fav = true
-      if (s.mover === true && c.team === 'friend') c.mover = true
+      if (isMoverLook(s.mover) && c.team === 'friend' && moverBase(s.mover) === c.sp.id) this.dressMover(c, s.mover)
       // じゅみょう（古いセーブには無い：その時は今から数える）
       if (c.team !== 'pet' && c.sp.temper !== 'wild') {
         c.life = num(s.life, FRIEND_LIFE[0] * 0.5, c.mover ? MOVER_LIFE : FRIEND_LIFE[1], newLife())

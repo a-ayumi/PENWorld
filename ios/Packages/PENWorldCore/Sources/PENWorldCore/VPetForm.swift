@@ -1,9 +1,9 @@
 import Foundation
 
-/// 系統。箱庭（Web 版）の `families.ts` と 同じ 仲間
+/// 系統。絵は `tools/widget/pets.py`（ウィジェットだけの オリジナルの 子）
 public enum VPetFamily: String, Codable, Sendable, CaseIterable {
-    case dog
-    case dragon
+    case forest
+    case volcano
     case cat
     case machine
     case bird
@@ -12,8 +12,8 @@ public enum VPetFamily: String, Codable, Sendable, CaseIterable {
 
     public var title: String {
         switch self {
-        case .dog: "いぬ"
-        case .dragon: "りゅう"
+        case .forest: "もり"
+        case .volcano: "かざん"
         case .cat: "ねこ"
         case .machine: "きかい"
         case .bird: "とり"
@@ -22,36 +22,36 @@ public enum VPetFamily: String, Codable, Sendable, CaseIterable {
         }
     }
 
-    /// 赤ちゃん → こども 2 → おとな 2 → 主（みずだけ 2）
+    /// うまれたて → こども → おとな（ちから / まもり / こころ）→ ぬし
     var line: [(id: String, name: String)] {
         switch self {
-        case .dog: [
-                ("wanko", "ワンコ"), ("kibaru", "キバル"), ("fuwan", "フワン"),
-                ("garufu", "ガルフ"), ("mamoru", "マモール"), ("rouga", "ロウガ"),
+        case .forest: [
+                ("konomi", "コノミ"), ("happara", "ハッパラ"), ("marutaguma", "マルタグマ"),
+                ("tourojishi", "トウロジシ"), ("hinomijika", "ヒノミジカ"), ("morinushi", "モリヌシ"),
             ]
-        case .dragon: [
-                ("ryuuko", "リュウコ"), ("honora", "ホノラ"), ("kazeru", "カゼル"),
-                ("bakuryu", "バクリュウ"), ("raigaru", "ライガル"), ("tenryuu", "テンリュウ"),
+        case .volcano: [
+                ("hinokoro", "ヒノコロ"), ("moguma", "モグマ"), ("dokango", "ドカンゴ"),
+                ("iwayoro", "イワヨロ"), ("hinohitsuji", "ヒノヒツジ"), ("yougan", "ヨウガンリュウ"),
             ]
         case .cat: [
-                ("mimiko", "ミミコ"), ("tsumeru", "ツメル"), ("yoruna", "ヨルナ"),
-                ("torahime", "トラヒメ"), ("tsukineko", "ツキネコ"), ("nekomata", "ネコマタ"),
+                ("kedama", "ケダマ"), ("suzuko", "スズコ"), ("tsumemaru", "ツメマル"),
+                ("kawaraneko", "カワラネコ"), ("yomineko", "ヨミネコ"), ("yanegami", "ヤネガミ"),
             ]
         case .machine: [
-                ("nejiru", "ネジル"), ("boruta", "ボルタ"), ("kacha", "カチャ"),
-                ("tankuru", "タンクル"), ("kurokko", "クロッコ"), ("metarion", "メタリオン"),
+                ("nejikko", "ネジッコ"), ("denkyu", "デンキュ"), ("hanmaro", "ハンマロ"),
+                ("kinkoro", "キンコロ"), ("orugon", "オルゴン"), ("daikarakuri", "ダイカラクリ"),
             ]
         case .bird: [
-                ("piyo", "ピヨ"), ("habataki", "ハバタキ"), ("utaru", "ウタル"),
-                ("hayate", "ハヤテ"), ("hoshiro", "ホシロー"), ("hikaritori", "ヒカリドリ"),
+                ("maruhina", "マルヒナ"), ("chunta", "チュンタ"), ("hayataka", "ハヤタカ"),
+                ("fukuroo", "フクロオ"), ("onagahime", "オナガヒメ"), ("soraootori", "ソラオオトリ"),
             ]
         case .water: [
-                ("shizuku", "シズク"), ("awako", "アワコ"), ("kaimaru", "カイマル"),
-                ("hireru", "ヒレル"), ("fuwari", "フワリ"), ("shioryu", "シオリュウ"), ("hoshikujira", "ホシクジラ"),
+                ("awatama", "アワタマ"), ("fuguru", "フグル"), ("hasamiza", "ハサミザ"),
+                ("makigai", "マキガイ"), ("tsukikurage", "ツキクラゲ"), ("toudaikujira", "トウダイクジラ"),
             ]
         case .monster: [
-                ("gabuko", "ガブコ"), ("oniko", "オニコ"), ("nurari", "ヌラリ"),
-                ("ogaran", "オガラン"), ("bakeran", "バケラン"), ("yamatan", "ヤマタン"),
+                ("powan", "ポワン"), ("kasabon", "カサボン"), ("onigoro", "オニゴロ"),
+                ("dorokabe", "ドロカベ"), ("chouchinbi", "チョウチンビ"), ("yakou", "ヤコウ"),
             ]
         }
     }
@@ -84,7 +84,7 @@ public enum VPetGrade: Int, Codable, Sendable, Comparable {
     }
 }
 
-/// すがた（43 種）。番号は 箱庭の 種族と 同じ なので、ひっこしても おなじ 子に なる
+/// すがた（42 種）。箱庭の `movers.ts` も 同じ 番号なので、ひっこしても おなじ 姿の まま
 public struct VPetForm: RawRepresentable, Codable, Sendable, Hashable {
     public let rawValue: String
     public let family: VPetFamily
@@ -110,7 +110,7 @@ public struct VPetForm: RawRepresentable, Codable, Sendable, Hashable {
     public static let all = VPetFamily.allCases.flatMap { family in family.line.indices.map { VPetForm(family, $0) } }
 
     public var name: String { family.line[index].name }
-    public var grade: VPetGrade { index == 0 ? .baby : index <= 2 ? .child : index <= 4 ? .adult : .elder }
+    public var grade: VPetGrade { index == 0 ? .baby : index == 1 ? .child : index <= 4 ? .adult : .elder }
     public var image: String { "pet_\(rawValue)" }
     public var walkFont: String { "PulsarWalk\(rawValue.capitalized)" }
     public var careFont: String { "PulsarCare\(rawValue.capitalized)" }
@@ -118,10 +118,9 @@ public struct VPetForm: RawRepresentable, Codable, Sendable, Hashable {
     /// いちばん のびた 力で つぎの すがたが きまる
     func next(_ axis: VPetAxis) -> VPetForm? {
         switch index {
-        case 0: VPetForm(family, axis == .power ? 1 : 2)
-        case 1: VPetForm(family, axis == .power ? 3 : 4)
-        case 2: VPetForm(family, axis == .spirit ? 4 : 3)
-        case 3, 4: VPetForm(family, axis == .spirit ? 6 : 5)
+        case 0: VPetForm(family, 1)
+        case 1: VPetForm(family, axis == .power ? 2 : axis == .guarding ? 3 : 4)
+        case 2 ... 4: VPetForm(family, 5)
         default: nil
         }
     }

@@ -54,55 +54,68 @@ struct VPetGalleryTests {
     }
 
     private static func pets(_ now: Date) -> [Sample] {
+        life(now) + pages(now)
+    }
+
+    private static func life(_ now: Date) -> [Sample] {
         [
             Sample(name: "01-waiting", pet: VPet(), skin: .steelBlue),
-            Sample(name: "02-home", pet: make("honora", now), skin: .steelBlue),
-            Sample(name: "03-needs", pet: make("mamoru", now) { $0.noise = 3; $0.hunger = 0; $0.mood = 1 }, skin: .clearIce),
-            Sample(name: "04-sick", pet: make("kurokko", now) { $0.noise = 1; $0.sick = true }, skin: .steelBlue),
-            Sample(name: "05-asleep", pet: make("torahime", now) { $0.asleep = true }, skin: .retroIvory),
-            Sample(name: "06-tucked", pet: make("wanko", now) { $0.asleep = true; $0.tucked = true }, skin: .retroIvory),
+            Sample(name: "02-home", pet: make("happara", now), skin: .steelBlue),
+            Sample(name: "03-needs", pet: make("tourojishi", now) { $0.noise = 3; $0.hunger = 0; $0.mood = 1 }, skin: .clearIce),
+            Sample(name: "04-sick", pet: make("denkyu", now) { $0.noise = 1; $0.sick = true }, skin: .steelBlue),
+            Sample(name: "05-asleep", pet: make("yomineko", now) { $0.asleep = true }, skin: .retroIvory),
+            Sample(name: "06-tucked", pet: make("konomi", now) { $0.asleep = true; $0.tucked = true }, skin: .retroIvory),
             Sample(
                 name: "07-food",
-                pet: make("kaimaru", now) { $0.wish = .food(.bean); $0.press(.food, now: now) },
+                pet: make("fuguru", now) { $0.wish = .food(.bean); $0.press(.food, now: now) },
                 skin: .crimson
             ),
             Sample(
                 name: "08-eat",
-                pet: make("oniko", now) { $0.hunger = 2; $0.press(.meat, now: now) },
+                pet: make("onigoro", now) { $0.hunger = 2; $0.press(.meat, now: now) },
                 skin: .crimson,
                 later: 0.6
             ),
-            Sample(name: "09-pat", pet: make("fuwan", now) { $0.press(.pat, now: now) }, skin: .clearIce, later: 1.1),
-            Sample(name: "10-refuse", pet: make("ogaran", now) { $0.hunger = 5; $0.press(.meat, now: now) }, skin: .stealthBlack),
+            Sample(name: "09-pat", pet: make("marutaguma", now) { $0.press(.pat, now: now) }, skin: .clearIce, later: 1.1),
+            Sample(
+                name: "10-refuse",
+                pet: make("dorokabe", now) { $0.hunger = 5; $0.press(.meat, now: now) },
+                skin: .stealthBlack
+            ),
             Sample(
                 name: "11-clean",
-                pet: make("hoshiro", now) { $0.noise = 2; $0.press(.care, now: now) },
+                pet: make("fukuroo", now) { $0.noise = 2; $0.press(.care, now: now) },
                 skin: .steelBlue,
                 later: 0.1
             ),
-            Sample(name: "12-look", pet: make("raigaru", now) { $0.press(.play, now: now) }, skin: .steelBlue),
+        ]
+    }
+
+    private static func pages(_ now: Date) -> [Sample] {
+        [
+            Sample(name: "12-look", pet: make("dokango", now) { $0.press(.play, now: now) }, skin: .steelBlue),
             Sample(
                 name: "13-answer",
-                pet: make("metarion", now) { $0.press(.play, now: now); $0.press(.wave, now: now); $0.press(.spike, now: now) },
+                pet: make("hanmaro", now) { $0.press(.play, now: now); $0.press(.wave, now: now); $0.press(.spike, now: now) },
                 skin: .stealthBlack
             ),
-            Sample(name: "14-status1", pet: make("nekomata", now) { $0.press(.status, now: now) }, skin: .retroIvory),
+            Sample(name: "14-status1", pet: make("yanegami", now) { $0.press(.status, now: now) }, skin: .retroIvory),
             Sample(
                 name: "15-status2",
-                pet: make("tsukineko", now) { $0.power = 6; $0.spirit = 18; $0.guarding = 9; $0.press(.status, now: now)
+                pet: make("kawaraneko", now) { $0.power = 6; $0.spirit = 18; $0.guarding = 9; $0.press(.status, now: now)
                     $0.press(.status, now: now)
                 },
                 skin: .retroIvory
             ),
             Sample(
                 name: "16-status3",
-                pet: make("hireru", now) { $0.press(.status, now: now); $0.statusPage = 2 },
+                pet: make("tsukikurage", now) { $0.press(.status, now: now); $0.statusPage = 2 },
                 skin: .clearIce
             ),
-            Sample(name: "18-mono", pet: make("hikaritori", now), skin: .retroIvory, mode: .monochrome),
+            Sample(name: "18-mono", pet: make("soraootori", now), skin: .retroIvory, mode: .monochrome),
             Sample(name: "19-seed", pet: make("", now) { $0.form = nil }, skin: .steelBlue),
-            Sample(name: "20-gone", pet: make("tenryuu", now) { $0.ageMinutes = 9 * 1440; $0.leave(.age) }, skin: .steelBlue),
-            Sample(name: "21-moved", pet: make("garufu", now) { $0.moveOut() }, skin: .clearIce),
+            Sample(name: "20-gone", pet: make("yougan", now) { $0.ageMinutes = 9 * 1440; $0.leave(.age) }, skin: .steelBlue),
+            Sample(name: "21-moved", pet: make("hinomijika", now) { $0.moveOut() }, skin: .clearIce),
         ]
     }
 
@@ -132,7 +145,7 @@ struct VPetGalleryTests {
         }
     }
 
-    @Test("43 種と 7 つの たねに、絵・すみか・動く フォントが ある")
+    @Test("42 種と 7 つの たねに、絵・すみか・動く フォントが ある")
     func artIsComplete() throws {
         #expect(Self.fonts.count == VPetForm.all.count * 2 + VPetFamily.allCases.count)
         for form in VPetForm.all {
@@ -144,7 +157,7 @@ struct VPetGalleryTests {
             #expect(VPetTicker.exists(family.seedFont), "\(family)")
         }
         let digits = VStack(alignment: .leading, spacing: 4) {
-            ForEach(["honora", "yamatan"], id: \.self) { id in
+            ForEach(["happara", "yakou"], id: \.self) { id in
                 let form = VPetForm(rawValue: id)
                 Text("0123456789").font(.custom(form?.walkFont ?? "", size: 36))
                 Text("0123456789").font(.custom(form?.careFont ?? "", size: 36))

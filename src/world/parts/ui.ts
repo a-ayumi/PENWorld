@@ -96,7 +96,7 @@ export function describe(this: World, p: Pick): { title: string; sub: string; li
       if (this.fortBoost(c) > 1) lines.push('いしのとりでの ちから：こうげき UP！')
       bars.push(['たいりょく', c.hp / c.maxHp, '#7cf29b'])
       if (c.team === 'wild' && c.sp.temper === 'calm') bars.push(['なかよし', Math.min(1, c.affinity / 100), '#ff7eb6'])
-      else if (this.ally(c) && c.sp.tier >= 1 && c.sp.tier <= 3) bars.push(['しんか', Math.min(1, (c === this.pet ? this.xp : c.xp) / XP_NEED[c.sp.tier as 1 | 2 | 3]), '#c9a8ff'])
+      else if (this.ally(c) && !c.mover && c.sp.tier >= 1 && c.sp.tier <= 3) bars.push(['しんか', Math.min(1, (c === this.pet ? this.xp : c.xp) / XP_NEED[c.sp.tier as 1 | 2 | 3]), '#c9a8ff'])
       if (c !== this.pet && c.life > 0) bars.push(['じゅみょう', Math.max(0, 1 - c.age / c.life), '#9be28a'])
       const del = c === this.pet
         ? `ほうしん ▸ ${PLAN_NAME[PET_PLANS[(PET_PLANS.indexOf(this.petPlan) + 1) % PET_PLANS.length]]}`

@@ -6,6 +6,7 @@
  * `名前 = Cr.名前` の 行で つなぐ（parts の 関数は `this: World` を 1 番目の 引数に 書く）。
  * 毎コマの 入り口は update()（parts/update.ts）と render()（parts/ui.ts）。
  */
+import type { MoverLook } from './movers'
 import * as THREE from 'three'
 import { OUT, RES, psx } from './psx'
 import { DioramaLook } from './diorama'
@@ -117,8 +118,8 @@ export interface Creature {
   nick?: string
   /** おきにいり（推し・セーブする）：長生き＆目印つき */
   fav?: boolean
-  /** ウィジェットで 育って ひっこしてきた 子（長生き） */
-  mover?: boolean
+  /** ウィジェットで 育って ひっこしてきた 子の すがた（この 子は もう 進化しない） */
+  mover?: MoverLook
   /** 住民どうしの ふきだし会話（セーブしない） */
   chat?: { text: string; start: number; until: number; /** 主人公への ひとこと（画面に 入って いる 間も 出す） */ hero?: boolean }
   /** 遠方 AI 間引き用の蓄積 delta（セーブしない） */
@@ -599,6 +600,7 @@ export class World {
   canHeal = Cr.canHeal
   castHeal = Cr.castHeal
   welcomeMover = Cr.welcomeMover
+  dressMover = Cr.dressMover
   healJob = Cr.healJob
   updateWish = Vi.updateWish
   grantWish = Vi.grantWish

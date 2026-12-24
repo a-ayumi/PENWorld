@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """ウィジェットの 絵・すみかの 背景・動く フォントを つくる。
 
-usage: python3 tools/widget/build.py <export.cjs の 出力> [見本.png]
-いる 物: pip install pillow fonttools
+usage: python3 tools/widget/build.py [見本.png]（一覧は preview.py）
+いる 物: pip install pillow fonttools。子の 絵は pets.py、描き方は kit.py
 
 - `Art/pet_<id>.png`   ：1 種 16 コマ（8×2・1 コマ 72×68・右むき）。コマの 番号は Swift の `VPetFrame`
 - `Art/seed_<系統>.png`：ほしのたね（おなじ ならび・はじめの 4 コマだけ）
+- `public/pets/<id>.png`：箱庭へ ひっこした 時の 絵（おとなと ぬし・`pet_` と 同じ 物）
 - `Art/home_<系統>.png`：すみか 340×180
 - `Fonts/PulsarWalk*.ttf` / `PulsarCare*.ttf`：数字 0〜9 が 絵の フォント。ウィジェットの タイマーの 1 の 位で 1 秒ごとに 動く
 """
@@ -17,15 +18,16 @@ from fontTools.ttLib.tables.sbixGlyph import Glyph as SbixGlyph
 from fontTools.ttLib.tables.sbixStrike import Strike
 from PIL import Image, ImageDraw
 
-SRC = sys.argv[1]
+from kit import INK as LINE, frames
+from pets import PETS, SCALE
+
 OUT = os.path.join(os.path.dirname(__file__), '../../ios/WidgetExtension/Resources')
+WEB = os.path.join(os.path.dirname(__file__), '../../public/pets')
 CW, CH = 72, 68
 FW, FH = 160, 72
-# 箱庭の 22 コマから つかう コマ（`monsters.ts` の POSES）
-PICK = [0, 1, 2, 4, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17, 18, 20]
 IDLE, IDLE2, STEP, STEP2, JUMP, EAT, EAT2, SLEEP, ATTACK, HURT, HUNGRY, HUNGRY2, GLAD, GLAD2, ANGRY, WORRY = range(16)
 FAMILIES = {
-    'machine': ('#c9ced6', '#ffd23f'), 'dragon': ('#ff8a5a', '#fff0c2'), 'cat': ('#c8b4ff', '#ff9ecb'), 'dog': ('#e8c080', '#a8602a'),
+    'machine': ('#c9ced6', '#ffd23f'), 'volcano': ('#ee7f3a', '#ffd256'), 'cat': ('#c8b4ff', '#ff9ecb'), 'forest': ('#a5cc4e', '#a8643a'),
     'bird': ('#9edcff', '#fff27a'), 'water': ('#4ac8f0', '#e8ffff'), 'monster': ('#9a5ac8', '#7cff7a'),
 }
 
@@ -47,46 +49,39 @@ def png(im, colors=64):
 
 
 # ---------- ペット ----------
-def pet_frames(name):
-    im = Image.open(os.path.join(SRC, f'{name}.png')).convert('RGBA')
-    return [im.crop((i * CW, 0, (i + 1) * CW, CH)) for i in PICK]
+def pet_frames(family, index):
+    return frames(PETS[family][index][1], SCALE[index])
 
 
 def seed_frames(family):
-    """ほしのたね：かたむいた 輪を もつ 小さな 星。4 コマで 脈うち、光が まわる"""
+    """ほしのたね：かたむいた 輪を もつ 小さな 星（ベタ塗り・1 ドット = 2×2）。4 コマで 脈うち、光が まわる"""
     base, mark = (rgb(c) for c in FAMILIES[family])
-    ink = mix(base, (26, 21, 48), 0.78)
+    ink = rgb(LINE)
     out = []
     for f in range(4):
-        im = Image.new('RGBA', (CW, CH))
-        px = im.load()
-        cx, cy, r = 36, 40, 15 + (f in (1, 2)) * 1
-        for y in range(CH):
-            for x in range(CW):
+        dots = {}
+        cx, cy, r = 18, 20, 8 + (f in (1, 2)) * 0.6
+        for y in range(34):
+            for x in range(36):
                 dx, dy = x - cx + 0.5, y - cy + 0.5
                 d = math.hypot(dx, dy)
-                # 輪（右上がり）
                 u, v = dx * 0.94 - dy * 0.34, dx * 0.34 + dy * 0.94
-                ring = math.hypot(u / 27, v / 7.5)
-                on_ring = 0.86 < ring < 1.06
-                front = v > 0
+                ring = math.hypot(u / 14, v / 4.2)
                 if d < r:
-                    lit = (-dx * 0.5 - dy * 0.8) / r + (0.12 if (x + y) % 2 else 0)
-                    c = rgb('#ffffff') if math.hypot(dx + 5, dy + 6) < 2.4 else mix(base, (255, 255, 255), 0.35) if lit > 0.45 else base if lit > -0.25 else mix(base, ink, 0.35)
-                    # しるし：系統の 色の ほし形の ひび
-                    if abs(dx - 2) + abs(dy - 2) < 5.2 + (f % 2) and min(abs(dx - 2), abs(dy - 2)) < 1.3:
-                        c = mark
-                    if d > r - 1.4:
-                        c = ink
-                    px[x, y] = c + (255,)
-                if on_ring and (front or d >= r):
-                    a = math.atan2(v / 7.5, u / 27)
+                    dots[x, y] = ink if d > r - 1.1 else mark if abs(dx) + abs(dy) < 3.4 and min(abs(dx), abs(dy)) < 1 else base
+                if 0.72 < ring < 1.08 and (v > 0 or d >= r):
+                    a = math.atan2(v / 4.2, u / 14)
                     hot = abs((a - f * math.pi / 2 + math.pi) % (2 * math.pi) - math.pi) < 0.5
-                    px[x, y] = ((255, 255, 255) if hot else mark if ring < 0.98 else mix(mark, ink, 0.55)) + (255,)
-        d2 = ImageDraw.Draw(im)
-        for k, (sx, sy) in enumerate([(14, 18), (58, 22), (52, 60), (18, 58)]):
-            if (k + f) % 4 < 2:
-                d2.point([(sx, sy), (sx + 1, sy), (sx - 1, sy), (sx, sy + 1), (sx, sy - 1)], fill=mark + (255,))
+                    dots[x, y] = (255, 255, 255) if hot else mark
+        for x, y in [q for q, c in dots.items() if c != ink]:
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                dots.setdefault(q, ink)
+        im = Image.new('RGBA', (CW, CH))
+        px = im.load()
+        for (x, y), c in dots.items():
+            for i in (0, 1):
+                for j in (0, 1):
+                    if 0 <= 2 * x + i < CW and 0 <= 2 * y + j < CH: px[2 * x + i, 2 * y + j] = c + (255,)
         out.append(im)
     return out + [Image.new('RGBA', (CW, CH))] * 12
 
@@ -207,7 +202,7 @@ def tree(d, x, y, s, dark='#2f5a3c', mid='#4f8a48', light='#8ab85a', trunk='#6a4
         lump(d, x + dx * s, y + dy * s, r * s, dark, mid, light)
 
 
-def dog():
+def forest():
     im = sky(['#8ec9e8', '#b4e0ec', '#e6f2dc', '#f6ecc8'])
     dots(im, '#ffffff', 5, 4, 14, 56, CLOUD)
     ridge(im, 92, 9, '#86b89a', 3, '#a4ccaa')
@@ -227,7 +222,7 @@ def dog():
     return im
 
 
-def dragon():
+def volcano():
     im = sky(['#5a3a5e', '#a8544e', '#e8905a', '#f8cc88'])
     ridge(im, 74, 20, '#8a4a50', 2, '#a86058', 2); ridge(im, 98, 15, '#6a3844', 9, '#8a4c4c', 2)
     d = ImageDraw.Draw(im)
@@ -354,26 +349,29 @@ def main():
     for sub in ('Art', 'Fonts'):
         os.makedirs(os.path.join(OUT, sub), exist_ok=True)
     save = lambda name, data: open(os.path.join(OUT, 'Art', name), 'wb').write(data)
-    ids = sorted(f[:-4] for f in os.listdir(SRC) if f.endswith('.png'))
-    for name in ids:
-        f = pet_frames(name)
-        save(f'pet_{name}.png', png(sheet(f), 96))
-        font(f'PulsarWalk{name.capitalize()}', walk_loop(f))
-        font(f'PulsarCare{name.capitalize()}', care_loop(f))
-    homes = {'dog': dog, 'dragon': dragon, 'cat': cat, 'machine': machine, 'bird': bird, 'water': water, 'monster': monster}
+    os.makedirs(WEB, exist_ok=True)
+    for family, line in PETS.items():
+        for i, (name, _) in enumerate(line):
+            f = pet_frames(family, i)
+            data = png(sheet(f), 32)
+            save(f'pet_{name}.png', data)
+            if i >= 2:
+                open(os.path.join(WEB, f'{name}.png'), 'wb').write(data)
+            font(f'PulsarWalk{name.capitalize()}', walk_loop(f))
+            font(f'PulsarCare{name.capitalize()}', care_loop(f))
+    homes = {'forest': forest, 'volcano': volcano, 'cat': cat, 'machine': machine, 'bird': bird, 'water': water, 'monster': monster}
     for family in FAMILIES:
         f = seed_frames(family)
         save(f'seed_{family}.png', png(sheet(f), 32))
         font(f'PulsarSeed{family.capitalize()}', seed_loop(f))
         save(f'home_{family}.png', png(homes[family](), 64))
-    if len(sys.argv) > 2:  # 見本：すみかの 上に ペットと たね
-        firsts = {'machine': 'metarion', 'dragon': 'honora', 'cat': 'torahime', 'dog': 'wanko', 'bird': 'hoshiro', 'water': 'kaimaru', 'monster': 'oniko'}
+    if len(sys.argv) > 1:  # 見本：すみかの 上に ペットと たね
         big = Image.new('RGB', (W * 2 + 8, (H + 8) * 4))
-        for k, (family, name) in enumerate(firsts.items()):
+        for k, family in enumerate(PETS):
             im = homes[family]().convert('RGBA')
-            im.alpha_composite(walk_loop(pet_frames(name))[2], (90, 92)); im.alpha_composite(seed_frames(family)[1], (250, 92))
+            im.alpha_composite(walk_loop(pet_frames(family, k % 6))[2], (90, 92)); im.alpha_composite(seed_frames(family)[1], (250, 92))
             big.paste(im.convert('RGB'), (k % 2 * (W + 8), k // 2 * (H + 8)))
-        big.save(sys.argv[2])
+        big.save(sys.argv[1])
 
 
 main()

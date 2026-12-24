@@ -4,15 +4,15 @@ import Testing
 
 @Suite("ウィジェットの ペット：すがた")
 struct VPetFormTests {
-    @Test("43 種。番号は かさならず、知らない 名前は 読めない")
+    @Test("42 種。番号は かさならず、知らない 名前は 読めない")
     func table() {
-        #expect(VPetForm.all.count == 43)
-        #expect(Set(VPetForm.all.map(\.rawValue)).count == 43 && Set(VPetForm.all.map(\.name)).count == 43)
+        #expect(VPetForm.all.count == 42)
+        #expect(Set(VPetForm.all.map(\.rawValue)).count == 42 && Set(VPetForm.all.map(\.name)).count == 42)
         for form in VPetForm.all {
             #expect(VPetForm(rawValue: form.rawValue) == form)
         }
         #expect(VPetForm(rawValue: "pixelDragon") == nil)
-        #expect((try? JSONDecoder().decode([VPetForm].self, from: Data(#"["wanko"]"#.utf8)))?.first?.name == "ワンコ")
+        #expect((try? JSONDecoder().decode([VPetForm].self, from: Data(#"["konomi"]"#.utf8)))?.first?.name == "コノミ")
         #expect((try? JSONDecoder().decode([VPetForm].self, from: Data(#"["x"]"#.utf8))) == nil)
     }
 
@@ -46,7 +46,7 @@ struct VPetLifeTests {
         #expect(pet.phase == .waiting)
         #expect(pet.keys(wide: false) == [.seed0, .seed1, .seed2])
         pet.press(.seed1, now: morning)
-        #expect(pet.phase == .alive && pet.form == nil && pet.family == .dragon && pet.generation == 1)
+        #expect(pet.phase == .alive && pet.form == nil && pet.family == .volcano && pet.generation == 1)
     }
 
     @Test("何回に わけて すすめても 同じ 結果に なる")
@@ -70,7 +70,7 @@ struct VPetLifeTests {
         let pet = planted(.cat)
         #expect(pet.advanced(to: after(4), timeZone: tokyo).form == nil)
         let baby = pet.advanced(to: after(5), timeZone: tokyo)
-        #expect(baby.form?.rawValue == "mimiko" && baby.hunger == 1 && baby.found.count == 1)
+        #expect(baby.form?.rawValue == "kedama" && baby.hunger == 1 && baby.found.count == 1)
         #expect(baby.advanced(to: after(66), timeZone: tokyo).grade == .child)
         var warm = pet
         for _ in 0 ..< 20 {
@@ -96,16 +96,14 @@ struct VPetLifeTests {
         func last(_ family: VPetFamily, _ food: VPetFood) -> [String] {
             raise(family, seed: 3, days: 5, every: 60, care: Care(food: food)).seen.map(\.rawValue)
         }
-        #expect(last(.dragon, .meat) == ["ryuuko", "honora", "bakuryu", "tenryuu"])
-        #expect(last(.dragon, .bean) == ["ryuuko", "kazeru", "bakuryu", "tenryuu"])
-        #expect(last(.dragon, .berry) == ["ryuuko", "kazeru", "raigaru", "tenryuu"])
-        #expect(last(.water, .berry).last == "hoshikujira")
-        #expect(last(.water, .meat).last == "shioryu")
+        #expect(last(.volcano, .meat) == ["hinokoro", "moguma", "dokango", "yougan"])
+        #expect(last(.volcano, .bean) == ["hinokoro", "moguma", "iwayoro", "yougan"])
+        #expect(last(.volcano, .berry) == ["hinokoro", "moguma", "hinohitsuji", "yougan"])
     }
 
     @Test("きずなが たりないと、おとなの まま ぬしに ならない")
     func bondGate() {
-        var pet = grown(.dog, 3)
+        var pet = grown(.forest, 3)
         pet.stageMinutes = 48 * 60
         pet.ageMinutes = 73 * 60
         pet.bond = 49
@@ -142,7 +140,7 @@ struct VPetLifeTests {
             let end = pet.advanced(to: after(3 * 24 * 60), timeZone: tokyo)
             #expect(end.phase == .gone && end.cause != .age && end.neglect > 0)
             #expect(end.records.count == 1)
-            #expect(end.offers.count == 3 && Set(end.offers).count == 3 && end.offers[0] == .dog)
+            #expect(end.offers.count == 3 && Set(end.offers).count == 3 && end.offers[0] == .forest)
         }
     }
 
@@ -293,7 +291,7 @@ struct VPetCareTests {
         #expect(pet.spirit == 3)
         playPerfect(&pet, now: morning)
         #expect(pet.spirit == 3 && pet.screen == .home)
-        #expect(grown(.dog, 3).keys(wide: true).count == 4)
+        #expect(grown(.forest, 3).keys(wide: true).count == 4)
     }
 
     @Test("お世話の 動きは コマ送りで 出て、おわると もどる")

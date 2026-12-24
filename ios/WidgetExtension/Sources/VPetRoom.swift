@@ -164,8 +164,8 @@ struct VPetRoom: View {
 
     private var blanketColor: Color {
         switch pet.family {
-        case .dog: Color(red: 0.72, green: 0.33, blue: 0.26)
-        case .dragon: Color(red: 0.86, green: 0.52, blue: 0.22)
+        case .forest: Color(red: 0.72, green: 0.33, blue: 0.26)
+        case .volcano: Color(red: 0.86, green: 0.52, blue: 0.22)
         case .cat: Color(red: 0.55, green: 0.42, blue: 0.75)
         case .machine: Color(red: 0.36, green: 0.52, blue: 0.62)
         case .bird: Color(red: 0.36, green: 0.60, blue: 0.80)
