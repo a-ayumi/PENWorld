@@ -71,6 +71,27 @@ public enum VPetAct: String, Codable, Sendable {
     }
 }
 
+/// お知らせの しるし。ウィジェットには 言葉を 出さない（言葉は 読み上げの ため だけ）
+public enum VPetMark: String, Codable, Sendable {
+    case heart
+    case star
+    case food
+    case meat
+    case bean
+    case berry
+    case rise
+    case good
+
+    /// 力は、それが のびる 食べもので あらわす
+    static func of(_ axis: VPetAxis) -> VPetMark {
+        switch axis {
+        case .power: .meat
+        case .guarding: .bean
+        case .spirit: .berry
+        }
+    }
+}
+
 /// お世話の あとの 動きの、いまの コマ
 public struct VPetMotion: Sendable, Equatable {
     public let act: VPetAct
@@ -208,12 +229,18 @@ public extension VPet {
             next.bond = bond / 10
         }
         self = next
-        say("たねが ひかった！", .glad, now)
+        say("たねが ひかった！", .glad, now, [.star])
     }
 
     func activeNote(at now: Date) -> String? {
         let passed = now.timeIntervalSince(actAt)
         return !note.isEmpty && passed > -1 && passed < 4 ? note : nil
+    }
+
+    /// お知らせの 絵
+    func activeMarks(at now: Date) -> [VPetMark] {
+        if activeNote(at: now) != nil, !marks.isEmpty { return marks }
+        return justEvolved && screen == .home ? [.star] : []
     }
 
     /// お世話の あとの 動きの、いまの コマ（おわったら nil）
@@ -234,8 +261,9 @@ public extension VPetWish {
 }
 
 private extension VPet {
-    mutating func say(_ text: String, _ motion: VPetAct?, _ now: Date) {
+    mutating func say(_ text: String, _ motion: VPetAct?, _ now: Date, _ signs: [VPetMark] = []) {
         note = text
+        marks = signs
         act = motion
         actAt = now
     }
@@ -249,7 +277,7 @@ private extension VPet {
                 warmth += 1
                 stageMinutes += 1
             }
-            say("ぽかぽか…", .glad, now)
+            say("ぽかぽか…", .glad, now, [.heart])
         default: goHome()
         }
     }
@@ -287,7 +315,7 @@ private extension VPet {
         goHome()
         if next == .game {
             guard hunger > 0 else {
-                say("おなか ぺこぺこ", .sad, now)
+                say("おなか ぺこぺこ", .sad, now, [.food])
                 return
             }
             let length = grade == .elder ? 5 : grade == .adult ? 4 : 3
@@ -319,9 +347,9 @@ private extension VPet {
                 lastTreatAge = ageMinutes
                 addBond(nature == .hungry ? 3 : 2)
             }
-            say("だいこうぶつ！", .eat, now)
+            say("だいこうぶつ！", .eat, now, [.heart, .of(food.axis), .rise])
         } else {
-            say("もぐもぐ \(food.axis.title)↑", .eat, now)
+            say("もぐもぐ \(food.axis.title)↑", .eat, now, [.of(food.axis), .rise])
         }
     }
 
@@ -329,7 +357,7 @@ private extension VPet {
         wish = nil
         mood = min(VPetLimit.gauge, mood + 1)
         addBond(6)
-        say("ねがいが かなった！", motion, now)
+        say("ねがいが かなった！", motion, now, [.star, .heart, .rise])
     }
 
     mutating func pat(now: Date) {
@@ -353,7 +381,7 @@ private extension VPet {
         lastPatAge = ageMinutes
         mood = min(VPetLimit.gauge, mood + 2)
         addBond(nature == .lonely ? 3 : 2)
-        say("きずな ↑", .glad, now)
+        say("きずな ↑", .glad, now, [.heart, .rise])
     }
 
     mutating func careFor(now: Date) {
@@ -370,7 +398,7 @@ private extension VPet {
             tucked = true
             say("おやすみ…", nil, now)
         } else {
-            say(asleep ? "すやすや…" : "いまは だいじょうぶ", nil, now)
+            say(asleep ? "すやすや…" : "いまは だいじょうぶ", nil, now, asleep ? [] : [.good])
         }
     }
 
@@ -389,10 +417,10 @@ private extension VPet {
                 grow(fuel, nature == .playful ? 4 : 3)
                 addBond(3)
             }
-            say(counts ? "かんぺき！ \(fuel.title)↑↑" : "かんぺき！", .glad, now)
+            say(counts ? "かんぺき！ \(fuel.title)↑↑" : "かんぺき！", .glad, now, counts ? [.star, .of(fuel), .rise, .rise] : [.star])
         } else {
             if counts { grow(fuel, 1) }
-            say("\(play.hits)/\(play.pattern.count) あたり", play.hits > 0 ? .glad : .sad, now)
+            say("\(play.hits)/\(play.pattern.count) あたり", play.hits > 0 ? .glad : .sad, now, counts ? [.of(fuel), .rise] : [])
         }
         if wished { grantWish(now: now, .glad) }
     }

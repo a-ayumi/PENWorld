@@ -33,6 +33,27 @@ struct HomeScenery: View {
     }
 }
 
+/// 背景が すける 時の 景色：空は 無く、山・木・家の でこぼこが そのまま ふちに なる
+struct CutScenery: View {
+    let entry: VPetEntry
+    let wide: Bool
+
+    var body: some View {
+        let pet = entry.pet
+        let hour = Calendar.current.component(.hour, from: entry.date)
+        let family = pet.phase == .waiting ? VPetFamily.forest : pet.family
+        if let image = PetArt.image(family.cutImage(wide: wide, night: pet.asleep || hour >= 19 || hour < 6)) {
+            Image(uiImage: image)
+                .interpolation(.none)
+                .resizable()
+                .keepsColor()
+                .scaledToFit()
+                .modifier(MonoScreen(enabled: entry.colorMode == .monochrome))
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 /// 景色の 上の ペット。さわると なでる
 struct VPetRoom: View {
     let pet: VPet
@@ -40,17 +61,15 @@ struct VPetRoom: View {
     let colorMode: LcdColorMode
     /// 1 ドットの 大きさ
     let dot: CGFloat
-    /// 背景が すける 時：うき島に のる
-    var island = false
-    /// 島の 上の 面の 高さ（ドット）
-    var lift: CGFloat = 15
+    /// 足もとを 上げる（ドット）
+    var lift: CGFloat = 0
     /// 色が ぬける 表示の 時：動く 絵（文字）を やめて 色の のこる 絵に する
     var still = false
 
     var body: some View {
         GeometryReader { geo in
             touchable(geo.size)
-                .overlay(alignment: .topLeading) { if pet.phase == .alive, pet.form != nil, note == nil { gauges } }
+                .overlay(alignment: .topLeading) { if pet.phase == .alive, pet.form != nil, marks.isEmpty { gauges } }
                 .overlay(alignment: .top) { noteView }
         }
         .modifier(MonoScreen(enabled: colorMode == .monochrome))
@@ -77,9 +96,9 @@ struct VPetRoom: View {
     @ViewBuilder
     private func content(_ size: CGSize) -> some View {
         switch pet.phase {
-        case .waiting: seeds(size, title: "ほしのたねを えらぼう", detail: nil)
-        case .gone: seeds(size, title: "おほしさまに なった", detail: "\(pet.name)・\(pet.ageDays)さい・\(pet.generation)だいめ")
-        case .moved: seeds(size, title: "はこにわへ ひっこした", detail: "つぎの たねを えらぼう")
+        case .waiting: seeds(size, icon: nil)
+        case .gone: seeds(size, icon: .star)
+        case .moved: seeds(size, icon: .home)
         case .alive:
             switch pet.screen {
             case .status: StatusCard(pet: pet, dot: dot)
@@ -89,10 +108,9 @@ struct VPetRoom: View {
         }
     }
 
-    private func seeds(_ size: CGSize, title: String, detail: String?) -> some View {
+    private func seeds(_ size: CGSize, icon: PixelIconKind?) -> some View {
         VStack(spacing: dot * 2) {
-            text(title)
-            if let detail { text(detail, scale: 0.82).opacity(0.85) }
+            if let icon { chip([icon]) }
             HStack(spacing: 0) {
                 ForEach(pet.offers, id: \.self) { family in
                     VPetSprite(sheet: family.seedImage, height: min(size.width / 3.1, size.height * 0.62))
@@ -106,21 +124,7 @@ struct VPetRoom: View {
     // MARK: - ふだん
 
     private func petHeight(_ size: CGSize) -> CGFloat {
-        min(size.height * 0.8, dot * 68, island ? size.height - dot * (lift + 9) : .infinity)
-    }
-
-    /// うき島。ペットの 足が 上の 面に のる
-    @ViewBuilder
-    private func ground(_ height: CGFloat) -> some View {
-        if let image = PetArt.image(pet.family.islandImage) {
-            let unit = height / 34
-            Image(uiImage: image)
-                .interpolation(.none)
-                .resizable()
-                .keepsColor()
-                .frame(width: unit * 52, height: unit * 15)
-                .offset(y: unit * 15 - dot * lift - unit * 1.5)
-        }
+        min(size.height * 0.8, dot * 68)
     }
 
     private func home(_ size: CGSize) -> some View {
@@ -149,8 +153,7 @@ struct VPetRoom: View {
             .overlay(alignment: .top) { if let active { effect(active.act, active.beat) } }
             .overlay(alignment: .bottom) { if pet.tucked { Blanket(dot: dot, color: blanketColor).offset(y: dot * 2) } }
         }
-        .padding(.bottom, island ? dot * lift : 0)
-        .background(alignment: .bottom) { if island { ground(height) } }
+        .padding(.bottom, dot * lift)
         .frame(width: size.width, height: size.height, alignment: .bottom)
         .overlay(alignment: .topTrailing) { bubble }
     }
@@ -230,37 +233,30 @@ struct VPetRoom: View {
         }
     }
 
-    /// お知らせ（出て いる 間は 目もりの かわり）
-    private var note: String? {
-        guard pet.phase == .alive else { return nil }
-        return pet.activeNote(at: date) ?? (pet.justEvolved && pet.screen == .home ? "\(pet.name)に なった！" : nil)
+    /// お知らせの 絵（出て いる 間は 目もりの かわり）
+    private var marks: [VPetMark] {
+        pet.phase == .alive ? pet.activeMarks(at: date) : []
     }
 
     @ViewBuilder
     private var noteView: some View {
-        if let note {
-            text(note)
-                .padding(.horizontal, dot * 4)
-                .padding(.vertical, dot * 1.5)
-                .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: dot * 4))
-                .allowsHitTesting(false)
-        }
+        if !marks.isEmpty { chip(marks.map(PixelIconKind.init)).allowsHitTesting(false) }
     }
 
-    private func text(_ value: String, scale: CGFloat = 1) -> some View {
-        Text(value)
-            .font(.system(size: dot * 7.6 * scale, weight: .heavy, design: .rounded))
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.6), radius: 1, y: 1)
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
+    private func chip(_ icons: [PixelIconKind]) -> some View {
+        HStack(spacing: dot * 3) {
+            ForEach(icons.indices, id: \.self) { PixelIcon(kind: icons[$0], dot: dot) }
+        }
+        .padding(.horizontal, dot * 4)
+        .frame(height: dot * 13)
+        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: dot * 4))
     }
 
     // MARK: - とっくん
 
     private func game(_ size: CGSize) -> some View {
         // しるしの 下に おさまる 大きさ
-        let height = min(petHeight(size) * 0.86, size.height - dot * (28 + (island ? lift : 0)))
+        let height = min(petHeight(size) * 0.86, size.height - dot * (28 + lift))
         let active = pet.activeAct(at: date)
         let play = pet.game
         let showing = play?.isShowing(at: date) ?? false
@@ -271,8 +267,7 @@ struct VPetRoom: View {
                 height: height
             )
         }
-        .padding(.bottom, island ? dot * lift : 0)
-        .background(alignment: .bottom) { if island { ground(height) } }
+        .padding(.bottom, dot * lift)
         .frame(width: size.width, height: size.height, alignment: .bottom)
         .overlay(alignment: .top) {
             HStack(spacing: dot * 2) {
@@ -283,7 +278,8 @@ struct VPetRoom: View {
             .padding(.top, dot * 14)
         }
         .overlay(alignment: .topTrailing) {
-            text(play?.isOver == true ? "" : showing ? "おぼえて！" : "おなじ じゅんに", scale: 0.85)
+            // 目 = おぼえる / 手 = 同じ 順に おす
+            if play?.isOver == false, marks.isEmpty { chip([showing ? .eye : .hand]) }
         }
     }
 

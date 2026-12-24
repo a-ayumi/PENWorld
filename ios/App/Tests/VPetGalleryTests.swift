@@ -157,7 +157,11 @@ struct VPetGalleryTests {
         }
         for family in VPetFamily.allCases {
             #expect(PetArt.frame(family.seedImage, .idle) != nil && PetArt.image(family.homeImage) != nil, "\(family)")
-            #expect(PetArt.image(family.islandImage) != nil && VPetTicker.exists(family.seedFont), "\(family)")
+            #expect(VPetTicker.exists(family.seedFont), "\(family)")
+            for wide in [true, false] {
+                #expect(PetArt.image(family.cutImage(wide: wide, night: false)) != nil, "\(family)")
+                #expect(PetArt.image(family.cutImage(wide: wide, night: true)) != nil, "\(family)")
+            }
         }
         let digits = VStack(alignment: .leading, spacing: 4) {
             ForEach(["happara", "yakou"], id: \.self) { id in

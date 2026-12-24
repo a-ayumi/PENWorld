@@ -79,29 +79,20 @@ struct PulsarLiveActivityWidget: Widget {
         let pose = PulsarWalkPose.forStep(pet.asleep ? 0 : state.walkStep)
         return sprite(pet, size: size, step: state.walkStep, facingRight: pose.facingRight)
             .overlay(alignment: .topTrailing) {
-                if pet.isCalling { text("！").foregroundStyle(.yellow).offset(x: 8) }
+                if pet.isCalling { PixelIcon(kind: .alert, dot: 2, color: .yellow).offset(x: 8) }
             }
             .offset(x: CGFloat(pose.offsetX) * travel, y: CGFloat(pose.hopY))
     }
 
-    private func text(_ value: String) -> some View {
-        Text(value)
-            .font(.system(size: 11, weight: .bold, design: .rounded))
-            .lineLimit(1)
-    }
-
+    /// いまの ようすを 1 つの 絵で
     private func line(_ pet: VPet) -> some View {
-        switch pet.phase {
-        case .waiting: text("ウィジェットで たねを えらぼう")
-        case .gone: text("おほしさまに なった")
-        case .moved: text("はこにわへ ひっこした")
-        case .alive:
-            if let first = pet.needs.first {
-                text("\(first.title)が いるよ")
-            } else {
-                text(pet.asleep ? "ぐっすり" : pet.name)
-            }
+        let kind: PixelIconKind = switch pet.phase {
+        case .waiting: .seed
+        case .gone: .star
+        case .moved: .home
+        case .alive: pet.needs.first.map(PixelIconKind.init) ?? (pet.asleep ? .sleep : .heart)
         }
+        return PixelIcon(kind: kind, dot: 1.8, color: pet.needs.isEmpty ? .white : .yellow)
     }
 
     private func gauge(_ icon: PixelIconKind, _ count: Int) -> some View {
@@ -116,12 +107,9 @@ struct PulsarLiveActivityWidget: Widget {
         HStack(spacing: 6) {
             ForEach([VPetKey.care, .pat], id: \.rawValue) { key in
                 Button(intent: VPetKeyIntent(key)) {
-                    HStack(spacing: 5) {
-                        PixelIcon(kind: PixelIconKind(key, pet: pet), dot: 1.6, color: pet.isWanted(key) ? .black : .white)
-                        text(pet.title(of: key)).foregroundStyle(pet.isWanted(key) ? .black : .white)
-                    }
-                    .frame(width: 84, height: 34)
-                    .background(pet.isWanted(key) ? Self.mint : .white.opacity(0.16), in: RoundedRectangle(cornerRadius: 9))
+                    PixelIcon(kind: PixelIconKind(key, pet: pet), dot: 2, color: pet.isWanted(key) ? .black : .white)
+                        .frame(width: 72, height: 34)
+                        .background(pet.isWanted(key) ? Self.mint : .white.opacity(0.16), in: RoundedRectangle(cornerRadius: 9))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(pet.title(of: key))

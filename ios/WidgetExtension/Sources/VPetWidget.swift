@@ -112,10 +112,9 @@ struct VPetBody: View {
 
     /// 横長は キーを 右に たてに ならべる（たねを えらぶ 時は 下に よこ）
     private func layout(dot: CGFloat, key: CGFloat, gap: CGFloat, inset: CGFloat) -> some View {
+        let cut = floating || !hasScenery
         let column = family == .systemMedium && entry.pet.phase == .alive
         let keys = entry.pet.keys(wide: family != .systemSmall)
-        // 小さい 大きさで 3 つ ならぶ 時は、字が 切れない ように 絵の 下へ
-        let tight = family == .systemSmall && keys.count > 2
         let stack = column ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
         let bar = column ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
         return stack {
@@ -124,8 +123,7 @@ struct VPetBody: View {
                 date: entry.date,
                 colorMode: entry.colorMode,
                 dot: dot,
-                island: floating || !hasScenery,
-                lift: family == .systemSmall ? 15 : 22,
+                lift: cut && family == .systemMedium ? 10 : 0,
                 still: mode != .fullColor
             )
             bar {
@@ -134,15 +132,15 @@ struct VPetBody: View {
                         key: item,
                         pet: entry.pet,
                         palette: .forSkin(entry.skin),
-                        stacked: family == .systemLarge || tight,
-                        dot: family == .systemLarge ? 2 : tight ? 1.25 : 1.6
+                        dot: key / 16
                     )
                     .frame(maxHeight: key)
                 }
             }
-            .frame(width: column ? 92 : nil, height: column ? nil : key)
+            .frame(width: column ? 58 : nil, height: column ? nil : key)
         }
         .padding(inset)
+        .background(alignment: .bottom) { if cut { CutScenery(entry: entry, wide: family == .systemMedium) } }
     }
 }
 

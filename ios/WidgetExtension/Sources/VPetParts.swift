@@ -6,6 +6,8 @@ import SwiftUI
 enum PixelIconKind {
     case food, train, broom, heal, blanket, status, hand, back, meat, bean, berry
     case wave, spike, block, heart, sleep, star, home, miss, hidden, seed
+    case rise, next, good, eye, sun, face, alert
+    case leaf, flame, cat, gear, wing, drop, ghost
 
     init(_ key: VPetKey, pet: VPet) {
         switch key {
@@ -22,7 +24,7 @@ enum PixelIconKind {
         case .wave: self = .wave
         case .spike: self = .spike
         case .block: self = .block
-        case .seed0, .seed1, .seed2: self = .seed
+        case .seed0, .seed1, .seed2: self = pet.offer(key).map(PixelIconKind.init) ?? .seed
         }
     }
 
@@ -31,6 +33,50 @@ enum PixelIconKind {
         case .meat: self = .meat
         case .bean: self = .bean
         case .berry: self = .berry
+        }
+    }
+
+    init(_ family: VPetFamily) {
+        switch family {
+        case .forest: self = .leaf
+        case .volcano: self = .flame
+        case .cat: self = .cat
+        case .machine: self = .gear
+        case .bird: self = .wing
+        case .water: self = .drop
+        case .monster: self = .ghost
+        }
+    }
+
+    init(_ mark: VPetMark) {
+        switch mark {
+        case .heart: self = .heart
+        case .star: self = .star
+        case .food: self = .food
+        case .meat: self = .meat
+        case .bean: self = .bean
+        case .berry: self = .berry
+        case .rise: self = .rise
+        case .good: self = .good
+        }
+    }
+
+    init(_ need: VPetNeed) {
+        switch need {
+        case .heal: self = .heal
+        case .clean: self = .broom
+        case .food: self = .food
+        case .play: self = .train
+        }
+    }
+
+    init(_ nature: VPetNature) {
+        switch nature {
+        case .hungry: self = .food
+        case .playful: self = .train
+        case .calm: self = .sleep
+        case .lonely: self = .hand
+        case .tidy: self = .broom
         }
     }
 
@@ -64,6 +110,40 @@ enum PixelIconKind {
         case .home: ["....#....", "...###...", "..#####..", ".#######.", "#########", ".##...##.", ".##.#.##.", ".##.#.##."]
         case .miss: ["#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"]
         case .hidden: [".......", ".......", "..###..", "..###..", "..###..", ".......", "......."]
+        case .rise: ["...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.."]
+        case .next: ["...#...", "...##..", "######.", "#######", "######.", "...##..", "...#..."]
+        case .good: ["........#", ".......##", "......##.", "#....##..", "##..##...", ".####....", "..##....."]
+        case .eye: ["..#####..", ".#.....#.", "#..###..#", "#..###..#", "#..###..#", ".#.....#.", "..#####.."]
+        case .sun: [
+                "....#....",
+                ".#.....#.",
+                "...###...",
+                "..#####..",
+                "#.#####.#",
+                "..#####..",
+                "...###...",
+                ".#.....#.",
+                "....#....",
+            ]
+        case .face: [".#######.", "#.......#", "#.#...#.#", "#.#...#.#", "#.......#", "#.#...#.#", "#..###..#", ".#######."]
+        case .alert: ["##", "##", "##", "##", "..", "##"]
+        case .leaf: [".....####", "...######", "..####.##", ".####.###", ".###.####", ".##.####.", ".#.####..", "#........"]
+        case .flame: ["...#.....", "...##....", "..####.#.", ".####.##.", ".########", "###..####", "###...###", ".##...##."]
+        case .cat: ["##.....##", "###...###", "#########", "##.###.##", "##.###.##", "#########", "####.####", ".#######."]
+        case .gear: [
+                "...###...",
+                ".#.###.#.",
+                ".#######.",
+                "###...###",
+                "###...###",
+                "###...###",
+                ".#######.",
+                ".#.###.#.",
+                "...###...",
+            ]
+        case .wing: ["#######..", ".#######.", "..#######", "#.#######", ".########", "..######.", "...####..", "....#...."]
+        case .drop: ["....#....", "...###...", "...###...", "..#####..", ".#######.", ".##.####.", ".##.####.", "..#####.."]
+        case .ghost: ["..#####..", ".#######.", ".#.###.#.", ".#.###.#.", ".#######.", ".#######.", ".#######.", ".#.#.#.#."]
         case .seed: ["...###..#", "..#####.#", ".######.#", ".######.#", ".#####.#.", "#.##..#..", "#....##..", ".####...."]
         }
     }
@@ -131,40 +211,29 @@ struct KeyPalette {
     }
 }
 
-/// 景色の 上に うかぶ キー。押すと すぐ そのことが おきる。いま いる お世話は 色が つく
+/// 景色の 上に うかぶ キー（絵だけ）。押すと すぐ そのことが おきる。いま いる お世話は 色が つく
 struct FloatingKey: View {
     let key: VPetKey
     let pet: VPet
     let palette: KeyPalette
-    /// 絵を 上・字を 下に（大きい ウィジェット）
-    let stacked: Bool
     let dot: CGFloat
 
     var body: some View {
         let wanted = pet.isWanted(key)
-        let ink = wanted ? Color(red: 0.16, green: 0.10, blue: 0.08) : .white
         // する ことが ない「おせわ」は うすく
         let idle = key == .care && !wanted
         Button(intent: VPetKeyIntent(key)) {
-            layout {
-                PixelIcon(kind: PixelIconKind(key, pet: pet), dot: dot, color: ink)
-                Text(pet.title(of: key))
-                    .font(.system(size: dot * 7, weight: .heavy, design: .rounded))
-                    .foregroundStyle(ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.55)
-            }
+            PixelIcon(
+                kind: PixelIconKind(key, pet: pet),
+                dot: dot,
+                color: wanted ? Color(red: 0.16, green: 0.10, blue: 0.08) : .white
+            )
             .opacity(idle ? 0.5 : 1)
-            .padding(.horizontal, dot * 3)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(wanted ? palette.mark : palette.base.opacity(0.62), in: RoundedRectangle(cornerRadius: 16))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(pet.title(of: key))
-    }
-
-    private var layout: AnyLayout {
-        stacked ? AnyLayout(VStackLayout(spacing: dot * 1.6)) : AnyLayout(HStackLayout(spacing: dot * 2.2))
     }
 }

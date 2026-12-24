@@ -14,75 +14,96 @@ struct MonoScreen: ViewModifier {
     }
 }
 
-/// ようす（3 ページ）
+/// ようす（3 ページ・絵と 数字だけ）
 struct StatusCard: View {
     let pet: VPet
     let dot: CGFloat
 
+    private static let grades: [VPetGrade] = [.seed, .baby, .child, .adult, .elder]
+    private static let pink = Color(red: 1, green: 0.5, blue: 0.62)
+
     var body: some View {
-        VStack(spacing: dot * 2.6) {
+        VStack(spacing: dot * 3.4) {
             switch pet.statusPage {
             case 0:
-                line(pet.name, "\(pet.grade.title)・\(pet.ageDays)さい", scale: 1.1)
-                line("せいかく", pet.form == nil ? "？" : pet.nature.title)
-                line("すきなもの", pet.favoriteKnown ? pet.favorite.title : "？")
-                line("\(pet.family.title)の なかま", "\(pet.generation)だいめ")
-            case 1:
-                ForEach(VPetAxis.allCases, id: \.self) { axis in
-                    bar(axis.title, Double(pet.value(axis)) / 30, axis == pet.topAxis && pet.value(axis) > 0 ? .orange : .white)
+                // そだち / 日数 と なんだいめ / せいかく / すきな もの
+                line(.star) {
+                    ForEach(Self.grades, id: \.self) { grade in
+                        Rectangle().fill(.white.opacity(grade <= pet.grade ? 1 : 0.25)).frame(width: dot * 6, height: dot * 5)
+                    }
                 }
-                bar("きずな", Double(pet.bond) / Double(VPetLimit.bond), Color(red: 1, green: 0.5, blue: 0.62))
+                line(.sun) {
+                    number("\(pet.ageDays)")
+                    PixelIcon(kind: .seed, dot: dot).padding(.leading, dot * 6)
+                    number("\(pet.generation)")
+                }
+                line(.face) { icon(pet.form == nil ? .hidden : PixelIconKind(pet.nature)) }
+                line(.heart) { icon(pet.favoriteKnown ? PixelIconKind(pet.favorite) : .hidden) }
+            case 1:
+                // 力は、それが のびる 食べもので あらわす
+                ForEach(VPetFood.allCases, id: \.self) { food in
+                    let value = pet.value(food.axis)
+                    bar(PixelIconKind(food), Double(value) / 30, food.axis == pet.topAxis && value > 0 ? .orange : .white)
+                }
+                bar(.heart, Double(pet.bond) / Double(VPetLimit.bond), Self.pink)
             default:
-                line("であった なかま", "\(pet.found.count)/\(VPetForm.all.count)")
-                Text(hint)
-                    .font(font(0.9))
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.6)
+                line(PixelIconKind(pet.family)) { number("\(pet.found.count)/\(VPetForm.all.count)") }
+                next
             }
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, dot * 8)
+        .padding(.horizontal, dot * 9)
         .padding(.top, dot * 10)
         .frame(maxWidth: 260, maxHeight: .infinity)
         .frame(maxWidth: .infinity)
         .background(.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 14))
     }
 
-    private var hint: String {
-        switch pet.grade {
-        case .seed: "あたためると\nはやく うまれるよ"
-        case .baby: "たべたもので\nとくいな ちからが かわるよ"
-        case .child: "ごはんの あとの とっくんで\n\(pet.topAxis.title)が のびているよ"
-        case .adult:
-            pet.bond >= VPetLimit.elderBond ? "もうすぐ ぬしに なれそう" : "きずなが もっと つよければ\nぬしに なれるよ"
-        case .elder: "アプリの メニューから\nはこにわへ ひっこせるよ"
+    /// つぎに おきる こと
+    private var next: some View {
+        HStack(spacing: dot * 5) {
+            switch pet.grade {
+            case .seed: icon(.hand); icon(.next); icon(.seed)
+            case .baby: icon(.food); icon(.next); icon(.rise)
+            case .child: icon(.train); icon(PixelIconKind(topFood)); icon(.next); icon(.rise)
+            case .adult: icon(.heart); icon(.next); icon(.star)
+            case .elder: icon(.star); icon(.next); icon(.home)
+            }
         }
+        .padding(.top, dot * 4)
     }
 
-    private func font(_ scale: CGFloat) -> Font {
-        .system(size: dot * 7 * scale, weight: .heavy, design: .rounded)
+    private var topFood: VPetFood {
+        VPetFood.allCases.first { $0.axis == pet.topAxis } ?? .meat
     }
 
-    private func line(_ name: String, _ value: String, scale: CGFloat = 1) -> some View {
-        HStack {
-            Text(name)
+    private func icon(_ kind: PixelIconKind) -> some View {
+        PixelIcon(kind: kind, dot: dot * 1.1)
+    }
+
+    private func number(_ value: String) -> some View {
+        Text(value).font(.system(size: dot * 9, weight: .heavy, design: .rounded)).lineLimit(1)
+    }
+
+    private func line(_ kind: PixelIconKind, @ViewBuilder _ value: () -> some View) -> some View {
+        HStack(spacing: dot * 2) {
+            icon(kind)
             Spacer(minLength: dot * 2)
-            Text(value)
+            value()
         }
-        .font(font(scale))
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
+        .frame(height: dot * 10)
     }
 
-    private func bar(_ name: String, _ value: Double, _ color: Color) -> some View {
-        HStack(spacing: dot * 3) {
-            Text(name).font(font(0.95)).frame(width: dot * 25, alignment: .leading)
+    private func bar(_ kind: PixelIconKind, _ value: Double, _ color: Color) -> some View {
+        HStack(spacing: dot * 4) {
+            icon(kind).frame(width: dot * 11)
             GeometryReader { geo in
                 Rectangle().fill(.white.opacity(0.2))
                 Rectangle().fill(color).frame(width: geo.size.width * min(1, max(0, value)))
             }
             .frame(height: dot * 5)
         }
+        .frame(height: dot * 10)
     }
 }
 

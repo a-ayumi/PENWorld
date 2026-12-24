@@ -58,7 +58,11 @@ public enum VPetFamily: String, Codable, Sendable, CaseIterable {
 
     public var seedImage: String { "seed_\(rawValue)" }
     public var homeImage: String { "home_\(rawValue)" }
-    public var islandImage: String { "island_\(rawValue)" }
+    /// 背景が すける 時の 景色（空が 無い）
+    public func cutImage(wide: Bool, night: Bool) -> String {
+        "cut_\(rawValue)_\(wide ? "wide" : "square")\(night ? "_night" : "")"
+    }
+
     public var seedFont: String { "PulsarSeed\(rawValue.capitalized)" }
 }
 

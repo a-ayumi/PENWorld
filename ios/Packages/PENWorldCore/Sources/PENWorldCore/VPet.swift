@@ -116,6 +116,7 @@ public struct VPet: Codable, Sendable, Equatable {
     /// さっき した ことの 動き
     public internal(set) var act: VPetAct?
     public internal(set) var note = ""
+    public internal(set) var marks: [VPetMark] = []
     public internal(set) var actAt = Date(timeIntervalSince1970: 0)
 
     public var skin: LcdShellSkin = .steelBlue
