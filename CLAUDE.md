@@ -15,7 +15,7 @@ Three.js + TypeScript + Vite + vite-plugin-pwa。机の上に浮かぶ 3D の本
 
 ## 構成
 - `src/main.ts` — レンダラー、ライト、ポストエフェクト、ボタン操作、ループ
-- `src/device.ts` — 本体の 3D モデルと、きせかえ用の柄 `SKINS`（7 種）と かたち `SHAPES`（たまご / くま / おはな = かわいい系、ロボ / メカ = きかい系）
+- `src/device.ts` — 本体の 3D モデルと、きせかえ用の柄 `SKINS`（7 種）と かたち `SHAPES`（ランタン = 最初 / おうち / びん = かわいい系、ラジオ / たんさくき = きかい系）
 - `src/places.ts` — 本体の後ろの「人間側」の場所 6 種（机・電車・通学路・教室・バーガーショップ・公園）。実在の店や施設は描かない
 - `src/world/items.ts` — 置き物 13 種（なえ・ボール・たき火・おまもり・だいくどうぐ・まもりのさく・おはか・ベンチ・ランタン・ぬいぐるみ・おうえんばた・はなだん・ミニすべりだい）の説明 `ITEM_INFO`・上限 `ITEM_SPEC`・モデル `buildItem()`・見た目のアニメ `tickItem()`。効果は World.ts（`think()` / `updateItems()`）
 - `src/world/shop.ts` — ショップの商品 `SHOP`（カテゴリ別・安い順）・タブ式の画面 `drawShop()`・タップ判定 `shopTap()`・9×9 のアイコン
@@ -55,7 +55,7 @@ Three.js + TypeScript + Vite + vite-plugin-pwa。机の上に浮かぶ 3D の本
 - 技は種族ごとに `SKILLS`（shot / burst / dash / rain / heal / wave）。`useSkill` で出し、技名はメッセージ欄に出す。バトル中に「バトル」アイコン = おうえん（次の攻撃で技）
 - `main` に push すると `.github/workflows/pages.yml` が GitHub Pages に公開する
 - ボタンは A（アイコン選択）/ B（決定・何も選んでいなければステータス）/ C（キャンセル専用）。キー A/B/C・Z/X・1/2/3 でも押せる。**画面に入る・出るは C ではなく外側**：下の「▶ 画面に入る」ボタン / Enter / 画面の中の「本体にもどる」/ Esc
-- **本体のかたち**：`buildDevice(screenTexture, shape)` が かたちごとに 外形・耳や角・ボタンの形・飾りを作る。液晶（正方形）・ボタン・ロゴの位置は全かたち共通なので、カメラの枠や当たり判定は変わらない。かたちを足す時は `SHAPES` と `shapeSpec()` と飾りの分岐を足し、`main.ts` の `setShape()` が作り直して今の柄をつけ直す。保存キーは `pulsar-shape`
+- **本体のかたち（2026-12-24 に つくりなおし）**：どれも「中に 小さな 世界が 入っている 入れもの」。**たまご形・丸い 3 つ ならびの ボタン・キーホルダーの 輪は つかわない**（実在の 携帯ペットに 似せない）。操作は A = 回す つまみ（えらぶ）/ B = 横長の キー（きめる）/ C = 小さな キー（もどる）で、文字も 日本語で 印刷する。`buildDevice(screenTexture, shape)` が 外形・飾りを 作り、液晶（正方形）・操作（`KEYS`）・ロゴの 位置は 全かたち 共通なので、カメラの枠や当たり判定は変わらない。かたちを足す時は `SHAPES` と `shapeSpec()` と飾りの分岐を足し、`main.ts` の `setShape()` が作り直して今の柄をつけ直す。保存キーは `pulsar-shape`（前の かたちの 番号は `shapeOf()` が いちばん 近い 物に かえる）。確かめは `tools/test/shapes.cjs`。**アイコン**は `node tools/icon/build.cjs` が ぜんぶ（web・iOS）を つくる（ランタンの 中の 町と 輪の ある 星）
 - **背景の場所**（`places.ts`）：机の上は立てかけ、ほかは「手に持って（すわって）遊んでいる景色」。`PlaceInst.held` の場所は、本体を少し手前に傾けて小さく揺らし、机や床の面（`desk.visible = false`）の代わりに `lapBand()`（ひざ・つくえ・トレー・足もとの絵 + 下へ続く同色の面）を置く。手は描かない。新しい場所を足す時は `HELD` と `lapBand` に足す
 - **おねがい・季節・バッジ**（`src/missions.ts`）：World は出来事のたびに `this.stat('wins')` のように数を足す（`counters`、通算）。日替わりミッションはローカル日付をシードに 3 つ（かんたん/ふつう/むずかしい、テンプレート 21 種）、進捗は日の始まりの `base` との差。時計を戻しても「最後に見た日付」より前にはならない。季節は月から（`?season=spring|summer|autumn|winter` で固定）：春＝花びら / 夏＝夜のちょうちん / 秋＝実り 1.5 倍 / 冬＝雪が出やすい・ゆきだるま。季節の品は `SEASON_SHOP` を `syncSeasonShop()` で `SHOP` の末尾に足し引きする。実績は `ACHIEVEMENTS`（`test(stats, gauges)`）に 1 行足すだけ。色ちがいの機能は `world.stat('shiny')` を呼べば実績が取れる
 - 本体ビューは「液晶 + ボタン」が画面いっぱいになる距離（`resize()` の needW/needH）。本体の縁や背景ははみ出してよい。距離は せってい の「がめん」（`SCREEN_SIZES`：ひろめ = 昔の ロゴまで / ふつう = 既定・液晶と ボタン / おおきめ = ボタンの 下は はみ出す。`pulsar-size`）

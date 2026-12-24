@@ -17,7 +17,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { EXTRAS, World, type Sfx } from './world/World'
-import { buildDevice } from './device'
+import { buildDevice, shapeOf } from './device'
 import { FinishShader, MOODS, dustParticles, moodForHour, type Mood } from './scene'
 import { PLACES, buildPlace, type PlaceId, type PlaceInst } from './places'
 import { SHAPES, SKINS, type ShapeId, type SkinId } from './device'
@@ -137,13 +137,12 @@ try {
 const world = new World(charaStyle)
 // にっき・おかえりレポート（journalui.ts）。留守の早送り中は world.update を止める
 const journalUI = initJournal(world)
-// 本体のかたち（かわいい系・きかい系）。保存してあるものがあれば それで始める
+// 本体のかたち。保存してあるものがあれば それで始める
 let shapeId: ShapeId = (() => {
   try {
-    const v = localStorage.getItem('pulsar-shape')
-    return v && Object.prototype.hasOwnProperty.call(SHAPES, v) ? (v as ShapeId) : 'mecha'
+    return shapeOf(localStorage.getItem('pulsar-shape'))
   } catch {
-    return 'mecha'
+    return shapeOf(null)
   }
 })()
 let device = buildDevice(world.texture, shapeId)
@@ -1584,6 +1583,7 @@ renderer.setAnimationLoop((t) => {
   for (const b of buttonList) {
     const p = b.userData.press as number
     b.position.z = (b.userData.restZ as number) - p * 0.045
+    if (b.userData.dial) b.rotation.y = -p * 0.7
     b.userData.press = Math.max(0, p - dt * 7)
   }
 
@@ -1659,6 +1659,12 @@ const iosBridge = setupIOSBridge(world, renderer)
   renderer,
   composer,
   setShape: (id: ShapeId) => ((shapeId = id), setShape(id)),
+  /** テスト用：操作 3 つの 画面の 上の 場所 */
+  keySpots: () =>
+    buttonList.map((b) => {
+      const v = b.getWorldPosition(new THREE.Vector3()).project(camera)
+      return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }
+    }),
   beeper,
   musicInfo: () => beeper.music?.info() ?? null,
   describeSong,
