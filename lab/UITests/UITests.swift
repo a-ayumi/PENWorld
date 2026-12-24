@@ -3,12 +3,13 @@ import XCTest
 final class LabUITests: XCTestCase {
     let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     var step = 0
+    var prefix: String { self.name.contains("ALock") ? "lock" : "step" }
     func shot(_ name: String) {
         step += 1
         let dir = ProcessInfo.processInfo.environment["GALLERY_DIR"]!
-        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/step\(step)-\(name).png"))
-        print("LAB step\(step) \(name)")
-        if name == "gallery" || name == "search" || name == "detail" { try? home.debugDescription.write(toFile: "\(dir)/step\(step)-\(name).txt", atomically: true, encoding: .utf8) }
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(prefix)\(step)-\(name).png"))
+        print("LAB \(prefix)\(step) \(name)")
+        if name == "gallery" || name == "search" || name == "detail" { try? home.debugDescription.write(toFile: "\(dir)/\(prefix)\(step)-\(name).txt", atomically: true, encoding: .utf8) }
     }
     func tap(_ labels: [String], _ name: String) {
         let match = NSPredicate(format: "label IN %@", labels)
@@ -54,6 +55,13 @@ final class LabUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(2)
         shot("final")
+    }
+    func testALock() {
+        XCUIApplication().launch()
+        sleep(8)
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        shot("island")
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
         sleep(3)
         XCUIDevice.shared.press(.home)

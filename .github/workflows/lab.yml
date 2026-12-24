@@ -5,7 +5,7 @@ concurrency: { group: widget-lab, cancel-in-progress: true }
 jobs:
   lab:
     runs-on: macos-26-intel
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -22,16 +22,25 @@ jobs:
           xcodegen generate
           xcodebuild build-for-testing -project Lab.xcodeproj -scheme Lab -derivedDataPath dd -destination "platform=iOS Simulator,id=$UDID" > "$G/build.log" 2>&1 || { grep error: "$G/build.log"; exit 1; }
           xcrun simctl bootstatus $UDID -b | tail -2
+          # 起動 直後は 重い：設定アプリを 1 回 ひらいて 落ちつくまで 待つ
+          xcrun simctl launch $UDID com.apple.Preferences || true
+          sleep 90
+          xcrun simctl terminate $UDID com.apple.Preferences || true
       - name: place
         working-directory: lab
-        timeout-minutes: 25
+        timeout-minutes: 45
         continue-on-error: true
         run: |
-          (for i in $(seq -w 1 70); do xcrun simctl io $UDID screenshot "$G/watch-$i.png" >/dev/null 2>&1; sleep 20; done) &
-          W=$!
-          TEST_RUNNER_GALLERY_DIR="$G" xcodebuild test-without-building -project Lab.xcodeproj -scheme Lab -derivedDataPath dd -parallel-testing-enabled NO -destination "platform=iOS Simulator,id=$UDID" > "$G/test.log" 2>&1 || true
-          kill $W || true
-          grep -E "error:|LAB|TEST|Test Case" "$G/test.log" || tail -20 "$G/test.log"
+          run() {
+            for try in 1 2 3; do
+              TEST_RUNNER_GALLERY_DIR="$G" xcodebuild test-without-building -project Lab.xcodeproj -scheme Lab -derivedDataPath dd -parallel-testing-enabled NO -only-testing:"LabUITests/LabUITests/$1" -destination "platform=iOS Simulator,id=$UDID" > "$G/test-$1-$try.log" 2>&1 || true
+              grep -E "error:|LAB|Test Case|Timed out" "$G/test-$1-$try.log" | head -40
+              grep -q "$2" "$G/test-$1-$try.log" && return 0
+              sleep 20
+            done
+          }
+          run testALock "LAB lock"
+          run testPlace "LAB list . true"
       - name: shots
         timeout-minutes: 12
         run: |
