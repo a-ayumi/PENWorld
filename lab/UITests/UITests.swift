@@ -51,10 +51,15 @@ final class LabUITests: XCTestCase {
         }
         sleep(4)
         shot("added")
-        tap(["Done"], "done")
-        XCUIDevice.shared.press(.home)
-        sleep(2)
+        // 追加で ホーム画面が 落ちる ことが ある：もどるのを 待ち、置いた ページ（2 まいめ）で 止める
+        sleep(20)
+        if home.buttons["Done"].exists { home.buttons["Done"].tap(); sleep(2) }
+        shot("done")
+        if !home.staticTexts.containing(NSPredicate(format: "label CONTAINS 'bg='")).firstMatch.exists, !home.icons["Lab"].isHittable {
+            home.swipeLeft(); sleep(3)
+        }
         shot("final")
+        for index in 1 ... 16 { sleep(5); shot("kind\(index)") }
     }
     func testALock() {
         XCUIApplication().launch()
