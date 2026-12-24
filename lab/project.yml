@@ -1,0 +1,25 @@
+name: Lab
+options: { deploymentTarget: { iOS: "26.0" }, bundleIdPrefix: com.example.lab }
+settings: { base: { SWIFT_VERSION: "5.0", GENERATE_INFOPLIST_FILE: YES, CODE_SIGN_IDENTITY: "-", CODE_SIGN_STYLE: Manual, MARKETING_VERSION: "1.0", CURRENT_PROJECT_VERSION: "1" } }
+targets:
+  Lab:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.example.lab } }
+    dependencies: [{ target: LabWidget, embed: true }]
+  LabWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget]
+    info: { path: Widget/Info.plist, properties: { CFBundleDisplayName: Zlab, NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension } } }
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.example.lab.widget, GENERATE_INFOPLIST_FILE: NO } }
+  LabUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: Lab }]
+schemes:
+  Lab:
+    build: { targets: { Lab: all, LabWidget: all, LabUITests: [test] } }
+    test: { targets: [LabUITests] }

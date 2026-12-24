@@ -1,0 +1,27 @@
+name: Widget lab
+on: { push: { branches: [claude/widget-lab] } }
+permissions: { contents: read }
+concurrency: { group: widget-lab, cancel-in-progress: true }
+jobs:
+  lab:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: which xcodegen || brew install xcodegen
+      - working-directory: lab
+        run: |
+          xcodebuild -version
+          xcodegen generate
+          G="$RUNNER_TEMP/gallery"; mkdir -p "$G"
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS-26")) | .value[] | select(.name | test("iPhone"))][0].udid')
+          xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b >/dev/null
+          TEST_RUNNER_GALLERY_DIR="$G" xcodebuild test -project Lab.xcodeproj -scheme Lab -parallel-testing-enabled NO \
+            -destination "platform=iOS Simulator,id=$UDID" 2>&1 | grep -E "error:|LAB|TEST|Test Case" || true
+          for mode in light dark; do
+            xcrun simctl ui $UDID appearance $mode; sleep 4
+            for i in $(seq 1 15); do xcrun simctl io $UDID screenshot "$G/$mode-$(printf %02d $i).png" 2>/dev/null; sleep 4; done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: lab, path: "${{ runner.temp }}/gallery" }
