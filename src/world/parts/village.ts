@@ -2392,14 +2392,15 @@ export function updateTreasures(this: World, dt: number) {
     if (glow) glow.visible = !open
     if (open) return
     const finder = this.creatures.find((c) => this.ally(c) && c.state !== 'dead' && Math.hypot(c.x - t.x, c.z - t.z) < 1.35)
-    if (!finder) return
+    const byHero = !finder && this.hero.userMoved && Math.hypot(this.hero.x - t.x, this.hero.z - t.z) < 1.35
+    if (!finder && !byHero) return
     this.chestOpen.set(i, this.time)
     const coins = 30 + Math.floor(Math.random() * 30)
     this.earn(coins, t.x, t.z)
     this.burst(t.x, this.stage.heightAt(t.x, t.z) + 0.6, t.z, 'spark', 16, 2.5)
     this.mark(t.x, t.z, 3)
     this.onSfx('win')
-    this.say(`${this.nm(finder)}が たからばこを みつけた！ コイン+${coins}`)
+    this.say(`${finder ? this.nm(finder) : 'たびびと'}が たからばこを みつけた！ コイン+${coins}`)
     if (this.eggs.length < 5 && Math.random() < 0.35) {
       this.layEgg(t.x + 0.7, t.z + 0.4, [], 45, this.stageEggKind(t.x, t.z), true)
       this.say('たからばこの なかに めずらしい たまごが はいっていた')

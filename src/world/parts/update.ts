@@ -12,7 +12,7 @@ import { DINER_MAX, keepRadius, roomNeed } from './village'
 import { SHOP, catIndexes, catOf, shopTap } from '../shop'
 import { pickChatPair } from '../chat'
 import type { World } from '../World'
-import { EXTRAS, Creature, FOODS, CARE_NAME, FX_SHEETS, CAM_OFF, HOUSE_STEPS, MAX_FRIENDS } from '../World'
+import { EXTRAS, Creature, FOODS, CARE_NAME, FX_SHEETS, CAM_OFF, HOUSE_STEPS, MAX_FRIENDS, newLife } from '../World'
 
 export function update(this: World, dt: number) {
   this.obsFrame++
@@ -291,6 +291,9 @@ export function updateCreature(this: World, c: Creature, dt: number) {
     const friends = this.creatures.filter((o) => o.team === 'friend').length
     if (c.affinity >= 100 && friends < MAX_FRIENDS) {
       c.team = 'friend'
+      // なかまに なった 時から 数えなおす（野生で としを とった 子が、なかまに なった 1 秒後に 天に のぼって いた）
+      c.age = 0
+      c.life = newLife()
       this.giveNick(c)
       this.burst(c.x, this.ground(c) + this.size(c), c.z, 'heart', 6, 1.5)
       this.say(`${this.nm(c)}が なかまに なった！`)
