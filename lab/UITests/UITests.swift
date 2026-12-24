@@ -7,7 +7,8 @@ final class LabUITests: XCTestCase {
         step += 1
         let dir = ProcessInfo.processInfo.environment["GALLERY_DIR"]!
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/step\(step)-\(name).png"))
-        try? home.debugDescription.write(toFile: "\(dir)/step\(step)-\(name).txt", atomically: true, encoding: .utf8)
+        print("LAB step\(step) \(name)")
+        if name == "gallery" || name == "search" || name == "detail" { try? home.debugDescription.write(toFile: "\(dir)/step\(step)-\(name).txt", atomically: true, encoding: .utf8) }
     }
     func tap(_ labels: [String], _ name: String) {
         let match = NSPredicate(format: "label IN %@", labels)
