@@ -7,7 +7,6 @@
  * - 外がわ：のぼれない 山なみ（海の そばは 海が ふちまで）
  * - 重さ：cull(x, z, r) で 見ている 所から 遠い 地方の 小物と 地面を かくす
  */
-import { HedgeMaze } from './maze'
 import { townStreet } from './street'
 import * as THREE from 'three'
 import { REGION_FAMILY } from './families'
@@ -381,11 +380,6 @@ export function buildWorldMap(): Stage {
     if (cleared(c.position.x + forest.ox, c.position.z + forest.oz, 0.4) && !(c as THREE.Mesh).geometry?.type?.includes('Plane')) c.visible = false
   }
   for (let i = foodSpots.length - 1; i >= 0; i--) if (cleared(foodSpots[i].x, foodSpots[i].z)) foodSpots.splice(i, 1)
-  // いけがきの めいろ：まんなかの おかの 南西（町に 近い がわ）。まんなかは 戦場なので あける
-  const hill = tiles.find((_t, i) => LAYOUT[Math.floor(i / 3)][i % 3] === -1)!
-  const maze = new HedgeMaze(hill.ox - 10.5, hill.oz + 10.5, heightAt, obstacles)
-  hill.s.group.add(maze.group)
-  maze.group.position.set(-hill.ox, 0, -hill.oz)
   const foeStart = { x: ruins.ox + 1.2, z: ruins.oz + 1.2 }
   const home = forest.s
 
@@ -413,7 +407,7 @@ export function buildWorldMap(): Stage {
   const chunks = Array.from(chunkMap.values())
 
   return {
-    id: 0, name: 'ひとつづきの世界', sub: 'ONE WORLD (PROTOTYPE)', group, heightAt, obstacles, foodSpots, treasures, start, street, foeStart, maze,
+    id: 0, name: 'ひとつづきの世界', sub: 'ONE WORLD (PROTOTYPE)', group, heightAt, obstacles, foodSpots, treasures, start, street, foeStart,
     /**
      * 読みこみ範囲（重さ対策）：20x20 チャンクと地方地面を見える範囲 r でカリングする
      */

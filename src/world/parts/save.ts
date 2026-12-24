@@ -1,7 +1,5 @@
 /** World.ts から分けた「save」のメソッド。this は World（World.ts のクラスのつなぎの行から呼ばれる） */
 /** 中身：セーブと 読みこみ。読んだ 値は 信用せず isSpecies() / num() などで かならず 検査する */
-import { MAZE_SEEDS } from '../maze'
-import { newMazeRun } from './maze'
 import { EGG_COLORS, SPECIES, familyOf, newSeed, type Care, type EggKind, type SpeciesId } from '../monsters'
 import type { Facts } from '../../journal'
 import { HALF, LAND_SIZES, STAGES, setLandSize } from '../stages'
@@ -41,7 +39,6 @@ export function save(this: World) {
     castle: this.castleData,
     outposts: Object.fromEntries(this.outposts.map((o) => [o.tile, o.owner])),
     war: { siege: this.siegeHp === null ? undefined : Math.round(this.siegeHp), max: Math.round(this.siegeMax), peace: Math.round(this.warPeace), gone: this.foeGone || undefined, base: this.foeBase ?? undefined, freed: this.freed },
-    maze: { n: this.maze.n, best: this.maze.best, got: this.maze.got, t: Math.round(this.maze.t), rest: Math.ceil(this.maze.rest), seed: this.mazeSeed },
     foeRooms: this.foeRooms,
     foeHouses: this.foeHouses.map((h) => ({ stage: h.stage, x: h.x, z: h.z, mats: h.mats, hp: Math.round(h.hp), era: h.era, age: Math.round(h.age) })),
     foeWalls: this.foeWalls,
@@ -214,12 +211,6 @@ export function load(this: World): boolean {
     this.savedOutposts = {}
     if (d.outposts && typeof d.outposts === 'object')
       for (const [k, v] of Object.entries(d.outposts as Record<string, unknown>)) if (Number.isInteger(+k) && +k >= 0 && +k < 9 && (v === 'ally' || v === 'foe')) this.savedOutposts[k] = v
-    {
-      const mz = (d.maze && typeof d.maze === 'object' ? d.maze : {}) as Record<string, unknown>
-      const got = (Array.isArray(mz.got) ? mz.got : []).filter((v: unknown, i: number, a: unknown[]) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < MAZE_SEEDS && a.indexOf(v) === i) as number[]
-      this.maze = { ...newMazeRun(), n: Math.round(num(mz.n as number, 0, 1e6, 0)), best: Math.round(num(mz.best as number, 0, 1e6, 0)), got, t: num(mz.t as number, 0, 1e6, 0), rest: num(mz.rest as number, 0, 3600, 0)}
-      this.mazeSeed = Math.round(num(mz.seed as number, 1, 1e6, this.mazeSeed))
-    }
     // 戦争の 決着：城攻めの 体力・平和の のこり・新しい 敵の 城の 場所・味方の 町に なった 昔の 敵の 町
     {
       const wr = (d.war && typeof d.war === 'object' ? d.war : {}) as Record<string, unknown>

@@ -1396,6 +1396,28 @@ export function eraKeep(era: Era, ctx: EraCtx, wear: Wear = 0): THREE.Group {
  * mergeByColor と ちがい、名前つきの 部品（旗・羽根・窓の あかり・雪・ふんすいの 水 など 動かす 物）は
  * その 下の 部品ごと そのまま のこす。位置は root から 見た 位置に そろえる。userData も うけつぐ
  */
+/** 色ちがいの 面を 頂点の 色に 焼いて 1 つの 形に（描く 回数を へらす。もようや 光・すきとおる 面・名前つきは そのまま）。mat は 頂点の 色を つかう 白い 材質 */
+export function bakeColors(g: THREE.Group, mat: THREE.Material) {
+  const geos: THREE.BufferGeometry[] = []
+  for (const o of [...g.children]) {
+    const m = o as THREE.Mesh
+    const lm = m.material as THREE.MeshLambertMaterial
+    if (!m.isMesh || o.name || Array.isArray(m.material) || !lm.isMeshLambertMaterial || lm.map || lm.transparent || lm.side !== THREE.FrontSide || lm.emissive.getHex()) continue
+    const geo = m.geometry
+    geo.deleteAttribute('uv')
+    const n = geo.attributes.position.count
+    const col = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) lm.color.toArray(col, i * 3)
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    geos.push(geo)
+    g.remove(o)
+    if (!lm.userData.shared) lm.dispose()
+  }
+  const merged = geos.length ? mergeGeometries(geos) : null
+  for (const x of geos) x.dispose()
+  if (merged) g.add(new THREE.Mesh(merged, mat))
+  return g
+}
 export function mergeStatic(root: THREE.Object3D, join: string[] = ['lit', 'snow']): THREE.Group {
   root.updateMatrixWorld(true)
   const inv = root.matrixWorld.clone().invert()

@@ -1083,8 +1083,6 @@ world.onLog = (text, kind) => {
 const WEATHER_JP = { sun: 'はれ', cloud: 'くもり', rain: 'あめ', snow: 'ゆき', ember: 'ひのこ' } as const
 let sideStatText = ''
 function nextGoalLine(): string {
-  const mz = world.maze
-  if (mz.in && !mz.rest) return `▶ めいろ：ひかる たね ${mz.got.length}/3・${Math.floor(mz.t)}びょう${mz.best ? `（さいこう ${mz.best}）` : ''}`
   const tier = world.pet.sp.tier
   const needMap: Record<number, number> = { 1: 60, 2: 180, 3: 420 }
   const need = needMap[tier]

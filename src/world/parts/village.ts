@@ -1,5 +1,6 @@
 /** World.ts から分けた「village」のメソッド。this は World（World.ts のクラスのつなぎの行から呼ばれる） */
 /** 中身：町：家・建物・ちゅうもんの 列・町の 区画 townLot・時代 townEra・城壁 growRings・敵の 町 */
+import { planAlleys, pieceCircles, type AlleyPiece } from '../alleys'
 import * as THREE from 'three'
 import { psx } from '../psx'
 import { SpriteAnim } from '../sprites'
@@ -11,7 +12,7 @@ import { STRUCTS, STRUCT_SCALED, buildScaffold, buildStructModel, styleOf, type 
 import { ITEM_INFO, ITEM_SPEC, buildItem, disposeItem, tickItem, type ItemKind } from '../items'
 import type { World } from '../World'
 import { SHOP, type ShopItem } from '../shop'
-import { BUILD_SCALE, WALL_H, WINDOW_LIT, ERA_NAME, ERA_STYLE, eraGate, eraHouse, eraKeep, eraOf, eraStep, eraTower, eraWall, mergeByColor, mergeStatic, type Era, type Wear } from '../eras'
+import { bakeColors, BUILD_SCALE, WALL_H, WINDOW_LIT, ERA_NAME, ERA_STYLE, eraGate, eraHouse, eraKeep, eraOf, eraStep, eraTower, eraWall, mergeByColor, mergeStatic, type Era, type Wear } from '../eras'
 import { familyOf } from '../monsters'
 import { type TownRing, Creature, House, Struct, Festival, Peddler, FoodKind, Food, Item, STRUCT_DONE, FOODS, HOUSE_STEPS, MAX_STRUCTS, FORT_RANGE, MAX_HOUSES, MAX_RES, houseLevel, houseMaxHp, BOSSES } from '../World'
 
@@ -1558,6 +1559,125 @@ export function mountKeepAt(this: World, st: { x: number; z: number }, era: Era,
   return wrap
 }
 
+/** 路地が できて いる 割合：いちばん 外の 輪の できぐあい × 町の 時代 */
+function alleyGrowth(w: World) {
+  const rings = w.townWalls[w.stageIndex] ?? []
+  const last = rings[rings.length - 1]
+  if (!last || !w.stage.start || !w.stage.street) return 0
+  const built = rings.length > 1 ? 1 : last.built / Math.max(1, w.wallSegs(last, false).length)
+  return Math.min(1, built * 1.1) * THREE.MathUtils.clamp((w.townEra() - 1) / 5, 0, 1)
+}
+
+/** 路地を 作りなおす 目じるし：育ちぐあい・建物の ならび・時代 */
+export function alleySig(this: World) {
+  const g = alleyGrowth(this)
+  if (!g) return ''
+  return `#${Math.floor(g * 12)}:${this.townEra()}:${this.castleRooms()}:` + this.structs.filter((b) => b.stage === this.stageIndex && b.kind !== 'wall').map((b) => `${b.x.toFixed(1)},${b.z.toFixed(1)}`).join(';')
+}
+
+/** 城壁の 内がわの 路地（alleys.ts）を 建てる：しきり壁・ながや・アーチ。当たりは wallObs に 足す */
+export function mountAlleys(this: World, ctx: ReturnType<World['eraCtx']>) {
+  // 城壁は 1 区切りごとに 描きなおすが、路地は 形が かわる 時だけ（重いので）
+  const sig = this.alleySig()
+  if (sig === this.alleyKey) {
+    this.wallObs.push(...this.alleyObs)
+    return
+  }
+  this.alleyKey = sig
+  this.alleys = []
+  this.alleyObs = []
+  if (this.alleyMesh) {
+    this.scene.remove(this.alleyMesh)
+    this.alleyMesh.traverse((o) => {
+      ;(o as THREE.Mesh).geometry?.dispose()
+      disposeMat((o as THREE.Mesh).material)
+    })
+    this.alleyMesh = null
+  }
+  const grow = alleyGrowth(this)
+  if (grow <= 0) return
+  const here = this.stageIndex
+  const st = this.stage.start!
+  const street = this.stage.street!
+  const h = this.stage.heightAt
+  const rings = this.townWalls[here] ?? []
+  const keep = keepRadius(this.townEra(), this.castleRooms())
+  const bs = this.structs.filter((b) => b.stage === here && b.kind !== 'wall' && b.kind !== 'bridge')
+  const hs = [...this.houses].filter((o) => o.stage === here)
+  const land = this.stage.obstacles.filter((o) => Math.hypot(o.x - st.x, o.z - st.z) < rings[rings.length - 1].r + 3)
+  const gates = rings.flatMap((rg) => this.ringGates(rg).map((a) => ({ x: rg.cx + Math.cos(a) * rg.r, z: rg.cz + Math.sin(a) * rg.r })))
+  // くずれた 所・まだ 無い 所も 壁が ある つもりで 数える（あとで なおると とじこめる）
+  const walls = [
+    ...this.wallObs.filter((o) => Math.hypot(o.x - st.x, o.z - st.z) < rings[rings.length - 1].r + 2),
+    ...rings.flatMap((rg, i) => this.wallSegs(rg, i < rings.length - 1).map((sg) => ({ x: sg.x, z: sg.z, r: 0.55 * BUILD_SCALE }))),
+  ]
+  const all = planAlleys({
+    cx: st.x, cz: st.z, keep, heightAt: h,
+    rings: rings.map((rg, i) => ({ r: rg.r, seed: i + 1 + Math.round(rg.r) })),
+    // 城と 建物の まわり・大通り・門の 前は あけておく
+    taken: (x, z) =>
+      Math.hypot(x - st.x, z - st.z) < keep + 1.15 || street.sd(x, z) < 0.55 ||
+      gates.some((g) => Math.hypot(g.x - x, g.z - z) < 2.6) ||
+      bs.some((b) => Math.hypot(b.x - x, b.z - z) < Math.max(STRUCTS[b.kind].foot ?? 0, STRUCTS[b.kind].r) + 0.55) ||
+      hs.some((b) => Math.hypot(b.x - x, b.z - z) < 0.85 * BUILD_SCALE + 0.7) ||
+      land.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.15),
+    solid: (x, z) =>
+      Math.hypot(x - st.x, z - st.z) < keep + 0.2 || walls.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.2) ||
+      bs.some((b) => STRUCTS[b.kind].r > 0 && Math.hypot(b.x - x, b.z - z) < STRUCTS[b.kind].r + 0.2) || land.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.2),
+  })
+  this.alleys = all.slice(0, Math.ceil(all.length * grow))
+  const top = this.townEra()
+  const raw = new THREE.Group()
+  this.alleys.forEach((p, i) => {
+    // 城に 近いほど 古い 時代の 石が のこる
+    const era = Math.max(3, top - Math.floor(p.h * 40) % 3) as Era
+    const y = Math.min(h(p.x, p.z), h(p.x + Math.cos(p.a), p.z + Math.sin(p.a)), h(p.x - Math.cos(p.a), p.z - Math.sin(p.a))) - 0.06
+    if (p.kind === 'arch') raw.add(alleyArch(this, era, p, y))
+    else if (p.kind === 'house') {
+      const m = eraHouse(era, ctx, (p.h > 0.9 ? 1 : 0) as Wear, i * 13 + 7)
+      m.scale.setScalar(0.92)
+      m.position.set(p.x, y, p.z)
+      // 玄関は 内がわの 路地へ
+      m.rotation.y = Math.abs(Math.cos(p.a - p.out)) > 0.7 ? -p.a : Math.atan2(-Math.cos(p.out), -Math.sin(p.out))
+      raw.add(m)
+    } else {
+      const m = eraWall(era, ctx, (p.h > 0.45 ? 0 : 1) as Wear, p.len + 0.3, i * 7 + 3)
+      m.scale.set(1, 0.82, 0.9)
+      m.position.set(p.x, y, p.z)
+      m.rotation.y = -p.a
+      raw.add(m)
+    }
+    this.alleyObs.push(...pieceCircles(p))
+  })
+  const merged = bakeColors(mergeByColor(raw), this.paintLam())
+  raw.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
+  this.scene.add(merged)
+  this.alleyMesh = merged
+  this.wallObs.push(...this.alleyObs)
+}
+
+/** 路地の アーチ：両わきの 柱と わたした 石・つりさげた あかり（下を くぐれる） */
+function alleyArch(w: World, era: Era, p: AlleyPiece, y: number) {
+  const g = new THREE.Group()
+  const c = w.sharedLam(era === 6 ? '#f2f0e8' : era === 7 ? '#a05a44' : era === 9 ? '#4a6078' : era <= 3 ? '#7a5230' : '#9aa0aa')
+  const box = (bw: number, bh: number, bd: number, m: THREE.Material, x: number, by: number) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m)
+    b.position.set(x, by, 0)
+    g.add(b)
+  }
+  const s = p.len / 2
+  for (const k of [-1, 1]) box(0.28, 1.5, 0.4, c, k * s, 0.75)
+  box(p.len + 0.4, 0.26, 0.44, c, 0, 1.6)
+  box(p.len * 0.7, 0.12, 0.34, w.sharedLam('#8a4a3a'), 0, 1.79)
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.16), w.lam('#ffd98a', { emissive: '#ffb84a', emissiveIntensity: 0.7 }))
+  lamp.name = 'lit'
+  lamp.position.set(0, 1.36, 0)
+  g.add(lamp)
+  g.position.set(p.x, y, p.z)
+  g.rotation.y = -p.a
+  return g
+}
+
 /** 城壁を 描きなおす（輪ごとに まとめて 1 つに）。あたり判定 `wallObs` も 作りなおす */
 export function mountWalls(this: World) {
   if (this.wallMesh) {
@@ -1621,12 +1741,13 @@ export function mountWalls(this: World) {
         }
       }
     }
-    const merged = mergeByColor(raw)
+    const merged = bakeColors(mergeByColor(raw), this.paintLam())
     raw.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
     all.add(merged)
   })
   this.scene.add(all)
   this.wallMesh = all
+  this.mountAlleys(ctx)
   this.mountKeep()
 }
 
@@ -1767,7 +1888,7 @@ export function updateTownWall(this: World, dt: number) {
     const fr = this.foeRooms[here] ?? 0
     if (fera >= 2 && fr >= 3) changed = growRings(this, foeRings, fs, fera, [keepRadius(fera, fr) + 0.6 * BUILD_SCALE], 3.4 * BUILD_SCALE, this.foeWorkers(), false) || changed
   }
-  const sig = [...rings, ...foeRings].map(ringSig).join('|')
+  const sig = [...rings, ...foeRings].map(ringSig).join('|') + this.alleySig()
   if (changed || !this.wallMesh || this.wallMesh.userData.sig !== sig) {
     this.mountWalls()
     if (this.wallMesh) this.wallMesh.userData.sig = sig
@@ -2477,7 +2598,7 @@ export function updateDecor(this: World, dt: number) {
     ...(this.stage.start && this.keepMesh ? [{ x: this.stage.start.x, z: this.stage.start.z, r: keepRadius(this.townEra(), this.castleRooms()), house: true }] : []),
   ]
   const families = [...new Set(this.creatures.filter((c) => this.ally(c) && c.state !== 'dead').map((c) => familyOf(c.sp.id)))].sort()
-  const key = here + '|' + (this.high ? 1 : 0) + '|' + SIZE + '|' + families.join(',') + '|' + nodes.map((n) => n.x.toFixed(1) + ',' + n.z.toFixed(1) + ',' + n.r.toFixed(1)).join(';')
+  const key = here + '|' + (this.high ? 1 : 0) + '|' + SIZE + '|' + families.join(',') + '|' + nodes.map((n) => n.x.toFixed(1) + ',' + n.z.toFixed(1) + ',' + n.r.toFixed(1)).join(';') + '|' + this.alleys.length
   if (key === this.decorKey) return
   this.decorKey = key
   if (this.decor) {
