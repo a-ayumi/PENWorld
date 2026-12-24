@@ -1,3 +1,4 @@
+import type { HedgeMaze } from './maze'
 import type { Street } from './street'
 import * as THREE from 'three'
 import { psx, SNAP_GLSL, snapUniform } from './psx'
@@ -49,6 +50,8 @@ export interface Stage {
   fogRange?: [number, number]
   /** たからばこの場所（行き止まりの ごほうび。World が あける・しばらくして中身がもどる） */
   treasures?: { x: number; z: number; mesh: THREE.Object3D }[]
+  /** いけがきの めいろ（大きな世界の まんなかの おか） */
+  maze?: HedgeMaze
   /** はじめに 立つ場所（町が 始まる所）。無ければ まんなか */
   start?: { x: number; z: number }
   /** 町の 大通り（street.ts）。道が 先に あって、建物と 門が それに そろう。無ければ 今までの 輪の 町 */

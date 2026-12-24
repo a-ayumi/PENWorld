@@ -37,6 +37,7 @@ export type HeroTarget =
   | { kind: 'struct'; b: Struct; label: string }
   | { kind: 'keep'; x: number; label: string }
   | { kind: 'call'; label: string }
+  | { kind: 'maze'; label: string }
 
 /** 土けむりの 1 つぶ（使い回す） */
 interface Puff { s: THREE.Sprite; t: number; max: number; a: number; size: number; vx: number; vz: number }
@@ -349,6 +350,8 @@ export class TravelerHero {
 
   /** いま ボタンを 押したら だれに / 何に するか。いちばん 近い 物（生き物が 同じくらいなら 生き物）。敵は えらばない */
   target(world: World): HeroTarget {
+    const mz = world.mazeLabel()
+    if (mz) return { kind: 'maze', label: mz }
     let best: HeroTarget = { kind: 'call', label: 'あいぼうを よぶ' }
     let score = 99
     const here = world.stageIndex
@@ -443,6 +446,10 @@ export class TravelerHero {
       return
     }
     pose('inspect', 1.05)
+    if (t.kind === 'maze') {
+      world.mazeAct()
+      return
+    }
     world.onSfx('select')
     if (t.kind === 'struct') {
       const b = t.b

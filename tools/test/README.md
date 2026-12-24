@@ -15,6 +15,7 @@ VITE_NO_SW=1 npx vite build --outDir /tmp/pulsar-dist
 | `sprites.cjs` | `node tools/test/sprites.cjs /tmp/pulsar-dist out.png` | 全種族のドット絵（1 コマ目）の一覧。キャラの絵を直した時の見比べに |
 | `shapes.cjs` | `node tools/test/shapes.cjs /tmp/pulsar-dist out/ wide 390x844` | 本体の かたち 5 つの 絵と、つまみ・キーが 押せるか |
 | `camera.cjs` | `node tools/test/camera.cjs /tmp/pulsar-dist out/` | 画面の中の カメラ：ひねる・かたむける・つまむ・歩きながら まわす・もどす を 指の 動きで |
+| `maze.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/maze.js` | いけがきの めいろ：60 通りの 道・旅人が 歩いて クリア・道の つくりかえ・セーブ |
 | `capture.cjs` | `node tools/test/capture.cjs /tmp/pulsar-dist ./out 名前 "?look=ps1" 1 0 20 sun` | 乱数を固定した同じ村を作り、液晶の絵（960×960）を PNG に。引数は ズーム・夜(0/1)・早送り秒・天気・ステージ番号・撮る直前に走らせる JS（`P` と `w` が使える。えんしゅつを 起こして撮る時に）|
 
 - 描画は SwiftShader（遅い）。早送りは `w.render` / `w.drawHud` を空にすると速い。

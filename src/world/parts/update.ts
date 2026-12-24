@@ -173,6 +173,7 @@ export function update(this: World, dt: number) {
   this.updateMarket(dt)
   this.updateAge(dt)
   this.updateTreasures(dt)
+  this.updateMaze(dt)
   this.updateDecor(dt)
   this.updateArmy(dt)
   this.updateItems(dt)
@@ -1505,6 +1506,8 @@ export function farPos(this: World, min: number) {
 export function liftCam(this: World, look: THREE.Vector3, dt: number) {
   if (!this.worldMode || !this.nav) return
   const nav = this.nav
+  // めいろの 中：低い 角度では 生けがきで 道も 旅人も 見えない ので、いつもより 上から
+  this.diorama.floor = this.stage.maze?.inside(look.x, look.z, 1) ? 48 : 0
   this.diorama.lift(look, this.camZoom, dt, (x, z) => (Math.abs(x) >= nav.half || Math.abs(z) >= nav.half ? null : nav.h[nav.cellOf(x, z).k]))
 }
 
@@ -1512,6 +1515,7 @@ export function freePos(this: World, minFromPet: number, cx = 0, cz = 0, radius 
   for (let i = 0; i < 80; i++) {
     const x = THREE.MathUtils.clamp(cx + (Math.random() * 2 - 1) * Math.min(radius, HALF), -HALF, HALF)
     const z = THREE.MathUtils.clamp(cz + (Math.random() * 2 - 1) * Math.min(radius, HALF), -HALF, HALF)
+    if (this.stage.maze?.inside(x, z, 1)) continue
     if (this.pet && Math.hypot(x - this.pet.x, z - this.pet.z) < minFromPet) continue
     if (this.obstacles().some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.6)) continue
     // 山・崖・壁の急な坂は えらばない（家や建物が平らな所に建つように。歩く先も）
