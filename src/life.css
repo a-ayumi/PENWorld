@@ -1,0 +1,23 @@
+/* いのちの あかり：一生と だいの 画面 */
+#life-panel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; max-height: 62%; overflow: auto; touch-action: pan-y;
+  padding: 14px max(16px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 18px) max(16px, env(safe-area-inset-left));
+  background: rgba(22, 20, 18, 0.96); border-top: 2px solid #ffd76a; color: var(--ink); }
+#life-panel[hidden] { display: none; }
+#life-panel h2 { margin: 0; font-size: calc(16px * var(--ts)); }
+#life-panel h3 { margin: 14px 0 6px; font-size: calc(12px * var(--ts)); color: var(--muted); }
+.lf-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.lf-close { border: 1px solid rgba(255, 255, 255, .22); padding: 6px 12px; min-height: 36px; background: rgba(255, 255, 255, .08); color: var(--ink); cursor: pointer; }
+.lf-head { display: flex; align-items: center; gap: 12px; }
+.lf-head b, .lf-row b, .lf-place b { display: block; font-size: calc(15px * var(--ts)); }
+.lf-head span, .lf-row span, .lf-place span { display: block; margin-top: 2px; font-size: calc(12px * var(--ts)); color: var(--muted); }
+.lf-face { width: 68px; height: 64px; flex: none; image-rendering: pixelated; border: 2px solid; background: rgba(255, 255, 255, .06); }
+.lf-row .lf-face { width: 51px; height: 48px; }
+.lf-life { list-style: none; margin: 12px 0 0; padding: 0 0 0 4px; }
+.lf-life li { display: flex; gap: 10px; padding: 4px 0 4px 10px; border-left: 2px solid rgba(255, 215, 106, .45); font-size: calc(13px * var(--ts)); line-height: 1.5; }
+.lf-life time { flex: none; width: 4em; color: #ffd76a; font-variant-numeric: tabular-nums; }
+.lf-sum, .lf-note { margin: 10px 0; font-size: calc(12px * var(--ts)); line-height: 1.7; color: var(--muted); }
+.lf-btn { display: block; width: 100%; margin-top: 8px; padding: 10px 12px; min-height: 44px; border: 1.5px solid rgba(243, 234, 216, .3); background: transparent; color: var(--ink); font-size: calc(14px * var(--ts)); text-align: left; cursor: pointer; }
+.lf-btn.main { border-color: #ffd76a; background: #ffd76a; color: #1b1304; font-weight: 800; text-align: center; }
+.lf-row { display: flex; align-items: center; gap: 12px; }
+.lf-btn:focus-visible, .lf-close:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+body.clean #life-panel { display: none; }

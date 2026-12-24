@@ -27,6 +27,7 @@ import { exportCode, importCode, requestPersist, widgetCode } from './backup'
 import { isNativeIOSApp, setupIOSBridge } from './iosBridge'
 import { portraitFor, sheetFor, type SpeciesId } from './world/monsters'
 import { hideSplash, initTips, NO_WEBGL, showFatal, showOfflineReady, showUpdateBar, tipsSeen, watchContextLoss } from './shell'
+import { initLifePanel } from './lifePanel'
 import { initJournal } from './journalui'
 import { initLuckyUI } from './luckyPanel'
 
@@ -137,6 +138,7 @@ try {
 const world = new World(charaStyle)
 // にっき・おかえりレポート（journalui.ts）。留守の早送り中は world.update を止める
 const journalUI = initJournal(world)
+initLifePanel(world)
 // 本体のかたち。保存してあるものがあれば それで始める
 let shapeId: ShapeId = (() => {
   try {
@@ -1083,6 +1085,8 @@ world.onLog = (text, kind) => {
 const WEATHER_JP = { sun: 'はれ', cloud: 'くもり', rain: 'あめ', snow: 'ゆき', ember: 'ひのこ' } as const
 let sideStatText = ''
 function nextGoalLine(): string {
+  const light = world.lifeLine()
+  if (light) return light
   const tier = world.pet.sp.tier
   const needMap: Record<number, number> = { 1: 60, 2: 180, 3: 420 }
   const need = needMap[tier]

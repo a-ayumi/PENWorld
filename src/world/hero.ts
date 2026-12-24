@@ -3,6 +3,7 @@ import type { Creature, Item, Struct, World } from './World'
 import { STRUCT_DESC } from './World'
 import { footY } from './parts/creatures'
 import { keepRadius } from './parts/village'
+import { LAMPS, type LifeOpen } from './parts/lights'
 import { STRUCTS } from './structures'
 
 export type HeroPose = 'idle' | 'walk1' | 'walk2' | 'dash' | 'wave' | 'inspect'
@@ -36,6 +37,7 @@ export type HeroTarget =
   | { kind: 'harvest'; key: Item | Struct; x: number; z: number; name: string; label: string }
   | { kind: 'struct'; b: Struct; label: string }
   | { kind: 'keep'; x: number; label: string }
+  | { kind: 'life'; open: LifeOpen; x: number; z: number; label: string }
   | { kind: 'call'; label: string }
 
 /** 土けむりの 1 つぶ（使い回す） */
@@ -384,6 +386,13 @@ export class TravelerHero {
       const d = Math.hypot(st.x - this.x, st.z - this.z) - keepRadius(world.townEra(), world.castleRooms())
       if (d < 2.4 && d < score) best = { kind: 'keep', x: st.x, label: 'しらべる（おしろ）' }
     }
+    // ひかりと だい：ひかりと、はこんで いる 時の だいは ほかの 物より 先
+    const l = world.lifeNear(this.x, this.z)
+    if (l?.kind === 'light') best = { kind: 'life', open: l, ...world.life.wait[l.i], label: `ひかりに ふれる（${world.life.wait[l.i].rec.name}）` }
+    else if (l?.kind === 'lamp') {
+      const p = world.life.lamps[l.i]
+      if (world.life.carry || Math.hypot(p.x - this.x, p.z - this.z) - 0.9 < score) best = { kind: 'life', open: l, x: p.x, z: p.z, label: world.life.carry ? `ともす（${LAMPS[l.i].name}）` : `みる（${LAMPS[l.i].name}）` }
+    }
     return best
   }
 
@@ -424,6 +433,7 @@ export class TravelerHero {
       world.say(`${world.nm(c)} を なでた！「${line}」`)
       world.onSfx('ok')
       world.gainXp(c, 6)
+      world.lifeCount(c, 'pats')
       return
     }
     if (t.kind === 'harvest') {
@@ -444,6 +454,11 @@ export class TravelerHero {
     }
     pose('inspect', 1.05)
     world.onSfx('select')
+    if (t.kind === 'life') {
+      this.faceTo(t.x, t.z)
+      world.onLife?.(t.open)
+      return
+    }
     if (t.kind === 'struct') {
       const b = t.b
       const spec = STRUCTS[b.kind]

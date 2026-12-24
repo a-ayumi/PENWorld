@@ -899,6 +899,7 @@ export function addStructMaterial(this: World, b: Struct, by: Creature) {
   const spec = STRUCTS[b.kind]
   const bonus = this.nearItem('tools', b.x, b.z, 6) ? 2 : 1
   if (this.ally(by)) this.stat('mats', bonus)
+  this.lifeCount(by, 'mats', bonus)
   const was = this.structDone(b)
   const m0 = b.mats
   b.mats = Math.min(spec.need, b.mats + bonus)
@@ -908,7 +909,10 @@ export function addStructMaterial(this: World, b: Struct, by: Creature) {
     this.say(`${this.nm(by)}は しざいを はこんだ（${spec.name} ${b.mats}/${spec.need}${b.mats - m0 > 1 ? ' どうぐで 2ばい' : ''}） まもり+1`)
   const q = this.structDone(b) ? 4 : Math.floor((b.mats / spec.need) * 4)
   if (q !== b.q) this.refreshStruct(b)
-  if (this.structDone(b) && !was) this.onStructDone(b, by)
+  if (this.structDone(b) && !was) {
+    this.onStructDone(b, by)
+    if (b.kind !== 'crate') this.lifeNote(by, `${spec.name}を しあげた`)
+  }
 }
 
 export function onStructDone(this: World, b: Struct, by: Creature) {
@@ -2835,6 +2839,7 @@ export function castleWants(this: World) {
 export function castleAdd(this: World, by: Creature, n: number) {
   const d = (this.castleData[this.stageIndex] ??= { mats: 0, rooms: 0 })
   if (this.ally(by)) this.stat('mats', n)
+  this.lifeCount(by, 'mats', n)
   d.mats += n
   const h = this.castleHome()
   if (h) this.burst(h.x, this.stage.heightAt(h.x, h.z) + 1, h.z + 1.25 * BUILD_SCALE, 'spark', 4, 1.5)
@@ -2844,6 +2849,7 @@ export function castleAdd(this: World, by: Creature, n: number) {
   d.rooms++
   this.say(d.rooms === 1 ? 'みんなの しろに はじめての へやが できた！' : `しろに へやが ふえた！（${d.rooms}へや）`)
   this.stat('houseDone')
+  this.lifeNote(by, `しろの ${d.rooms}ばんめの へやを しあげた`)
   const st = this.stage.start!
   this.earn(10, st.x, st.z)
   this.mark(st.x, st.z, 2)
