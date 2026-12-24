@@ -5,42 +5,20 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
+/// ロック画面と Dynamic Island。育てて いるのは ウィジェットと 同じ ペット
 struct PulsarLiveActivityWidget: Widget {
-    private let store = PulsarSnapshotStore()
+    private static let mint = Color(red: 0.72, green: 0.84, blue: 0.62)
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PulsarLiveActivityAttributes.self) { context in
-            let care = store.loadCareState()
-            // ロック画面：黒背景にドット絵モンスター（またはスロット）＋3ボタン操作
+            let pet = current()
             HStack(spacing: 14) {
-                if care.slotPhase > 0 {
-                    LcdSlotOverlay(care: care, compact: true)
-                } else {
-                    walkingMonster(state: context.state, care: care, size: 52, travelWidth: 44)
-                }
-                Spacer()
-                HStack(spacing: 8) {
-                    LcdPhysicalButton(
-                        intent: FeedPetIntent(),
-                        actionLabel: "ごはん",
-                        icon: .meat,
-                        size: 28,
-                        highlight: care.hunger <= 2
-                    )
-                    LcdPhysicalButton(
-                        intent: TrainPetIntent(),
-                        actionLabel: "とっくん",
-                        icon: .dumbbell,
-                        size: 28,
-                        highlight: care.slotPhase > 0
-                    )
-                    LcdPhysicalButton(
-                        intent: CleanPetIntent(),
-                        actionLabel: "そうじ・ステータス",
-                        icon: care.needsClean ? .flush : .heart,
-                        size: 28,
-                        highlight: care.needsClean
-                    )
+                walker(pet, context.state, size: 52, travel: 44)
+                    .frame(width: 100)
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 8) {
+                    line(pet)
+                    quickButtons(pet)
                 }
             }
             .padding(.horizontal, 16)
@@ -48,211 +26,129 @@ struct PulsarLiveActivityWidget: Widget {
             .activityBackgroundTint(.black)
             .widgetURL(PulsarConstants.deepLinkURL)
         } dynamicIsland: { context in
-            let care = store.loadCareState()
-            let stage = care.evolutionStage
-
+            let pet = current()
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(stage.displayName)
-                            .font(.system(size: 11, weight: .black, design: .monospaced))
-                            .foregroundStyle(.white)
-                        Text(care.hungerHearts)
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .foregroundStyle(Color(red: 0.72, green: 0.84, blue: 0.62))
-                    }
-                    .padding(.leading, 4)
+                    heartLine("おなか", pet.hunger).padding(.leading, 4)
                 }
-
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text("P:\(care.power)")
-                            .font(.system(size: 11, weight: .black, design: .monospaced))
-                            .foregroundStyle(Color(red: 0.92, green: 0.74, blue: 0.25))
-                        Text(expandedMenuHint(care: care))
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundStyle(.white.opacity(0.75))
-                    }
-                    .padding(.trailing, 4)
+                    heartLine("ごきげん", pet.mood).padding(.trailing, 4)
                 }
-
                 DynamicIslandExpandedRegion(.center) {
-                    if care.slotPhase > 0 {
-                        LcdSlotOverlay(care: care, compact: true)
-                    } else if care.showingStatus {
-                        LcdStatusOverlay(care: care, stage: stage, compact: true)
-                    } else {
-                        walkingMonster(state: context.state, care: care, size: 54, travelWidth: 110)
-                    }
+                    walker(pet, context.state, size: 50, travel: 90)
                 }
-
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(spacing: 18) {
-                        LcdPhysicalButton(
-                            intent: FeedPetIntent(),
-                            actionLabel: "ごはん",
-                            icon: .meat,
-                            size: 28,
-                            highlight: care.hunger <= 2
-                        )
-                        LcdPhysicalButton(
-                            intent: TrainPetIntent(),
-                            actionLabel: "とっくん",
-                            icon: .dumbbell,
-                            size: 28,
-                            highlight: care.slotPhase > 0
-                        )
-                        LcdPhysicalButton(
-                            intent: CleanPetIntent(),
-                            actionLabel: "そうじ・ステータス",
-                            icon: care.needsClean ? .flush : .heart,
-                            size: 28,
-                            highlight: care.needsClean
-                        )
+                    HStack {
+                        line(pet)
+                        Spacer()
+                        quickButtons(pet)
                     }
                     .padding(.top, 2)
                 }
             } compactLeading: {
-                // 左から顔出し→カメラ裏へ通り抜ける 1fps 同期アニメ
-                islandPassThroughTile(
-                    stage: stage,
-                    rightSide: false,
-                    anchorDate: context.state.updatedAt,
-                    state: context.state,
-                    care: care
-                )
+                islandTile(pet, rightSide: false, from: context.state.updatedAt)
             } compactTrailing: {
-                // カメラ裏から右側へひょこっと顔出し→ジャンプ→戻る 1fps 同期アニメ
-                islandPassThroughTile(
-                    stage: stage,
-                    rightSide: true,
-                    anchorDate: context.state.updatedAt,
-                    state: context.state,
-                    care: care
-                )
+                islandTile(pet, rightSide: true, from: context.state.updatedAt)
             } minimal: {
-                compactMonster(state: context.state, care: care, size: 22)
+                sprite(pet, size: 22, step: context.state.walkStep, facingRight: false)
             }
             .widgetURL(PulsarConstants.deepLinkURL)
         }
     }
 
-    private func expandedMenuHint(care: PulsarPetCareState) -> String {
-        switch care.selectedMenu {
-        case .status: "[STATUS]"
-        case .feed: "[FEED]"
-        case .train: "[SLOT]"
-        case .clean: "[CLEAN]"
-        case nil: care.needsClean ? "CLEAN!" : "OK"
-        }
+    private func current() -> VPet {
+        VPetStore().load().advanced(to: Date())
     }
 
-    @ViewBuilder
-    private func islandPassThroughTile(
-        stage: PulsarEvolutionStage,
-        rightSide: Bool,
-        anchorDate: Date,
-        state: PulsarLiveActivityAttributes.ContentState,
-        care: PulsarPetCareState
-    ) -> some View {
-        let fontName = stage.islandFontName(rightSide: rightSide)
-        let tileSize: CGFloat = 24
-        if UIFont(name: fontName, size: tileSize) != nil {
-            Text(
-                timerInterval: anchorDate ... anchorDate.addingTimeInterval(3600),
-                pauseTime: nil,
-                countsDown: false,
-                showsHours: false
-            )
-            .font(.custom(fontName, size: tileSize))
-            .lineLimit(1)
-            .multilineTextAlignment(.trailing)
-            .frame(width: tileSize * 4, height: tileSize, alignment: .trailing)
-            .frame(width: tileSize, height: tileSize, alignment: .trailing)
-            .clipped()
-        } else if !rightSide {
-            compactMonster(state: state, care: care, size: tileSize)
-        } else {
-            Text(state.needsClean ? "!" : state.activityMark)
-                .font(.system(size: 11, weight: .black, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.85))
-        }
+    private func sprite(_ pet: VPet, size: CGFloat, step: Int, facingRight: Bool) -> some View {
+        VPetSprite(
+            stage: pet.phase == .alive ? pet.stage : .egg,
+            colorMode: pet.colorMode,
+            size: size,
+            step: pet.asleep ? 0 : step,
+            facingRight: facingRight,
+            ink: Self.mint,
+            paper: Self.mint
+        )
     }
 
-    private func compactMonster(
-        state: PulsarLiveActivityAttributes.ContentState,
-        care: PulsarPetCareState,
-        size: CGFloat
-    ) -> some View {
-        let pose = PulsarWalkPose.forStep(state.walkStep)
-        return petSprite(state: state, care: care, size: size, pose: pose)
-            .offset(y: CGFloat(pose.hopY) * 0.4)
-    }
-
-    private func walkingMonster(
-        state: PulsarLiveActivityAttributes.ContentState,
-        care: PulsarPetCareState,
+    private func walker(
+        _ pet: VPet,
+        _ state: PulsarLiveActivityAttributes.ContentState,
         size: CGFloat,
-        travelWidth: CGFloat
+        travel: CGFloat
     ) -> some View {
-        let pose = PulsarWalkPose.forStep(state.walkStep)
-        return ZStack(alignment: .topTrailing) {
-            petSprite(state: state, care: care, size: size, pose: pose)
-            Text(state.needsClean ? "!" : state.activityMark)
-                .font(.system(size: 10, weight: .black, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.85))
-                .offset(x: 8, y: -2)
-        }
-        .offset(x: CGFloat(pose.offsetX) * travelWidth, y: CGFloat(pose.hopY))
-    }
-
-    @ViewBuilder
-    private func petSprite(
-        state: PulsarLiveActivityAttributes.ContentState,
-        care: PulsarPetCareState,
-        size: CGFloat,
-        pose: PulsarWalkPose
-    ) -> some View {
-        let stage = care.evolutionStage
-        let isMono = (care.colorMode == .monochrome)
-        let bundledName = pose.useWalkFrame ? stage.walkResourceName : stage.idleResourceName
-        let uiImage: UIImage? = if let url = Bundle.main.url(forResource: bundledName, withExtension: "png"),
-                                   let bundled = UIImage(contentsOfFile: url.path)
-        {
-            bundled
-        } else if pose.useWalkFrame, let walkPNG = state.petSpriteWalkPNG, let img = UIImage(data: walkPNG) {
-            img
-        } else if let idlePNG = state.petSpritePNG, let img = UIImage(data: idlePNG) {
-            img
-        } else if !state.spriteKey.isEmpty, let data = store.loadSpriteData(for: state.spriteKey), let img = UIImage(data: data) {
-            img
-        } else {
-            nil
-        }
-
-        if let uiImg = uiImage {
-            if isMono {
-                Image(uiImage: uiImg)
-                    .renderingMode(.template)
-                    .interpolation(.none)
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(Color(red: 0.72, green: 0.84, blue: 0.62))
-                    .frame(width: size, height: size)
-                    .scaleEffect(x: pose.facingRight ? -1 : 1, y: 1)
-            } else {
-                Image(uiImage: uiImg)
-                    .interpolation(.none)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: size, height: size)
-                    .scaleEffect(x: pose.facingRight ? -1 : 1, y: 1)
+        let pose = PulsarWalkPose.forStep(pet.asleep ? 0 : state.walkStep)
+        return sprite(pet, size: size, step: state.walkStep, facingRight: pose.facingRight)
+            .overlay(alignment: .topTrailing) {
+                if pet.isCalling { PixelIcon(kind: .call, dot: 1.4, color: .yellow).offset(x: 8) }
             }
+            .offset(x: CGFloat(pose.offsetX) * travel, y: CGFloat(pose.hopY))
+    }
+
+    private func text(_ value: String) -> some View {
+        Text(value)
+            .font(.system(size: 11, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+    }
+
+    private func line(_ pet: VPet) -> some View {
+        switch pet.phase {
+        case .waiting: text("ウィジェットで たまごを もらおう")
+        case .gone: text("おほしさまに なった")
+        case .alive:
+            if let first = pet.needs.first {
+                text("\(first.title)が いるよ")
+            } else {
+                text(pet.asleep ? "ぐっすり" : pet.stage.displayName)
+            }
+        }
+    }
+
+    private func heartLine(_ name: String, _ count: Int) -> some View {
+        VStack(spacing: 2) {
+            text(name)
+            Text(String(repeating: "♥", count: count) + String(repeating: "♡", count: VPetLimit.hearts - count))
+                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .foregroundStyle(Self.mint)
+        }
+    }
+
+    private func quickButtons(_ pet: VPet) -> some View {
+        HStack(spacing: 6) {
+            ForEach([VPetMenu.toilet, .medicine, .light], id: \.rawValue) { menu in
+                Button(intent: VPetMenuIntent(menu)) {
+                    PixelIcon(kind: PixelIconKind(menu), dot: 2, color: pet.needs.contains(menu) ? .black : .white)
+                        .frame(width: 44, height: 32)
+                        .background(
+                            pet.needs.contains(menu) ? Self.mint : .white.opacity(0.16),
+                            in: RoundedRectangle(cornerRadius: 9)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(menu.title)
+            }
+        }
+    }
+
+    /// カメラの 左右を 通りぬける（1 秒ごとに 動く フォント）
+    @ViewBuilder
+    private func islandTile(_ pet: VPet, rightSide: Bool, from: Date) -> some View {
+        let size: CGFloat = 24
+        let font = pet.stage.islandFontName(rightSide: rightSide)
+        if pet.phase == .alive, !pet.asleep, UIFont(name: font, size: size) != nil {
+            Text(timerInterval: from ... from.addingTimeInterval(3600), pauseTime: nil, countsDown: false, showsHours: false)
+                .font(.custom(font, size: size))
+                .lineLimit(1)
+                .multilineTextAlignment(.trailing)
+                .frame(width: size * 4, height: size, alignment: .trailing)
+                .frame(width: size, height: size, alignment: .trailing)
+                .clipped()
+        } else if rightSide {
+            PixelIcon(kind: pet.asleep ? .sleep : .heart, dot: 1.6, color: Self.mint)
         } else {
-            Image(systemName: "pawprint.fill")
-                .font(.system(size: size * 0.6))
-                .foregroundStyle(.white)
-                .frame(width: size, height: size)
+            sprite(pet, size: size, step: 0, facingRight: false)
         }
     }
 }

@@ -1,32 +1,29 @@
 import PENWorldCore
 import SwiftUI
+import UserNotifications
 import WidgetKit
 
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @State private var bridgeController = PulsarWebBridgeController()
     @State private var liveActivityManager = LiveActivityManager()
     @State private var adManager = AdManager()
-    @State private var latestSnapshot: PulsarWidgetSnapshot?
     @State private var toastMessage: String?
     @State private var showControls = false
     @State private var userDisabledIsland = false
-    @State private var activeStage: PulsarEvolutionStage = .rookie
-    @State private var activeColorMode: LcdColorMode = .color
+    @State private var pet = VPet()
 
-    private let store = PulsarSnapshotStore()
-    private let notificationManager = CareNotificationManager()
+    private let store = VPetStore()
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .topTrailing) {
-                PulsarWebView(bridgeController: bridgeController) { snapshot, reason in
-                    handleSnapshot(snapshot, reason: reason)
-                }
-                .ignoresSafeArea(edges: .top)
-                .accessibilityIdentifier("penworld.webView")
+                PulsarWebView()
+                    .ignoresSafeArea(edges: .top)
+                    .accessibilityIdentifier("penworld.webView")
 
-                IslandTopWalkerView(stage: activeStage, colorMode: activeColorMode)
+                if pet.phase == .alive {
+                    IslandTopWalkerView(stage: pet.stage, colorMode: pet.colorMode)
+                }
 
                 VStack(alignment: .trailing, spacing: 6) {
                     Button {
@@ -46,18 +43,11 @@ struct ContentView: View {
 
                     if showControls {
                         VStack(alignment: .trailing, spacing: 0) {
-                            menuDrawerButton(title: "ウィジェット同期", accent: true, id: "ios.syncWidgetButton") {
-                                bridgeController.requestSnapshot()
-                                showToast("ウィジェットを更新中…")
-                            }
-                            menuDrawerButton(title: "筐体カラー変更", accent: false, id: "ios.cycleShellSkinButton") {
+                            menuDrawerButton(title: "本体の色", accent: false, id: "ios.cycleShellSkinButton") {
                                 cycleWidgetShellSkin()
                             }
                             menuDrawerButton(title: "モノクロ / カラー", accent: false, id: "ios.toggleColorModeButton") {
                                 toggleWidgetColorMode()
-                            }
-                            menuDrawerButton(title: "モンスター切替", accent: false, id: "ios.cycleMonsterButton") {
-                                cycleWidgetMonster()
                             }
                             menuDrawerButton(
                                 title: liveActivityManager.isActive ? "Island 停止" : "Island 起動",
@@ -69,8 +59,7 @@ struct ContentView: View {
                                     liveActivityManager.stopAll()
                                 } else {
                                     userDisabledIsland = false
-                                    liveActivityManager
-                                        .startOrUpdate(with: latestSnapshot ?? store.loadSnapshot() ?? .sample())
+                                    liveActivityManager.startOrUpdate()
                                 }
                                 if !liveActivityManager.lastStatusMessage.isEmpty {
                                     showToast(liveActivityManager.lastStatusMessage)
@@ -102,27 +91,30 @@ struct ContentView: View {
         }
         .background(Color(red: 0.08, green: 0.07, blue: 0.06))
         .onChange(of: scenePhase) { _, newPhase in
-            if newPhase == .background {
-                bridgeController.requestSnapshot()
-                let name = latestSnapshot?.primaryPet?.name ?? "パル"
-                notificationManager.scheduleCareReminders(petName: name)
-            } else if newPhase == .active {
-                notificationManager.cancelPendingReminders()
-                syncPendingWidgetCareToWeb()
+            if newPhase == .active {
+                refreshPet()
+            } else if newPhase == .background {
+                let current = store.load().advanced(to: Date())
+                Task { await VPetSync.scheduleAlerts(for: current) }
             }
         }
         .onAppear {
             adManager.requestTrackingAndStartAds()
-            notificationManager.requestPermissionIfNeeded()
-            notificationManager.cancelPendingReminders()
-            let saved = store.loadSnapshot()
-            let care = store.loadCareState()
-            activeStage = care.evolutionStage
-            activeColorMode = care.colorMode
-            latestSnapshot = saved
-            if !userDisabledIsland {
-                liveActivityManager.startOrUpdate(with: saved ?? .sample())
-            }
+            requestNotificationPermission()
+            refreshPet()
+            if !userDisabledIsland, pet.phase == .alive { liveActivityManager.startOrUpdate() }
+        }
+    }
+
+    /// ウィジェットの ペットを 見に いく（アプリの 箱庭とは べつの ペット）
+    private func refreshPet() {
+        pet = store.load().advanced(to: Date())
+    }
+
+    private func requestNotificationPermission() {
+        // もう 答えて いれば、画面は 出ずに すぐ もどる
+        Task {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
         }
     }
 
@@ -146,73 +138,22 @@ struct ContentView: View {
         .accessibilityLabel(title)
     }
 
-    private func cycleWidgetShellSkin() {
-        var care = store.loadCareState()
-        let allSkins = LcdShellSkin.allCases
-        if let idx = allSkins.firstIndex(of: care.shellSkin) {
-            care.shellSkin = allSkins[(idx + 1) % allSkins.count]
-        } else {
-            care.shellSkin = .steelBlue
-        }
-        try? store.save(careState: care)
+    private func changePet(_ change: (inout VPet) -> Void) {
+        guard let changed = try? store.update(change) else { return }
+        pet = changed
         WidgetCenter.shared.reloadAllTimelines()
-        showToast("ウィジェット筐体：\(care.shellSkin.displayName)")
+        if liveActivityManager.isActive { liveActivityManager.refresh() }
+    }
+
+    private func cycleWidgetShellSkin() {
+        let all = LcdShellSkin.allCases
+        changePet { $0.skin = all[((all.firstIndex(of: $0.skin) ?? 0) + 1) % all.count] }
+        showToast("本体の色：\(pet.skin.displayName)")
     }
 
     private func toggleWidgetColorMode() {
-        var care = store.loadCareState()
-        care.colorMode = (care.colorMode == .color) ? .monochrome : .color
-        activeColorMode = care.colorMode
-        try? store.save(careState: care)
-        WidgetCenter.shared.reloadAllTimelines()
-        liveActivityManager.updateIfActive(with: latestSnapshot ?? store.loadSnapshot() ?? .sample())
-        showToast("液晶表現：\(care.colorMode.displayName)")
-    }
-
-    private func cycleWidgetMonster() {
-        var care = store.loadCareState()
-        let all = PulsarEvolutionStage.allCases
-        if let current = care.customMonster, let idx = all.firstIndex(of: current) {
-            care.customMonster = (idx + 1 < all.count) ? all[idx + 1] : nil
-        } else {
-            care.customMonster = all.first
-        }
-        activeStage = care.evolutionStage
-        try? store.save(careState: care)
-        WidgetCenter.shared.reloadAllTimelines()
-        liveActivityManager.updateIfActive(with: latestSnapshot ?? store.loadSnapshot() ?? .sample())
-        let label = care.customMonster?.displayName ?? "進化に合わせる"
-        showToast("表示モンスター：\(label)")
-    }
-
-    private func syncPendingWidgetCareToWeb() {
-        let pending = store.drainPendingAppActions()
-        guard !pending.isEmpty else { return }
-        bridgeController.applyPendingWidgetCare(pending)
-        let bonusCoins = pending.reduce(0) { sum, item in
-            sum + (item.kind == .trainJackpot ? 30 : (item.kind == .train ? 12 : 10))
-        }
-        showToast("ウィジェット育成ボーナス！ +\(bonusCoins)コイン (\(pending.count)回)")
-    }
-
-    private func handleSnapshot(_ snapshot: PulsarWidgetSnapshot, reason: String) {
-        latestSnapshot = snapshot
-        do {
-            try store.save(snapshot: snapshot)
-            WidgetCenter.shared.reloadAllTimelines()
-            if !userDisabledIsland {
-                liveActivityManager.startOrUpdate(with: snapshot)
-            } else if liveActivityManager.isActive {
-                liveActivityManager.updateIfActive(with: snapshot)
-            }
-            if reason == "initial" {
-                syncPendingWidgetCareToWeb()
-            } else if reason == "manualButton" || reason == "nativeRequest" {
-                showToast("ウィジェットと Dynamic Island を同期しました")
-            }
-        } catch {
-            showToast("同期に失敗しました")
-        }
+        changePet { $0.colorMode = $0.colorMode == .color ? .monochrome : .color }
+        showToast("ペットの色：\(pet.colorMode.displayName)")
     }
 
     private func showToast(_ message: String) {

@@ -581,16 +581,11 @@ $<HTMLInputElement>('data-file').addEventListener('change', async (e) => {
 // ---------------- iPhone のウィジェット（Scriptable）----------------
 // いまの景色と仲間を「PULSARW1:」のコードにしてコピー → Scriptable のスクリプト PULSAR が読みこんでウィジェットに描く
 const widgetMsg = $<HTMLParagraphElement>('widget-msg')
+// iOS アプリの ウィジェットは 自分で 育つ ペット。箱庭の 絵は 送らないので、この 欄は 出さない
+if (isNativeIOSApp()) $('widget-box').hidden = true
 const copyText = (text: string) =>
   navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard'))
 $('widget-send').addEventListener('click', () => {
-  if (isNativeIOSApp()) {
-    const ok = iosBridge.pushSnapshot('manualButton')
-    widgetMsg.textContent = ok
-      ? 'iPhone のウィジェットと Dynamic Island を更新しました！'
-      : 'うまく写せませんでした。もういちど押してください'
-    return
-  }
   let code: string
   try {
     code = widgetCode(world.widgetData(renderer))
@@ -1642,7 +1637,7 @@ renderer.setAnimationLoop((t) => {
   }
 })
 
-const iosBridge = setupIOSBridge(world, renderer)
+setupIOSBridge()
 
 // テスト用
 ;(window as unknown as { __pulsar: object }).__pulsar = {
