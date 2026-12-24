@@ -1185,7 +1185,7 @@ export function render(this: World, renderer: THREE.WebGLRenderer) {
   this.diorama.render(renderer, this.scene, this.sun, this.hemi, {
     dt: 1 / 30, time: this.time, focus: top ? this.look : this.dioLook.set(this.pet.x, this.ground(this.pet), this.pet.z),
     span: top ? Math.max(12, 11 * this.camZoom) : 14, shadows: false, shadowRes: 512,
-    sky: this.dioSky(s), night: this.night, haze: s.fog, flash: this.flash,
+    sky: this.dioSky(s), night: this.night, haze: s.fog, flash: this.flash, reach: 40 + (this.view === 'walk' ? Math.max(0, this.walk.near - 7) * 1.6 : 0),
   }, this.rtOut, top ? undefined : this.camera)
   cutU.uCutB.value.w = 0
   self.visible = was

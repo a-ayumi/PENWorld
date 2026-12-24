@@ -508,7 +508,7 @@ const tips = initTips()
 document.getElementById('tips-open')?.addEventListener('click', () => {
   dressPanel.hidden = true
   dressBtn.setAttribute('aria-expanded', 'false')
-  tips.show()
+  tips.show('device')
 })
 dressBtn.addEventListener('click', () => {
   dressPanel.hidden = !dressPanel.hidden
@@ -1204,6 +1204,9 @@ function setMode(m: Mode) {
     }
   }
   document.getElementById('hint')!.hidden = m === 'inside'
+  // あそびかたは その 場所の 物だけ：本体の 説明は 入る 時に かたづけ、中の 操作は はじめて 入った 時に 出す
+  tips.hide()
+  if (m === 'inside' && !tipsSeen('inside')) tips.show('inside')
 }
 
 /** Esc：開いているパネルやヒントを閉じて、押したボタンにフォーカスを戻す */
@@ -1313,6 +1316,7 @@ const camFollow = document.getElementById('cam-follow') as HTMLButtonElement
 const camAuto = document.getElementById('cam-auto') as HTMLButtonElement
 const camWalk = document.getElementById('cam-walk') as HTMLButtonElement
 camWalk.addEventListener('click', () => changeView(viewId === 'walk' ? 'top' : 'walk'))
+const camReset = document.getElementById('cam-reset') as HTMLButtonElement
 function syncCamBar() {
   // さんぽの 間は 主人公に ついていく だけ（ペットに ついていく・おまかせは みおろしの もの）
   const walking = world.view === 'walk'
@@ -1322,6 +1326,7 @@ function syncCamBar() {
   camFollow.setAttribute('aria-pressed', String(st.follow))
   camAuto.setAttribute('aria-pressed', String(st.auto))
   for (const id of ['cam-left', 'cam-right']) (document.getElementById(id) as HTMLButtonElement).hidden = !st.free
+  camReset.hidden = !st.moved
 }
 camFollow.addEventListener('click', () => {
   world.setFollow(true)
@@ -1332,15 +1337,24 @@ camAuto.addEventListener('click', () => {
   if (!world.auto) world.setFollow(true)
   syncCamBar()
 })
-document.getElementById('cam-left')!.addEventListener('click', () => world.rotateView(-1))
-document.getElementById('cam-right')!.addEventListener('click', () => world.rotateView(1))
+const spin = (d: number) => {
+  world.rotateView(d)
+  syncCamBar()
+}
+document.getElementById('cam-left')!.addEventListener('click', () => spin(-1))
+document.getElementById('cam-right')!.addEventListener('click', () => spin(1))
+camReset.addEventListener('click', () => {
+  world.resetCam()
+  syncCamBar()
+})
 window.addEventListener('keydown', (e) => {
   if (typing(e) || e.repeat || mode !== 'inside') return
   if (e.code === 'KeyW') camWalk.click()
   if (e.code === 'KeyF' && !camFollow.hidden) camFollow.click()
   if (e.code === 'KeyO' && !camAuto.hidden) camAuto.click()
-  if (e.code === 'KeyQ') world.rotateView(-1)
-  if (e.code === 'KeyE') world.rotateView(1)
+  if (e.code === 'KeyQ') spin(-1)
+  if (e.code === 'KeyE') spin(1)
+  if (e.code === 'KeyR') camReset.click()
 })
 // 画面の中で しばらく何もさわらなければ、おまかせカメラに
 setInterval(() => {
@@ -1353,13 +1367,16 @@ setInterval(() => {
 
 // ---------------- 指の操作 ----------------
 // 1 本指：タップ = 液晶のアイコン / ドラッグ = 本体を傾ける（本体ビュー）
-// 2 本指：ピンチ = 箱庭のカメラを寄せる・引く、ドラッグ = 前後左右に動かす
+// 2 本指（画面の中）：ピンチ = 寄る・引く、ひねる・よこへ = 回す、たてへ = かたむける。本体ビューでは ドラッグ = 前後左右に動かす
 const touches = new Map<number, { x: number; y: number; sx: number; sy: number; t: number; px?: number; py?: number }>()
-let gesture: { dist: number; mx: number; my: number } | null = null
+let gesture: ReturnType<typeof pinchInfo> | null = null
+/** 2 本指の 動きは、はっきり 動かした 物だけ 効かせる（つまむ だけの つもりで 回ったり かたむいたり しない） */
+const intent = { zoom: 0, twist: 0, x: 0, y: 0 }
+const passes = (k: keyof typeof intent, d: number, need: number) => Math.abs(intent[k]) >= need || Math.abs((intent[k] += d)) >= need
 let gestured = false
 const pinchInfo = () => {
   const [a, b] = [...touches.values()]
-  return { dist: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }
+  return { dist: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, ang: Math.atan2(b.y - a.y, b.x - a.x) }
 }
 canvas.addEventListener('pointerdown', (e) => {
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() })
@@ -1367,6 +1384,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (touches.size === 2) {
     // 2 本目の指：本体の傾けをやめて、カメラ操作にする
     gesture = pinchInfo()
+    intent.zoom = intent.twist = intent.x = intent.y = 0
     gestured = true
     drag = null
     return
@@ -1392,8 +1410,19 @@ canvas.addEventListener('pointermove', (e) => {
   if (gesture && touches.size === 2) {
     const g = pinchInfo()
     const h = window.innerHeight
-    if (g.dist > 0 && gesture.dist > 0) world.zoomBy(gesture.dist / g.dist)
-    world.panBy((g.mx - gesture.mx) / h, (g.my - gesture.my) / h)
+    const f = g.dist > 0 && gesture.dist > 0 ? gesture.dist / g.dist : 1
+    if (mode === 'inside') {
+      const da = Math.atan2(Math.sin(g.ang - gesture.ang), Math.cos(g.ang - gesture.ang))
+      const dx = g.mx - gesture.mx
+      const dy = g.my - gesture.my
+      if (passes('zoom', Math.log(f), 0.05)) world.zoomBy(f)
+      const yaw = (passes('twist', da, 0.12) ? da : 0) - (passes('x', dx, 14) ? (dx / h) * 4.5 : 0)
+      const tilt = passes('y', dy, 14) ? (dy / h) * 110 : 0
+      if (yaw || tilt) world.orbitBy(yaw, tilt)
+    } else {
+      world.zoomBy(f)
+      world.panBy((g.mx - gesture.mx) / h, (g.my - gesture.my) / h)
+    }
     gesture = g
     syncCamBar()
     return
@@ -1408,7 +1437,11 @@ canvas.addEventListener('pointermove', (e) => {
         tp.py = tp.y - (e.movementY || 0)
       }
       const h = window.innerHeight
-      world.panBy((tp.x - (tp.px ?? tp.x)) / h, (tp.y - (tp.py ?? tp.y)) / h)
+      const mx = (tp.x - (tp.px ?? tp.x)) / h
+      const my = (tp.y - (tp.py ?? tp.y)) / h
+      // 旅人を 歩かせながら（左手 スティック）の みおろしは、もう 1 本の 指で まわす（歩くと 見る所は 旅人に もどるので）
+      if (stickPid !== null && world.view === 'top') world.orbitBy(-mx * 4.5, my * 110)
+      else world.panBy(mx, my)
       tp.px = tp.x
       tp.py = tp.y
       syncCamBar()
@@ -1633,7 +1666,7 @@ renderer.setAnimationLoop((t) => {
   // 最初の数フレームを描いたら、スプラッシュをどける。初めての人にはあそびかたを出す
   if (++frames === 3) {
     hideSplash()
-    if (!tipsSeen()) setTimeout(() => mode === 'device' && !document.hidden && tips.show(), 1500)
+    if (!tipsSeen('device')) setTimeout(() => mode === 'device' && !document.hidden && tips.show('device'), 1500)
   }
 })
 

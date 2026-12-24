@@ -55,6 +55,7 @@ body.clean #device-dock { display: none !important; }
   padding: 8px 6px; min-width: 40px; font-size: calc(11px * var(--ts)); font-weight: 700; color: var(--ink);
   background: transparent; cursor: pointer; white-space: nowrap; }
 .cam-bar button:last-child { border-right: 0; }
+#cam-left, #cam-right { flex: 0 1 34px; min-width: 34px; padding: 8px 0; }
 .cam-bar button[aria-pressed="true"] { background: #d99522; color: #1b1304; font-weight: 800; }
 .cam-bar button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* あそび（おねがい・もくひょう・うんだめし） */
@@ -323,6 +324,9 @@ button:focus-visible, .chip:focus-visible, input:focus-visible, textarea:focus-v
 .tips-btns { display: flex; gap: 8px; justify-content: flex-end; }
 .chip.tips-primary { background: #f2b134; border-color: #f2b134; color: #3a2a00; font-weight: 700; }
 body.clean #tips, body.clean #update-bar { display: none !important; }
+
+/* 画面の中では 上に 出す（下の スティックと ボタンを かくさない） */
+#tips[data-set="inside"] { bottom: auto; top: calc(env(safe-area-inset-top) + 56px); }
 
 /* 使わなくなった あそび（World の EXTRAS = false）：ボタンと ずかんの ひみつ欄を 出さない */
 body.no-extras #play-btn, body.no-extras #lucky-btn, body.no-extras #road-btn, body.no-extras #mission-btn,
