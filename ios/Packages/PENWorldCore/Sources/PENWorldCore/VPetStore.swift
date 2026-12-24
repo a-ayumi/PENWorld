@@ -86,9 +86,10 @@ extension VPet {
         mistakes = clamp(mistakes, 0, 999)
         totalMistakes = clamp(totalMistakes, 0, 9999)
         training = clamp(training, 0, 999)
-        statusPage = clamp(statusPage, 0, 2)
+        statusPage = clamp(statusPage, 0, 3)
         medicineLeft = clamp(medicineLeft, 0, VPetLimit.medicine)
         records = Array(records.suffix(20))
+        moves = Array(moves.suffix(VPetMove.limit))
         for key: WritableKeyPath<VPet, Int> in [
             \.hungerClock, \.moodClock, \.poopClock, \.hungerCall, \.moodCall, \.lightCall, \.sickCall,
             \.dirtyMinutes, \.starveMinutes, \.sickMinutes, \.snackRun, \.tantrumMinutes, \.idleMinutes,

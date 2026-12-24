@@ -4,7 +4,8 @@ import * as THREE from 'three'
 import { BUILD_SCALE } from '../eras'
 import { SpriteAnim, iconSheet } from '../sprites'
 import { ALWAYS_3D, MonsterModel, hasModel } from '../models'
-import { BABY, FAMILY_NAME, SPECIES, STAGE_EGGS, SpriteMonster, XP_NEED, familyOf, newSeed, nextForm, variantOf, type Care, type EggKind, type MonsterView, type Species, type SpeciesId } from '../monsters'
+import { BABY, FAMILY_NAME, SPECIES, STAGE_EGGS, SpriteMonster, XP_NEED, familyOf, newSeed, nextForm, variantOf, MOVER_VK, type Care, type EggKind, type MonsterView, type Species, type SpeciesId } from '../monsters'
+import { MOVER_LOOKS, loadMoverArt, moverArt, moverBase, moverBias, moverSpecies, type Mover, type MoverLook } from '../movers'
 import { HALF } from '../stages'
 import { isSecretId } from '../secrets'
 import { STRUCTS, type StructKind } from '../structures'
@@ -12,7 +13,7 @@ import { ITEM_SPEC, type ItemKind } from '../items'
 import { DINER_MAX } from './village'
 import { SEASON_INFO, type Season } from '../../missions'
 import type { World } from '../World'
-import { EXTRAS, HEAL_SKILLS, Team, State, Creature, Evo, Skill, SKILLS, Food, Role, ROLE_NAME, LIFESPAN, newLife, Item, DECO_SHEET, houseMaxHp, MAX_FRIENDS, MAX_KIDS, MAX_WILD_CALM, BOSSES, RARE_RATE, RARE_RATE_LUCKY, CREATURE_SCALE } from '../World'
+import { EXTRAS, HEAL_SKILLS, Team, State, Creature, Evo, Skill, SKILLS, Food, Role, ROLE_NAME, LIFESPAN, newLife, Item, DECO_SHEET, houseMaxHp, MAX_FRIENDS, MAX_KIDS, MAX_WILD_CALM, BOSSES, RARE_RATE, RARE_RATE_LUCKY, CREATURE_SCALE, MOVER_LIFE } from '../World'
 
 export function spawn(this: World, id: SpeciesId, team: Team, x: number, z: number, grow = 0, look?: { seed: number; rare: boolean }): Creature {
   const sp = SPECIES[id]
@@ -40,11 +41,12 @@ export function spawn(this: World, id: SpeciesId, team: Team, x: number, z: numb
 }
 
 export function makeView(this: World, id: SpeciesId, h: number, variant = 0): MonsterView {
-  return (this.style === 'model' || ALWAYS_3D.has(id)) && hasModel(id) ? new MonsterModel(id, h) : new SpriteMonster(id, h, variant)
+  return variant < MOVER_VK && (this.style === 'model' || ALWAYS_3D.has(id)) && hasModel(id) ? new MonsterModel(id, h) : new SpriteMonster(id, h, variant)
 }
 
 /** スプライトの種類（もよう 0〜7 + 色ちがい 8） */
 export function variant(this: World, c: Creature) {
+  if (c.mover && moverArt(c.mover)) return MOVER_VK + MOVER_LOOKS.indexOf(c.mover)
   return variantOf(c.seed, c.rare)
 }
 
@@ -1004,7 +1006,7 @@ export function addCare(this: World, c: Creature, k: Care, n: number) {
 
 /** 経験値を足して、条件を満たしたら進化（1 匹ずつ自分の傾向で進化先が決まる） */
 export function gainXp(this: World, c: Creature, n: number) {
-  if (c.sp.tier === 0) return
+  if (c.sp.tier === 0 || c.mover) return
   if (c === this.pet) this.xp += n
   else c.xp += n
   const xp = c === this.pet ? this.xp : c.xp
@@ -1139,7 +1141,7 @@ export function updateDex(this: World) {
     }
   }
   for (const c of this.creatures) {
-    if (c.state === 'dead') continue
+    if (c.state === 'dead' || c.mover) continue
     add(c.sp.id, this.ally(c) ? 2 : 1)
     if (c.rare) this.addRareDex(c)
   }
@@ -1694,6 +1696,56 @@ export function updateSettlers(this: World, dt: number) {
   this.updateDex()
   this.say(this.stage.start ? `${this.nm(c)}が しろの あいた へやに ひっこしてきた！` : `${this.nm(c)}が ${empty ? 'あきやを みつけて ' : ''}まちに ひっこしてきた！`)
   this.mark(p.x, p.z, 1)
+}
+
+/** ウィジェットで 育った 子の すがたに する（絵が 読めたら 着せかえる） */
+export function dressMover(this: World, c: Creature, look: MoverLook) {
+  c.mover = look
+  c.sp = moverSpecies(look)
+  void loadMoverArt(look).then((ok) => {
+    if (!ok || !this.creatures.includes(c)) return
+    const old = c.anim
+    this.scene.remove(old.sprite)
+    old.dispose()
+    c.anim = this.makeView(c.sp.id, this.size(c), this.variant(c))
+    c.anim.facing = old.facing
+    c.anim.sprite.visible = old.sprite.visible
+    this.scene.add(c.anim.sprite)
+  })
+}
+
+/**
+ * ウィジェットから ひっこしてくる。町の そばに 光の 柱と いっしょに あらわれる。
+ * かえす 値：in = きた / known = もう きている / full = いまは 部屋が ない（あとで もういちど）
+ */
+export function welcomeMover(this: World, m: Mover): 'in' | 'known' | 'full' {
+  if (this.moverIds.includes(m.id)) return 'known'
+  // 何日も かけた 子なので、なかまの 上限を 2 匹まで こえて むかえる
+  if (!this.pet || this.saveLocked || this.friendCount() + this.eggs.filter((e) => !e.wild).length >= MAX_FRIENDS + 2) return 'full'
+  const t = this.stage.start ? this.townCenter() : this.pet
+  const p = this.freePos(0, t.x, t.z + 5, 4)
+  const c = this.spawn(moverBase(m.look), 'friend', p.x, p.z, 0, { seed: 0, rare: false })
+  this.dressMover(c, m.look)
+  c.bias = moverBias(m.look)
+  c.maxHp = c.hp = Math.round(c.maxHp * 1.2)
+  c.atk = Math.round(c.atk * 1.2)
+  c.hunger = c.energy = 100
+  c.life = MOVER_LIFE
+  this.moverIds = [...this.moverIds, m.id].slice(-60)
+  this.setState(c, 'happy', 3)
+  this.skyfx.ascend(p.x, this.stage.heightAt(p.x, p.z), p.z, 3)
+  this.ring(p.x, p.z, '#fff3c4', 2.2, 1.2)
+  this.mark(p.x, p.z, 4)
+  // みおろしの 時は、きた ところへ カメラを むける
+  if (this.view === 'top') {
+    this.setFollow(false)
+    this.auto = false
+    this.freeLook.set(p.x, this.stage.heightAt(p.x, p.z), p.z)
+  }
+  this.onSfx('evolve')
+  this.say(`${this.nm(c)}が ウィジェットから ひっこしてきた！`)
+  this.save()
+  return 'in'
 }
 
 /** いやし技を つかえるか（成長期から・味方の 子だけ） */

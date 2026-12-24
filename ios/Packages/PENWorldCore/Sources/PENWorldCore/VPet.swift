@@ -6,12 +6,15 @@ public enum VPetPhase: String, Codable, Sendable {
     case waiting
     case alive
     case gone
+    /// アプリの 箱庭へ ひっこした（つぎの たまごを まつ）
+    case moved
 }
 
 public enum VPetCause: String, Codable, Sendable {
     case age
     case hunger
     case sickness
+    case moved
 }
 
 /// 育ちの だんかい
@@ -106,6 +109,8 @@ public struct VPet: Codable, Sendable, Equatable {
     public internal(set) var tantrum = false
     public internal(set) var cause: VPetCause?
     public internal(set) var records: [VPetRecord] = []
+    /// 箱庭へ ひっこした 子の 記録。箱庭の セーブに 入ったと わかるまで のこす（`confirmMoves`）
+    public internal(set) var moves: [VPetMove] = []
 
     /// この だんかいの お世話ミスと とっくんの 数（進化先を きめる）・これまでの ぜんぶ
     public internal(set) var mistakes = 0
@@ -345,7 +350,12 @@ public struct VPet: Codable, Sendable, Equatable {
     }
 
     private mutating func die(_ why: VPetCause) {
-        phase = .gone
+        leave(why)
+    }
+
+    /// ウィジェットから いなくなる（しぬ・ひっこす）
+    mutating func leave(_ why: VPetCause) {
+        phase = why == .moved ? .moved : .gone
         cause = why
         goHome()
         asleep = false

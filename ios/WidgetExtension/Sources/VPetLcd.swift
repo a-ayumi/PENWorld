@@ -98,6 +98,7 @@ struct VPetStage: View {
         switch pet.phase {
         case .waiting: waiting(size)
         case .gone: gone
+        case .moved: moved
         case .alive:
             switch pet.screen {
             case .home: home(size)
@@ -127,6 +128,15 @@ struct VPetStage: View {
             PixelIcon(kind: .star, dot: dot * 1.7)
             label("おほしさまに なった")
             label("\(pet.ageDays)さい・Bで つぎの たまご", scale: 0.85)
+        }
+        .padding(.horizontal, dot * 3)
+    }
+
+    private var moved: some View {
+        VStack(spacing: dot * 2.5) {
+            PixelIcon(kind: .home, dot: dot * 1.7)
+            label("はこにわへ ひっこした")
+            label("Bで つぎの たまご", scale: 0.85)
         }
         .padding(.horizontal, dot * 3)
     }
@@ -197,6 +207,10 @@ struct VPetStage: View {
             case 1:
                 row("おなか") { HeartRow(count: pet.hunger, dot: dot) }
                 row("ごきげん") { HeartRow(count: pet.mood, dot: dot) }
+            case 3:
+                PixelIcon(kind: .home, dot: dot * 1.4)
+                label(pet.grade < .adult ? "おとなに なったら" : "アプリの メニューから")
+                label("はこにわへ ひっこせる")
             default:
                 row("しつけ") {
                     HStack(spacing: dot) {
@@ -244,6 +258,7 @@ struct VPetStage: View {
         switch pet.phase {
         case .waiting: return "たまごを もらえます"
         case .gone: return "おほしさまに なりました。\(pet.ageDays)さい"
+        case .moved: return "はこにわへ ひっこしました"
         case .alive:
             let needs = pet.needs.map(\.title).joined(separator: "、")
             return "\(pet.stage.displayName)。おなか \(pet.hunger)、ごきげん \(pet.mood)。"

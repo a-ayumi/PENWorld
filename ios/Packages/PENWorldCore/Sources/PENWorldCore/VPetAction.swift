@@ -61,6 +61,7 @@ public extension VPet {
         egg.phase = .alive
         egg.generation = generation + 1
         egg.records = records
+        egg.moves = moves
         egg.skin = skin
         egg.colorMode = colorMode
         egg.clock = now
@@ -85,7 +86,7 @@ public extension VPet {
             case .cancel: goHome()
             }
         case .status:
-            if button == .cancel { goHome() } else { statusPage = (statusPage + 1) % 3 }
+            if button == .cancel { goHome() } else { statusPage = (statusPage + 1) % 4 }
         case .game:
             switch button {
             case .select: guess(right: false, now: now)

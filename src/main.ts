@@ -1637,7 +1637,7 @@ renderer.setAnimationLoop((t) => {
   }
 })
 
-setupIOSBridge()
+setupIOSBridge(world, () => journalUI.busy || document.hidden)
 
 // テスト用
 ;(window as unknown as { __pulsar: object }).__pulsar = {

@@ -11,7 +11,7 @@ enum LcdTheme {
 /// ドット絵の アイコン（オリジナル。1 文字 = 1 ドット）
 enum PixelIconKind {
     case food, light, play, medicine, toilet, status, scold, call
-    case heart, heartEmpty, poop, sleep, sick, star
+    case heart, heartEmpty, poop, sleep, sick, star, home
 
     init(_ menu: VPetMenu) {
         switch menu {
@@ -40,6 +40,7 @@ enum PixelIconKind {
         case .poop: ["...#...", "..##...", "..###..", ".#####.", ".#####.", "#######"]
         case .sleep: ["#####....", "...#.....", "..#......", ".#...###.", "#####..#.", "......#..", ".....###."]
         case .sick: ["#.#.#", ".###.", "#####", ".###.", "#.#.#"]
+        case .home: ["....#....", "...###...", "..#####..", ".#######.", "#########", ".##...##.", ".##.#.##.", ".##.#.##."]
         case .star: ["....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", ".###.###.", ".#.....#."]
         }
     }

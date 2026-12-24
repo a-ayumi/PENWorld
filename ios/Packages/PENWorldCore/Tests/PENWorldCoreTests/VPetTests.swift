@@ -359,6 +359,53 @@ struct VPetStoreTests {
     }
 }
 
+@Suite("ウィジェットの ペット：ひっこし")
+struct VPetMoveTests {
+    private func grown() -> VPet {
+        var pet = VPet.sample
+        pet.stage = .cyberWolf
+        pet.clock = morning
+        return pet
+    }
+
+    @Test("おとなで 元気な 時だけ ひっこせる")
+    func onlyGrown() {
+        #expect(VPet().moveBlock != nil)
+        #expect(VPet.sample.moveBlock != nil)
+        #expect(grown().moveBlock == nil)
+        let changes: [(inout VPet) -> Void] = [{ $0.sick = true }, { $0.asleep = true }, { $0.phase = .gone }]
+        for change in changes {
+            var pet = grown()
+            change(&pet)
+            let before = pet
+            let moved = pet.moveOut()
+            #expect(!moved)
+            #expect(pet == before)
+        }
+    }
+
+    @Test("ひっこすと 時間が とまり、つぎの たまごに しても 記録は のこる")
+    func keepsRecordUntilConfirmed() throws {
+        var pet = grown()
+        let first = pet.moveOut(id: "a")
+        #expect(first)
+        #expect(pet.phase == .moved && pet.records.last?.cause == .moved)
+        let second = pet.moveOut(id: "b")
+        #expect(!second)
+        #expect(pet.alerts(from: morning, timeZone: tokyo).isEmpty)
+        let still = pet.advanced(to: after(3 * 1440), timeZone: tokyo)
+        #expect(still.phase == .moved && still.moves == pet.moves)
+        pet.press(.confirm, now: after(5))
+        #expect(pet.phase == .alive && pet.stage == .egg)
+        let read = try #require(VPetStore.decode(JSONEncoder().encode(pet)))
+        #expect(read.moves == [VPetMove(id: "a", stage: .cyberWolf)])
+        pet.confirmMoves(["x"])
+        #expect(pet.moves.count == 1)
+        pet.confirmMoves(["a"])
+        #expect(pet.moves.isEmpty)
+    }
+}
+
 @Suite("ウィジェットの ペット：バランス")
 struct VPetBalanceTests {
     private func finals(every: Int, play: Bool, scold: Bool) -> (stages: [PulsarEvolutionStage], days: Double) {

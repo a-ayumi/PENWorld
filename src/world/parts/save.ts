@@ -10,14 +10,15 @@ import { SHOP } from '../shop'
 import { MissionBook, isSeason, sanitizeStats } from '../../missions'
 import { backfill, loadRoad, newRoad, saveRoad } from '../../roadmap'
 import type { World } from '../World'
-import { EXTRAS, type TownRing, type PetPlan, PET_PLANS, type TownPlan, TOWN_PLANS, Creature, House, LIFESPAN, FRIEND_LIFE, MAX_ORDERS, newLife, isSpecies, num, SAVE_KEY, houseLevel } from '../World'
+import { isMoverId, isMoverLook, moverBase } from '../movers'
+import { EXTRAS, type TownRing, type PetPlan, PET_PLANS, type TownPlan, TOWN_PLANS, Creature, House, LIFESPAN, FRIEND_LIFE, MOVER_LIFE, MAX_ORDERS, newLife, isSpecies, num, SAVE_KEY, houseLevel } from '../World'
 import { DINER_MAX, MAX_ROOMS } from './village'
 
 export function save(this: World) {
   if (!this.pet || this.saveLocked) return
   const c2 = (c: Creature) => ({
     sp: c.sp.id, hp: Math.round(c.hp), maxHp: c.maxHp, atk: c.atk, hunger: Math.round(c.hunger), energy: Math.round(c.energy), grow: c.grow,
-    xp: c.xp, care: c.care, bias: c.bias, seed: c.seed, rare: c.rare, age: Math.round(c.age), life: Math.round(c.life), nick: c.nick, fav: c.fav || undefined,
+    xp: c.xp, care: c.care, bias: c.bias, seed: c.seed, rare: c.rare, age: Math.round(c.age), life: Math.round(c.life), nick: c.nick, fav: c.fav || undefined, mover: c.mover,
   })
   const friends = this.creatures.filter((c) => c.team === 'friend')
   const ownerKey = (h: House) => (h.owner === this.pet ? 'pet' : h.owner && friends.includes(h.owner) ? `f${friends.indexOf(h.owner)}` : '')
@@ -48,6 +49,7 @@ export function save(this: World) {
     eggs: this.eggs.map((e) => ({ x: e.x, z: e.z, t: e.t, parents: e.parents, kind: e.kind, wild: e.wild, lucky: e.lucky, deco: e.deco, luck: e.luck })),
     secrets: this.saveSecrets(friends),
     lucky: this.luckySave,
+    movers: this.moverIds.length ? this.moverIds : undefined,
   }
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(data))
@@ -97,6 +99,7 @@ export function load(this: World): boolean {
       for (const [k, v] of Object.entries(d.dexRare)) if (isSpecies(k) && (v === 1 || v === 2)) this.dexRare[k] = v
     this.dexClaimed = Math.round(num(d.dexClaimed, 0, 6, 0))
     this.luckySave = d.lucky ?? null
+    this.moverIds = (Array.isArray(d.movers) ? d.movers : []).filter(isMoverId).slice(-60)
     this.counters = sanitizeStats(d.counters)
     this.book = MissionBook.from(d.missions)
     this.nightTarget = this.night = num(d.night, 0, 1, 0)
@@ -224,7 +227,7 @@ export function load(this: World): boolean {
     }
     // 古い 1 まいの セーブを 大きな 世界から もどす 時も ステージ 0 から
     this.loadStage(this.worldMode ? 0 : Math.min(STAGES.length - 1, Math.round(num(d.stage, 0, STAGES.length - 1))))
-    type Saved = { sp: SpeciesId; hp: number; maxHp: number; atk: number; hunger: number; energy: number; grow: number; xp?: number; care?: Record<Care, number>; bias?: Care; seed?: number; rare?: boolean; age?: number; life?: number; nick?: unknown; fav?: unknown }
+    type Saved = { sp: SpeciesId; hp: number; maxHp: number; atk: number; hunger: number; energy: number; grow: number; xp?: number; care?: Record<Care, number>; bias?: Care; seed?: number; rare?: boolean; age?: number; life?: number; nick?: unknown; fav?: unknown; mover?: unknown }
     /** 見た目のシード（古いセーブには無いので、その時は新しく決める）。色ちがいは 保存されたものだけ */
     const lookOfSaved = (s: Saved) => ({ seed: Math.round(num(s.seed, 0, 0x7fffffff, newSeed())), rare: s.rare === true && SPECIES[s.sp].tier > 0 })
     const apply = (c: Creature, s: Saved) => {
@@ -235,9 +238,10 @@ export function load(this: World): boolean {
       // ニックネーム（カタカナ・ひらがな・ー・★ だけ 8 文字まで。古い セーブは spawn で つけた 名前の まま）
       if (typeof s.nick === 'string' && /^[\u3040-\u30ffー]{1,8}$/.test(s.nick)) c.nick = s.nick
       if (s.fav === true && c.team === 'friend') c.fav = true
+      if (isMoverLook(s.mover) && c.team === 'friend' && moverBase(s.mover) === c.sp.id) this.dressMover(c, s.mover)
       // じゅみょう（古いセーブには無い：その時は今から数える）
       if (c.team !== 'pet' && c.sp.temper !== 'wild') {
-        c.life = num(s.life, FRIEND_LIFE[0] * 0.5, FRIEND_LIFE[1], newLife())
+        c.life = num(s.life, FRIEND_LIFE[0] * 0.5, c.mover ? MOVER_LIFE : FRIEND_LIFE[1], newLife())
         c.age = num(s.age, 0, c.life, 0)
       }
       c.anim.setHeight(this.size(c))
