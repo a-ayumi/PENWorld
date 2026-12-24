@@ -5,6 +5,7 @@ import { psx } from '../psx'
 import { SpriteAnim } from '../sprites'
 import { Tex } from '../textures'
 import { HALF, LAND_SIZES, SIZE, setLandSize } from '../stages'
+import { buildStreet } from '../street'
 import { buildDecor, disposeDecor } from '../decor'
 import { STRUCTS, STRUCT_SCALED, buildScaffold, buildStructModel, styleOf, type StructKind } from '../structures'
 import { ITEM_INFO, ITEM_SPEC, buildItem, disposeItem, tickItem, type ItemKind } from '../items'
@@ -703,6 +704,9 @@ export function openSite(this: World, c: Creature | null): Struct | null {
   return best
 }
 
+/** 道へ むけない 建物（まるい・道や かべに そう 物） */
+const NO_FACE = new Set<StructKind>(['wall', 'bridge', 'crate', 'fountain', 'farm', 'lighthouse'])
+
 /** 建てる場所を決めて、建設現場（資材 0）を置く。人がせっけいずを買った時は「見ている所」のまわり */
 export function planStruct(this: World, kind: StructKind, nx = this.look.x, nz = this.look.z, quiet = false): Struct | null {
   const spec = STRUCTS[kind]
@@ -719,7 +723,13 @@ export function planStruct(this: World, kind: StructKind, nx = this.look.x, nz =
   let z = 0
   let len = 0
   let spread = kind === 'crate' ? 4.5 : 3
-  if (kind === 'fountain' && quiet) {
+  const street = this.stage.street
+  if (kind === 'fountain' && quiet && street) {
+    // 大通りの 広場の まんなか
+    nx = street.plaza.x
+    nz = street.plaza.z
+    spread = 0.05
+  } else if (kind === 'fountain' && quiet) {
     // 自分たちで建てる時は 町の まんなか から 門への 大通りの 広場に
     const c = this.townCenter()
     const ga = Math.atan2(-c.z, -c.x)
@@ -773,6 +783,7 @@ export function planStruct(this: World, kind: StructKind, nx = this.look.x, nz =
       z = THREE.MathUtils.clamp(nz + (Math.random() * 2 - 1) * (spread + i * 0.06), -edge, edge)
       const clear = big ? 3.1 : Math.max(2, foot + 1)
       ok =
+        (!street || kind === 'fountain' || street.sd(x, z) > foot + 0.2) &&
         !this.houses.some((h) => h.stage === this.stageIndex && Math.hypot(h.x - x, h.z - z) < clear + 0.8 * BUILD_SCALE) &&
         !here.some((b) => Math.hypot(b.x - x, b.z - z) < (big || b.kind === 'castle' ? 3.2 : Math.max(2, foot + (STRUCTS[b.kind].foot ?? 1)))) &&
         !this.stage.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + (big ? 2.0 : Math.max(1.3, foot + 0.4)))
@@ -821,6 +832,12 @@ export function mountStruct(this: World, b: Struct) {
   b.q = p >= 1 ? 4 : Math.floor(p * 4)
   // できあがった 建物は 材質ごとに まとめて 描く 回数を へらす（動く 部品は のこす）
   if (p >= 1) model = mergeStatic(model)
+  // 大通りに 近い 建物は 道へ 玄関を むける（向きは いつも 道から 決まる）
+  const road = this.stage.street
+  if (road && !NO_FACE.has(b.kind)) {
+    const q = road.near(b.x, b.z)
+    b.rot = road.sd(b.x, b.z) < 5.5 ? Math.round(Math.atan2(q.x - b.x, q.z - b.z) / (Math.PI / 2)) * (Math.PI / 2) : 0
+  }
   const g = new THREE.Group()
   // 家と 同じ 大きさに（へい・はしは そのまま）。ぽよんは 外の g に かかるので 中の 箱で 大きくする
   const inner = new THREE.Group()
@@ -1035,7 +1052,9 @@ export function updateStructs(this: World, dt: number) {
       u.sm = ((u.sm as number | undefined) ?? 0) - dt
       if (u.sm <= 0) {
         u.sm = 0.8 + Math.random() * 0.6
-        for (const c of chims) this.smoke(b.x + c.position.x, gy + c.position.y + 0.35, b.z + c.position.z)
+        const cs = Math.cos(b.rot)
+        const sn = Math.sin(b.rot)
+        for (const c of chims) this.smoke(b.x + c.position.x * cs + c.position.z * sn, gy + c.position.y + 0.35, b.z + c.position.z * cs - c.position.x * sn)
       }
     }
     // 毎フレームの動き
@@ -1352,6 +1371,18 @@ const SEG = 1.6
 /** 門の はば（ワールド） */
 const GATE_W = 2.4 * BUILD_SCALE
 
+/** 大通りの ある 町の いちばん 小さい 輪（広場を 横ぎらない） */
+const PLAZA_RING = 14
+
+/** 輪の 門の 向き：はじめの 1 つ（`ring.gate`）+ 大通りが 反対がわへ ぬける 所 */
+export function ringGates(this: World, ring: TownRing): number[] {
+  const st = this.stage.street
+  const c = this.stage.start
+  if (!st || !c || Math.hypot(ring.cx - c.x, ring.cz - c.z) > 0.5) return [ring.gate]
+  // 広場より 小さい 昔の 輪は 東の 門だけ（広場の 所は wallSegs が あける）
+  return ring.r < PLAZA_RING ? [ring.gate] : [ring.gate, ...st.gates(ring.r).slice(1)]
+}
+
 /**
  * 城壁の 輪の 区切り：角度の 順に、門・急な坂・水・建物と かさなる所を のぞく。
  * order = 門の わきから 外へ 建てていく 順
@@ -1362,16 +1393,19 @@ export function wallSegs(this: World, ring: TownRing, inner: boolean) {
   const here = this.stageIndex
   const out: { i: number; a: number; x: number; z: number; len: number; order: number }[] = []
   const gateHalf = (GATE_W / 2 + 0.6) / ring.r
+  // 大通りが ぬける もう 1 つの 門（西）
+  const more = this.ringGates(ring).slice(1)
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2
     let da = Math.abs(a - ring.gate) % (Math.PI * 2)
     if (da > Math.PI) da = Math.PI * 2 - da
-    if (da < gateHalf) continue
+    if (da < gateHalf || more.some((g) => Math.abs(((a - g + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < gateHalf)) continue
     // 内がわの 古い輪は 4 か所 くずして 通れる
     if (inner && [0.5, 2.07, 3.64, 5.21].some((q) => Math.abs(((a - ring.gate - q) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI) < 0.9 / ring.r)) continue
     const x = ring.cx + Math.cos(a) * ring.r
     const z = ring.cz + Math.sin(a) * ring.r
     if (Math.abs(x) > HALF - 0.6 || Math.abs(z) > HALF - 0.6) continue
+    if (this.stage.street && this.stage.street.sd(x, z) < 0.5) continue
     if (Math.max(Math.abs(h(x + 0.5, z) - h(x - 0.5, z)), Math.abs(h(x, z + 0.5) - h(x, z - 0.5))) > 0.5) continue
     if (this.stage.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.5)) continue
     if ([...this.houses, ...this.foeHouses].some((o) => o.stage === here && Math.hypot(o.x - x, o.z - z) < 1.3 * BUILD_SCALE)) continue
@@ -1512,11 +1546,11 @@ export function mountKeepAt(this: World, st: { x: number; z: number }, era: Era,
   }
   raw.scale.setScalar(BUILD_SCALE)
   const g = mergeStatic(raw)
-  // 正面は 門（マップの まんなか）へ むける：まとめた後に まわす
+  // 正面は 大通りの 広場（+z）・道の 無い 町は 門（マップの まんなか）へ むける：まとめた後に まわす
   const wrap = new THREE.Group()
   wrap.add(g)
   wrap.position.set(st.x, this.stage.heightAt(st.x, st.z) - 0.05, st.z)
-  wrap.rotation.y = Math.atan2(-st.x, -st.z)
+  wrap.rotation.y = this.stage.street && st === this.stage.start ? 0 : Math.atan2(-st.x, -st.z)
   wrap.userData.era = era
   this.scene.add(wrap)
   this.wallObs.push({ x: st.x, z: st.z, r: keepRadius(era, rooms), water: false })
@@ -1572,17 +1606,19 @@ export function mountWalls(this: World) {
     // 門（両わきが 建ったら。時代は できている 区切りの 平均に 合わせる）
     if (ring.built >= 2) {
       const gateEra = Math.min(9, Math.max(2, Math.round(eraSum / Math.max(1, segs.length)))) as Era
-      const gx = ring.cx + Math.cos(ring.gate) * ring.r
-      const gz = ring.cz + Math.sin(ring.gate) * ring.r
-      const gate = eraGate(gateEra, ctx, baseWear, GATE_W / BUILD_SCALE, ri + 3)
-      gate.scale.setScalar(BUILD_SCALE)
-      gate.position.set(gx, h(gx, gz) - 0.05, gz)
-      gate.rotation.y = -ring.gate - Math.PI / 2
-      raw.add(gate)
-      for (const sx of [-1, 1]) {
-        const px = gx + Math.cos(ring.gate + Math.PI / 2) * sx * (GATE_W / 2 + 0.35 * BUILD_SCALE)
-        const pz = gz + Math.sin(ring.gate + Math.PI / 2) * sx * (GATE_W / 2 + 0.35 * BUILD_SCALE)
-        this.wallObs.push({ x: px, z: pz, r: 0.5 * BUILD_SCALE, water: false })
+      for (const ga of this.ringGates(ring)) {
+        const gx = ring.cx + Math.cos(ga) * ring.r
+        const gz = ring.cz + Math.sin(ga) * ring.r
+        const gate = eraGate(gateEra, ctx, baseWear, GATE_W / BUILD_SCALE, ri + 3)
+        gate.scale.setScalar(BUILD_SCALE)
+        gate.position.set(gx, h(gx, gz) - 0.05, gz)
+        gate.rotation.y = -ga - Math.PI / 2
+        raw.add(gate)
+        for (const sx of [-1, 1]) {
+          const px = gx + Math.cos(ga + Math.PI / 2) * sx * (GATE_W / 2 + 0.35 * BUILD_SCALE)
+          const pz = gz + Math.sin(ga + Math.PI / 2) * sx * (GATE_W / 2 + 0.35 * BUILD_SCALE)
+          this.wallObs.push({ x: px, z: pz, r: 0.5 * BUILD_SCALE, water: false })
+        }
       }
     }
     const merged = mergeByColor(raw)
@@ -1616,7 +1652,7 @@ function growRings(w: World, rings: TownRing[], c: { x: number; z: number }, era
   if (!last || far > last.r - 1.2 * BUILD_SCALE) {
     // 前の 輪が 6 わり できていない うちは 新しく 引かない
     if (!last || last.built >= w.wallSegs(last, false).length * 0.6) {
-      rings.push({ r: Math.max(far + 1.6 * BUILD_SCALE, 5 * BUILD_SCALE, last ? last.r + 3.5 * BUILD_SCALE : 0), era, built: 0, age: 0, cx: c.x, cz: c.z, gate })
+      rings.push({ r: Math.max(far + 1.6 * BUILD_SCALE, !auto && w.stage.street ? PLAZA_RING : 5 * BUILD_SCALE, last ? last.r + 3.5 * BUILD_SCALE : 0), era, built: 0, age: 0, cx: c.x, cz: c.z, gate })
       changed = true
       if (say) w.say(last ? 'まちが ひろがって、そとに あたらしい へいを きずきはじめた' : 'まちの まわりに へいを きずきはじめた')
     }
@@ -1680,6 +1716,14 @@ export function updateTownWall(this: World, dt: number) {
   this.wallDirty = false
   const era = this.townEra()
   const c = this.townCenter()
+  // 門は 大通りが ぬける 所に（昔の セーブの 輪も ここで 向きを かえる）
+  if (this.stage.street) for (const r of rings) {
+    const g = this.stage.street.gates(r.r)[0]
+    if (g !== undefined && Math.abs(g - r.gate) > 0.01) {
+      r.gate = g
+      changed = true
+    }
+  }
   const town = this.houses.filter((h) => h.stage === here && h.level >= 2 && Math.hypot(h.x - c.x, h.z - c.z) < 30 * BUILD_SCALE)
   const rooms = this.stage.start ? this.castleRooms() : 0
   if (era >= 2 && (town.length >= 3 || rooms >= 3)) {
@@ -1848,6 +1892,37 @@ export function townLot(this: World, clear: number, outer = false, tight = false
   const bs = this.structs.filter((b) => b.stage === here && b.kind !== 'wall' && b.kind !== 'bridge')
   const h = this.stage.heightAt
   const GAP = 4.2 * BUILD_SCALE
+  const street = this.stage.street
+  // 道ぞい：広場に 近い 所から、両がわに 玄関を むけて ならべる（畑・風車・置き物は べつ）
+  const foot = Math.max(0.8, clear - 1.2)
+  const free = (x: number, z: number) => {
+    if (Math.abs(x) > HALF - 1.4 || Math.abs(z) > HALF - 1.4) return false
+    if (Math.max(Math.abs(h(x + 0.6, z) - h(x - 0.6, z)), Math.abs(h(x, z + 0.6) - h(x, z - 0.6))) > 0.45) return false
+    if (hs.some((o) => Math.hypot(o.x - x, o.z - z) < 2.6 * BUILD_SCALE)) return false
+    if (bs.some((o) => Math.hypot(o.x - x, o.z - z) < foot + (STRUCTS[o.kind].foot ?? STRUCTS[o.kind].r) + 0.7)) return false
+    if (this.items.some((o) => o.stage === here && Math.hypot(o.x - x, o.z - z) < foot + 0.3)) return false
+    if (this.stage.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + foot)) return false
+    const d0 = Math.hypot(x - c.x, z - c.z)
+    if (d0 < 3.7 * BUILD_SCALE + foot + 0.4) return false
+    return !(this.townWalls[here] ?? []).some((rg) => Math.abs(d0 - rg.r) < foot + 1.1)
+  }
+  // はじめの 城壁の 内がわに 入る 所を 先に うめる（すぐに 2 つめの 輪を ひかない ように）
+  if (street && !outer && !tight) for (const lim of [PLAZA_RING - 1.4 * BUILD_SCALE, 99]) {
+    for (let s = 0; s < Math.max(street.town, street.west); s += 0.8) {
+      for (const [dir, side] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
+        if (s > (dir > 0 ? street.town : street.west)) continue
+        const p = street.at(s * dir)
+        // 道と 広場の ふちから 外へ 出た 所
+        for (let o = p.half; o < 8; o += 0.2) {
+          const x = p.x + p.nx * o * side
+          const z = p.z + p.nz * o * side
+          if (street.sd(x, z) < foot + 0.45) continue
+          if (Math.hypot(x - c.x, z - c.z) + foot <= lim && free(x, z)) return { x, z }
+          break
+        }
+      }
+    }
+  }
   let n0 = 1
   if (outer) {
     let far = 0
@@ -1869,7 +1944,7 @@ export function townLot(this: World, clear: number, outer = false, tight = false
       const x = c.x + Math.cos(a) * r
       const z = c.z + Math.sin(a) * r
       // お城から東西へ抜ける広い大通り（幅 4.0 マス）を確保して冒険感を出す
-      if (!tight && Math.abs(z - c.z) < 2.0 && Math.abs(x - c.x) > 2.5) continue
+      if (street ? street.sd(x, z) < (tight ? 0.7 : foot + 0.4) : !tight && Math.abs(z - c.z) < 2.0 && Math.abs(x - c.x) > 2.5) continue
       if (Math.abs(x) > HALF - 1.4 || Math.abs(z) > HALF - 1.4) continue
       if (Math.max(Math.abs(h(x + 0.6, z) - h(x - 0.6, z)), Math.abs(h(x, z + 0.6) - h(x, z - 0.6))) > 0.45) continue
       if (hs.some((o) => Math.hypot(o.x - x, o.z - z) < (tight ? 1.7 * BUILD_SCALE : Math.max(2.6 * BUILD_SCALE, clear)))) continue
@@ -1885,7 +1960,7 @@ export function townLot(this: World, clear: number, outer = false, tight = false
       const ga = Math.atan2(-c.z, -c.x)
       const along = (x - c.x) * Math.cos(ga) + (z - c.z) * Math.sin(ga)
       const side = Math.abs(-(x - c.x) * Math.sin(ga) + (z - c.z) * Math.cos(ga))
-      if (along > 1.5 * BUILD_SCALE && side < 1.7 * BUILD_SCALE) continue
+      if (!street && along > 1.5 * BUILD_SCALE && side < 1.7 * BUILD_SCALE) continue
       return { x, z }
     }
   }
@@ -2006,13 +2081,22 @@ export function settle(this: World) {
     return fixed.some((o) => (o.water || o.r > 0.8) && Math.hypot(o.x - x, o.z - z) < o.r + r)
   }
   const taken: { x: number; z: number; r: number }[] = []
+  // 大通りが できる 前の セーブ：道の 上の 物は となりへ、ふんすいは 広場へ
+  const street = this.stage.street
+  const st = this.stage.start
+  const onRoad = (x: number, z: number, r: number) => !!street && street.sd(x, z) < r + 0.1
+  const nearTown = (x: number, z: number, r: number) => {
+    if (!street || !st) return false
+    const d = Math.hypot(x - st.x, z - st.z)
+    return d < 3.7 * BUILD_SCALE + r || (this.townWalls[here] ?? []).some((g) => Math.abs(d - g.r) < r + 1)
+  }
   const place = (o: { x: number; z: number }, r: number) => {
-    if (bad(o.x, o.z, r)) {
+    if (bad(o.x, o.z, r) || onRoad(o.x, o.z, r)) {
       search: for (let d = 1; d < HALF * 2; d += 1) {
         for (let a = 0; a < 16; a++) {
           const x = o.x + Math.cos((a / 16) * Math.PI * 2) * d
           const z = o.z + Math.sin((a / 16) * Math.PI * 2) * d
-          if (bad(x, z, r) || taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + r + 0.4)) continue
+          if (bad(x, z, r) || onRoad(x, z, r) || nearTown(x, z, r) || taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + r + 0.4)) continue
           o.x = x
           o.z = z
           break search
@@ -2023,7 +2107,17 @@ export function settle(this: World) {
   }
   for (const hs of this.houses) if (hs.stage === here) place(hs, 1.1)
   this.structs = this.structs.filter((b) => b.stage !== here || b.kind !== 'bridge' || fixed.some((o) => o.water && Math.hypot(o.x - b.x, o.z - b.z) < o.r + 0.8))
-  for (const b of this.structs) if (b.stage === here && b.kind !== 'bridge' && b.kind !== 'wall') place(b, Math.max(0.6, STRUCTS[b.kind].r))
+  const bs = this.structs.filter((b) => b.stage === here && b.kind !== 'bridge' && b.kind !== 'wall')
+  const size = (b: Struct) => Math.max(0.6, STRUCTS[b.kind].r, street ? (STRUCTS[b.kind].foot ?? 0) * 0.8 : 0)
+  const fo = street ? bs.find((b) => b.kind === 'fountain') : undefined
+  if (fo && street) {
+    fo.x = street.plaza.x
+    fo.z = street.plaza.z
+  }
+  // 動かさない 物を 先に 数えて、動かす 物が その 上に こないように
+  const moves = bs.filter((b) => b !== fo && (bad(b.x, b.z, size(b)) || onRoad(b.x, b.z, size(b))))
+  for (const b of bs) if (!moves.includes(b)) taken.push({ x: b.x, z: b.z, r: size(b) })
+  for (const b of moves) place(b, size(b))
   for (const it of this.items) if (it.stage === here) place(it, 0.4)
 }
 
@@ -2276,7 +2370,9 @@ export function playgroundFor(this: World, c: Creature): Struct | null {
 export function frolicSlot(this: World, b: Struct) {
   const slots = [[-0.5, 0.75], [0.7, 1.15], [0.05, 0.95], [-1.0, 0.2], [1.15, 0.1], [-0.25, 1.2]]
   const s = slots[Math.floor(Math.random() * slots.length)]
-  return { x: b.x + s[0] + (Math.random() - 0.5) * 0.2, z: b.z + s[1] + (Math.random() - 0.5) * 0.2 }
+  const cs = Math.cos(b.rot)
+  const sn = Math.sin(b.rot)
+  return { x: b.x + s[0] * cs + s[1] * sn + (Math.random() - 0.5) * 0.2, z: b.z + s[1] * cs - s[0] * sn + (Math.random() - 0.5) * 0.2 }
 }
 
 /**
@@ -2355,6 +2451,23 @@ export function sendToChest(this: World, t: { x: number; z: number }) {
 export function updateDecor(this: World, dt: number) {
   if ((this.decorT -= dt) > 0) return
   this.decorT = 1.5
+  // 大通りの 石だたみ：町の 時代が かわると しきなおす
+  const road = this.stage.street
+  this.paths.street = road
+  const rk = road ? this.stageIndex + '|' + this.townEra() : ''
+  if (rk !== this.streetKey) {
+    this.streetKey = rk
+    if (this.streetMesh) {
+      this.scene.remove(this.streetMesh)
+      this.streetMesh.geometry.dispose()
+      this.streetMesh = null
+    }
+    if (road) {
+      const water = this.stage.obstacles.filter((o) => o.water)
+      this.streetMesh = buildStreet(road, this.townEra(), this.stage.heightAt, (x, z) => water.some((o) => Math.hypot(o.x - x, o.z - z) < o.r))
+      this.scene.add(this.streetMesh)
+    }
+  }
   const here = this.stageIndex
   const nodes = [
     ...this.houses.filter((h) => h.stage === here && h.level >= 1).map((h) => ({ x: h.x, z: h.z, r: 0.85 * BUILD_SCALE, house: true })),
@@ -2371,9 +2484,9 @@ export function updateDecor(this: World, dt: number) {
     disposeDecor(this.decor)
     this.decor = null
   }
-  if (!nodes.length) return
+  if (!nodes.length && !this.stage.street) return
   this.obstacles()
-  this.decor = buildDecor({ heightAt: this.stage.heightAt, nav: this.nav, nodes, high: this.high, families })
+  this.decor = buildDecor({ heightAt: this.stage.heightAt, nav: this.nav, nodes, high: this.high, families, street: this.stage.street })
   this.scene.add(this.decor)
 }
 
@@ -2573,8 +2686,9 @@ export function castleHome(this: World): House | null {
   const d = (this.castleData[this.stageIndex] ??= { mats: 0, rooms: 0 })
   const r = keepRadius(this.townEra(), d.rooms)
   const len = Math.hypot(st.x, st.z) || 1
-  const dx = -st.x / len
-  const dz = -st.z / len
+  const road = !!this.stage.street
+  const dx = road ? 0 : -st.x / len
+  const dz = road ? 1 : -st.z / len
   const door = { x: st.x + dx * (r + 0.9), z: st.z + dz * (r + 0.9) }
   let h = this.castleH
   if (!h || h.stage !== this.stageIndex) {

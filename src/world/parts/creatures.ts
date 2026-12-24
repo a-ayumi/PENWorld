@@ -635,6 +635,15 @@ export function think(this: World, c: Creature) {
     return this.setState(c, 'wander', 3)
   }
   const r = Math.random()
+  // 町の 子は ときどき 大通りを さんぽする
+  const road = this.stage.street
+  if (r < 0.28 && road && this.ally(c) && Math.hypot(c.x - road.plaza.x, c.z - road.plaza.z) < 18) {
+    const q = road.at(-road.west + Math.random() * (road.west + road.town))
+    const o = (Math.random() - 0.5) * 1.8
+    c.tx = q.x + q.nx * o
+    c.tz = q.z + q.nz * o
+    return this.setState(c, 'wander', 3 + Math.hypot(c.tx - c.x, c.tz - c.z) / Math.max(0.6, c.sp.speed))
+  }
   if (r < 0.6) {
     const q = this.freePos(0, c.x, c.z, 4)
     c.tx = q.x
@@ -1634,6 +1643,8 @@ export function plantJob(this: World, c: Creature): boolean {
     const t = this.townCenter()
     const p = this.freePos(0, (c.x + t.x) / 2, (c.z + t.z) / 2, 6)
     if (Math.hypot(p.x - c.x, p.z - c.z) > 14) return false
+    // 大通りの 上には うえない
+    if (this.stage.street && this.stage.street.sd(p.x, p.z) < 0.6) return false
     c.plantAt = { x: p.x, z: p.z, kind }
     this.setState(c, 'plant', 14)
     return true

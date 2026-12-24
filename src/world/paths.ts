@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { psx } from './psx'
+import type { Street } from './street'
 
 /**
  * ふみかためた 道（けものみち）。
@@ -22,10 +23,13 @@ export class Paths {
   traffic = new Map<number, number>()
   mesh: THREE.Mesh | null = null
   private sig = ''
+  /** 町の 大通り（いつも 石だたみ・下に けものみちは 描かない） */
+  street: Street | undefined
   private mat: THREE.Material | null = null
 
   /** その 場所の 道の 段（0 = 草 / 1 = 踏みあと / 2 = 土の道 / 3 = 石だたみ） */
   level(x: number, z: number) {
+    if (this.street && this.street.sd(x, z) < 0) return 3
     const v = this.traffic.get(key(Math.floor(x / PATH_CELL), Math.floor(z / PATH_CELL))) ?? 0
     return v >= PATH_STONE ? 3 : v >= PATH_CLEAR ? 2 : v >= PATH_FAINT ? 1 : 0
   }
