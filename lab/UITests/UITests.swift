@@ -28,15 +28,19 @@ final class LabUITests: XCTestCase {
         shot("jiggle")
         tap(["Edit"], "edit")
         tap(["Add Widget"], "gallery")
-        let field = home.searchFields.firstMatch
-        if field.waitForExistence(timeout: 6) { field.tap(); sleep(1); field.typeText("Zlab") }
-        sleep(3)
-        shot("search")
-        let cell = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Zlab' OR label BEGINSWITH 'Lab'")).allElementsBoundByIndex.last { $0.isHittable && $0.elementType != .searchField && $0.elementType != .textField }
-        cell?.tap()
-        sleep(3)
+        sleep(4)
+        let found = home.descendants(matching: .any).matching(NSPredicate(format: "label == 'Lab'")).allElementsBoundByIndex
+        print("LAB found", found.map { "\($0.elementType.rawValue) \($0.frame) \($0.isHittable)" })
+        found.last { $0.frame.minY > 400 && $0.isHittable }?.tap()
+        sleep(6)
         shot("detail")
-        tap([" Add Widget", "Add Widget"], "added")
+        let add = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).allElementsBoundByIndex
+        print("LAB add", add.map { "\($0.label) \($0.frame) \($0.isHittable)" })
+        if let button = add.last(where: { $0.isHittable }) { button.tap() } else {
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap()
+        }
+        sleep(4)
+        shot("added")
         tap(["Done"], "done")
         XCUIDevice.shared.press(.home)
         sleep(2)
