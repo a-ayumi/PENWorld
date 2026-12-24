@@ -100,9 +100,6 @@ const LEAF = /* glsl */ `
             diffuseColor.rgb *= mix(1.0, k, uPat);
           }`
 
-/** 生けがき：葉を 細かく（ピッチ 0.11）・さかいの 線は うすく（近くで 見ると 大きな 葉は 石づみに 見えた） */
-const HEDGE = LEAF.replace('vGrainP / 0.2', 'vGrainP / 0.11').replace('edge < lw ? 0.7', 'edge < lw * 0.7 ? 0.8')
-
 export function psx<T extends THREE.Material>(m: T, fx?: FxOpt): T {
   const o: FxOpt = fx ?? {}
   m.userData.fx = o
@@ -135,7 +132,7 @@ export function psx<T extends THREE.Material>(m: T, fx?: FxOpt): T {
             diffuseColor.rgb *= 1.0 + (step(0.8, gn) * 0.13 - step(gn, 0.22) * 0.14 + (gm - 0.5) * 0.1) * uGrain * ${o.soft ? '1.5' : '1.0'};
           }
           ${o.build ? PATTERN : ''}
-          ${o.leaf === 'fine' ? HEDGE : o.leaf ? LEAF : ''}`,
+          ${o.leaf ? LEAF : ''}`,
         )
     }
     if (!o.ground && shader.vertexShader.includes('#include <project_vertex>') && shader.fragmentShader.includes('#include <color_fragment>')) {
@@ -173,7 +170,7 @@ export function psx<T extends THREE.Material>(m: T, fx?: FxOpt): T {
         )
     }
   }
-  m.customProgramCacheKey = () => 'psx' + (o.sway ? 'w' : '') + (o.ground ? 'g' : '') + (o.snow ? 's' : '') + (o.soft ? 'f' : '') + (o.clump ? 'c' : '') + (o.build ? 'b' : '') + (o.leaf === 'fine' ? 'h' : o.leaf ? 'l' : '')
+  m.customProgramCacheKey = () => 'psx' + (o.sway ? 'w' : '') + (o.ground ? 'g' : '') + (o.snow ? 's' : '') + (o.soft ? 'f' : '') + (o.clump ? 'c' : '') + (o.build ? 'b' : '') + (o.leaf ? 'l' : '')
   return m
 }
 

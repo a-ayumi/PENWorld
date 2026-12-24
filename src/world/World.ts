@@ -35,7 +35,7 @@ import * as Sv from './parts/save'
 import * as Up from './parts/update'
 import * as Wa from './parts/war'
 import type { Outpost } from './parts/war'
-import * as Mz from './parts/maze'
+import type { AlleyPiece } from './alleys'
 
 /**
  * 箱庭の世界。モンスターが自分で考えて暮らす（歩く・食べる・眠る・遊ぶ・戦う・仲間になる・たまごを産む）。
@@ -519,14 +519,6 @@ export class World {
   ageUp = Cr.ageUp
   updateAge = Cr.updateAge
   updateTreasures = Vi.updateTreasures
-  setupMaze = Mz.setupMaze
-  updateMaze = Mz.updateMaze
-  mazeLabel = Mz.mazeLabel
-  mazeAct = Mz.mazeAct
-  mazeGift = Mz.mazeGift
-  /** いけがきの めいろ（旅人の あそび）と、道の 種 */
-  maze: Mz.MazeRun = Mz.newMazeRun()
-  mazeSeed = 1 + Math.floor(Math.random() * 1e6)
   wantTreasure = Vi.wantTreasure
   updateDecor = Vi.updateDecor
   goToChest = Vi.goToChest
@@ -567,6 +559,16 @@ export class World {
     }
     return m
   }
+  /** 色を 頂点に 焼いた 建物の 材質（1 つを 使い回す。eras.ts の bakeColors） */
+  paintLam() {
+    let m = this.lamCache.get('paint')
+    if (!m) {
+      m = psx(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { build: true })
+      m.userData.shared = true
+      this.lamCache.set('paint', m)
+    }
+    return m
+  }
   addOrder = Vi.addOrder
   worldForest = worldForest
   townEra = Vi.townEra
@@ -581,6 +583,13 @@ export class World {
   foeLot = Vi.foeLot
   updateFoeTown = Vi.updateFoeTown
   wallSegs = Vi.wallSegs
+  mountAlleys = Vi.mountAlleys
+  alleySig = Vi.alleySig
+  /** いま 建って いる 路地の 壁・ながや・アーチ（alleys.ts。町の 作りから きまる・セーブしない） */
+  alleys: AlleyPiece[] = []
+  alleyMesh: THREE.Group | null = null
+  alleyObs: { x: number; z: number; r: number; water: boolean }[] = []
+  alleyKey = ''
   wallJob = Vi.wallJob
   wallSpot = Vi.wallSpot
   layWall = Vi.layWall
@@ -1119,7 +1128,6 @@ export class World {
     this.clearPeddler()
     this.stageIndex = i
     this.stage = this.worldMode ? buildWorldMap() : STAGES[i]()
-    this.setupMaze()
     this.nav = new NavGrid(SIZE, this.stage.heightAt)
     this.chestOpen.clear()
     this.navKey = ''

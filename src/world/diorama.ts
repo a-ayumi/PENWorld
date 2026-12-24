@@ -68,8 +68,6 @@ export class DioramaLook {
   yawTo = 0
   /** 人が えらんだ 仰角（度）。手前の 山を よける 時は ここから 持ち上げる */
   tilt = ELEV_MIN
-  /** 場所が きめる いちばん 低い 仰角（めいろの 中 など。0 = なし） */
-  floor = 0
   /** いまの 仰角（度）と、めざす 仰角 */
   elev = ELEV_MIN
   private elevTo = ELEV_MIN
@@ -128,10 +126,9 @@ export class DioramaLook {
     if ((this.elevT -= dt) <= 0) {
       this.elevT = 0.3
       const bad = (e: number) => this.blocked(target, zoom, e, height)
-      const base = Math.max(this.tilt, this.floor)
-      let best = base
+      let best = this.tilt
       let low = bad(best)
-      for (let e = base + 3; e <= ELEV_MAX && low > 0; e += 3) {
+      for (let e = this.tilt + 3; e <= ELEV_MAX && low > 0; e += 3) {
         const n = bad(e)
         if (n < low) {
           low = n
@@ -139,7 +136,7 @@ export class DioramaLook {
         }
       }
       // 下げる 時は、いまの 角度でも よく 見えて いるなら 1 だん（3°）の ちがいでは うごかさない（行ったり 来たりしない）
-      if (best > this.elevTo || this.elevTo - best > 3 || best === base) this.elevTo = best
+      if (best > this.elevTo || this.elevTo - best > 3 || best === this.tilt) this.elevTo = best
     }
   }
 
