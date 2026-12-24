@@ -142,9 +142,11 @@ struct VPetRoom: View {
         let active = pet.activeAct(at: date)
         return ZStack(alignment: .bottom) {
             if hasLadder {
+                // 小さい 大きさは キーの すぐ うしろまで（草の 線が 低いので、うかない ように）
+                let foot = size.width < 150 ? -dot * 4 : dot * 5
                 Ladder(dot: dot)
-                    .frame(height: size.height + inset - dot * (lift + 5))
-                    .padding(.bottom, dot * 5)
+                    .frame(height: size.height + inset - dot * lift - foot)
+                    .padding(.bottom, foot)
                     .offset(x: ladder(size.width) - size.width / 2)
             }
             if pet.noise > 0 { NoiseField(amount: pet.noise, sweep: nil, dot: dot) }

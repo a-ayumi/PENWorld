@@ -173,10 +173,12 @@ struct VPetGalleryTests {
         ]
         let view = VStack(spacing: 12) {
             ForEach(pets.indices, id: \.self) { index in
-                HStack(spacing: 126) {
+                HStack {
                     AtticTile(pet: pets[index], rightSide: false, from: now)
+                    Spacer()
                     AtticTile(pet: pets[index], rightSide: true, from: now)
                 }
+                .padding(.horizontal, 10)
                 .frame(width: 230, height: 37)
                 .background(.black, in: Capsule())
             }

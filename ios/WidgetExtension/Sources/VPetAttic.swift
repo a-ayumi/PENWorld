@@ -64,8 +64,8 @@ struct AtticWindow: View {
     }
 }
 
-/// カメラの 左右の 小さな わく。まどの 前を ペットが 通りぬける
-/// （1 コマの 左の はしを 左に、右の はしを 右に 出す）
+/// カメラの 左右の 小さな わく。左 = まどの 前を 歩く ペット・右 = まど か、いる お世話の 絵
+/// （ペットは 左だけ：両方に 出すと 2 匹に 見える）
 struct AtticTile: View {
     static let height: CGFloat = 25
     let pet: VPet
@@ -73,36 +73,39 @@ struct AtticTile: View {
     let from: Date
 
     var body: some View {
-        ZStack(alignment: rightSide ? .trailing : .leading) {
-            AtticWindow(lit: pet.isUp && !pet.asleep, size: 19)
-                .padding(.horizontal, 5)
-            if pet.isUp { resident }
+        Group {
+            if rightSide { sign } else { resident }
         }
-        .frame(width: Self.height + 5, height: Self.height)
+        .frame(height: Self.height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(pet.isUp ? "\(pet.name)は 屋根裏に います" : "屋根裏は からっぽ")
     }
 
     @ViewBuilder
+    private var sign: some View {
+        if pet.isUp, pet.asleep {
+            PixelIcon(kind: .sleep, dot: 1.7)
+        } else if pet.isUp, let need = pet.needs.first {
+            PixelIcon(kind: PixelIconKind(need), dot: 1.9, color: Attic.lamp)
+        } else {
+            AtticWindow(lit: pet.isUp, size: 19)
+        }
+    }
+
+    @ViewBuilder
     private var resident: some View {
         let font = pet.form?.walkFont ?? pet.family.seedFont
-        if pet.asleep || !pet.needs.isEmpty {
-            if !rightSide {
+        ZStack {
+            AtticWindow(lit: pet.isUp && !pet.asleep, size: 19)
+            if !pet.isUp {
+                EmptyView()
+            } else if pet.asleep || !pet.needs.isEmpty {
                 VPetSprite(sheet: pet.sheet, frame: pet.asleep ? .sleep : .hungry, height: Self.height)
+            } else if VPetTicker.exists(font) {
+                VPetTicker(font: font, height: Self.height, from: from)
             } else {
-                PixelIcon(
-                    kind: pet.asleep ? .sleep : pet.needs.first.map(PixelIconKind.init) ?? .alert,
-                    dot: 1.6,
-                    color: pet.asleep ? .white : .black
-                )
-                .frame(width: 29)
+                VPetSprite(sheet: pet.sheet, height: Self.height)
             }
-        } else if VPetTicker.exists(font) {
-            VPetTicker(font: font, height: Self.height, from: from)
-                .frame(width: Self.height + 5, height: Self.height, alignment: rightSide ? .trailing : .leading)
-                .clipped()
-        } else if !rightSide {
-            VPetSprite(sheet: pet.sheet, height: Self.height)
         }
     }
 }
