@@ -21,3 +21,10 @@
 .lf-row { display: flex; align-items: center; gap: 12px; }
 .lf-btn:focus-visible, .lf-close:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 body.clean #life-panel { display: none; }
+.lf-looks { display: grid; gap: 6px; margin: 8px 0; }
+.lf-looks div { display: grid; grid-template-columns: 6em 1fr 8.5em; align-items: center; gap: 8px; font-size: calc(12px * var(--ts)); color: var(--muted); }
+.lf-looks b { font-weight: 600; }
+.lf-looks .now b { color: #ffd76a; }
+.lf-looks small { font-size: calc(11px * var(--ts)); }
+.lf-bar { height: 8px; background: rgba(255, 255, 255, .12); }
+.lf-bar i { display: block; height: 100%; }

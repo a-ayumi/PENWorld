@@ -550,6 +550,9 @@ export class World {
   lifeLine = Li.lifeLine
   updateLife = Li.updateLife
   tickLights = Li.tickLights
+  lookPoints = Li.lookPoints
+  lookBonus = Li.lookBonus
+  tickLook = Li.tickLook
   retirePet = Cr.retirePet
   rebirth = Cr.rebirth
   placeMemorial = Cr.placeMemorial
@@ -997,6 +1000,8 @@ export class World {
   pals = new WeakMap<Creature, Map<Creature, number>>()
   lifeT = 0
   lampT = 0
+  /** 町の すがたが 入れかわるまでの 数え（秒） */
+  lookT = 0
   firstT = 0
   lifeKey = ''
   lifeMesh: THREE.Group | null = null

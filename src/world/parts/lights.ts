@@ -10,6 +10,7 @@ import { BABY, FAMILY_NAME } from '../families'
 import type { Creature, Role, World } from '../World'
 import { MAX_FRIENDS, MAX_KIDS, num, isSpecies } from '../World'
 import { STRUCTS } from '../structures'
+import { LOOKS, LOOK_AT, type TownLook } from '../character'
 import { mergeByColor } from '../eras'
 import { keepRadius } from './village'
 
@@ -31,8 +32,11 @@ export interface LifeState {
   first: boolean
   /** だいを 路地の 中へ うつしたか */
   moved: boolean
+  /** だいごとの あかりの つよさ（町の すがたを きめる）と、いまの すがた */
+  heat: number[]
+  look: TownLook
 }
-export type LifeOpen = { kind: 'light'; i: number } | { kind: 'lamp'; i: number } | { kind: 'rec'; rec: LifeRec }
+export type LifeOpen = { kind: 'town' } | { kind: 'light'; i: number } | { kind: 'lamp'; i: number } | { kind: 'rec'; rec: LifeRec }
 
 /** 5 つの だい：なまえ・つぎに 生まれる 子・性格・しごと */
 export const LAMPS: { name: string; child: string; bias: Care; role: Role }[] = [
@@ -49,7 +53,7 @@ const WAIT = 5
 const SELF = 600
 const MAX_EV = 16
 
-export const newLifeState = (): LifeState => ({ wait: [], carry: null, goal: -1, lamps: [], queue: [], first: false, moved: false })
+export const newLifeState = (): LifeState => ({ wait: [], carry: null, goal: -1, lamps: [], queue: [], first: false, moved: false, heat: [0, 0, 0, 0, 0], look: { k: -1, lv: 0 } })
 const newBio = (): Bio => ({ ev: [], n: { mats: 0, wins: 0, meals: 0, pats: 0, heals: 0 } })
 const ageOf = (w: World, c: Creature) => Math.round(c === w.pet ? w.stats.petAge : c.age)
 /** あかりの しくみが ある 箱庭か（町の まんなかと 大通りが ある 所） */
@@ -133,6 +137,9 @@ export function lightLamp(this: World, i: number, rec: LifeRec, hand: boolean) {
   this.burst(lamp.x, y + 1.4, lamp.z, 'spark', hand ? 18 : 6, 2.4)
   this.lifeKey = ''
   this.poolT = 0
+  // 町の すがた：手で ともすと つよく・ほかの だいは すこし よわまる
+  const h = this.life.heat
+  for (let k = 0; k < h.length; k++) h[k] = k === i ? Math.min(HEAT_MAX, h[k] + (hand ? 2.4 : 1.5)) : h[k] * (hand ? 0.92 : 0.97)
   const spec = LAMPS[i]
   if (hand) {
     this.life.carry = null
@@ -159,6 +166,54 @@ export function lightLamp(this: World, i: number, rec: LifeRec, hand: boolean) {
   if (rec.pet || (!hand && Math.random() > 0.6)) return
   this.life.queue.push({ name: rec.name, sp: rec.sp, lamp: i, ...(hand ? { bias: spec.bias, role: spec.role } : {}) })
   if (this.life.queue.length > 6) this.life.queue.shift()
+}
+
+const HEAT_MAX = 16
+/** 自分で いく 時の だい：その子の 一生に いちばん 合う 所（よく 運んだ 子は 城の うら・かった 子は 門 …） */
+export function ownLamp(r: LifeRec): number {
+  // 重みは ほうっておいた 町の 住民の 記録から：一生で しざい 3〜6・かち 1〜3・なおす 1〜3・とどける 0〜3 くらい
+  const n = r.n
+  const s = [n.wins * 1.6, r.bias === 'guard' ? n.mats + 1.5 : 0, r.bias === 'power' ? n.mats + 1.5 : 0, n.heals * 1.5 + (r.bias === 'spirit' ? 2.5 : 0), n.meals * 5 + n.pats * 2]
+  return s.indexOf(Math.max(...s))
+}
+
+/** すがたごとの いまの 点数：あかり + 住民（あかりから うまれた 子 1・同じ しごとの 子 0.3） */
+export function lookPoints(this: World): number[] {
+  const folk = this.creatures.filter((c) => c.team === 'friend' && c.state !== 'dead')
+  return LAMPS.map((l, i) => this.life.heat[i] + folk.reduce((n, c) => n + (c.calling === l.role ? 1 : c.role === l.role ? 0.3 : 0), 0))
+}
+/** 町の すがたの めぐみの だんかい（その すがたで なければ 0） */
+export function lookBonus(this: World, k: number): number {
+  return this.life.look.k === k ? this.life.look.lv : 0
+}
+/** 1 秒ごと：町の すがたを 見なおす。入れかわりは 1.25 倍を 60 秒 こえつづけた 時だけ（ちらつかない） */
+export function tickLook(this: World, step: number) {
+  const s = this.life
+  const p = this.lookPoints()
+  const top = p.indexOf(Math.max(...p))
+  if (this.townEra() < 2) return
+  const now = s.look.k
+  if (now < 0 ? p[top] < LOOK_AT[0] : top !== now && p[top] >= LOOK_AT[0] && p[top] > p[now] * 1.25) this.lookT += now < 0 ? 0 : step
+  else if (now >= 0) this.lookT = 0
+  if ((now < 0 && p[top] >= LOOK_AT[0]) || (now >= 0 && this.lookT > 60)) {
+    this.lookT = 0
+    s.look = { k: top, lv: 1 }
+    this.say(now < 0 ? `まちが「${LOOKS[top].name}の まち」の すがたに なりはじめた！` : `まちが「${LOOKS[now].name}」から「${LOOKS[top].name}の まち」へ かわりはじめた！`)
+    this.onSfx('built')
+    this.eraT = Math.min(this.eraT, 1.5)
+    return
+  }
+  if (now < 0) return
+  const v = p[now]
+  const up = s.look.lv < 3 && v >= LOOK_AT[s.look.lv]
+  const down = s.look.lv > 1 && v < LOOK_AT[s.look.lv - 1] - 2
+  if (!up && !down) return
+  s.look = { k: now, lv: s.look.lv + (up ? 1 : -1) }
+  if (up) {
+    this.say(s.look.lv === 3 ? `「${LOOKS[now].name}の まち」が かんせいした！` : `まちが ますます「${LOOKS[now].name}」らしく なった！`)
+    this.onSfx('built')
+  }
+  this.eraT = Math.min(this.eraT, 1.5)
 }
 
 /** 近くの あかりを 見に いく */
@@ -330,12 +385,13 @@ export function updateLife(this: World, dt: number) {
       this.say('だれかの ちいさな ひかりが ゆれている…')
     }
   }
-  // だれも 運ばない ひかりは、いちばん すくない だいへ 自分で いく
+  this.tickLook(step)
+  // だれも 運ばない ひかりは、その子の 一生に 合う だいへ 自分で いく
   for (const l of s.wait) l.t += step
   const go = s.wait.find((l) => l.t > SELF) ?? (s.wait.length > WAIT && s.wait[0].t >= 0 ? s.wait[0] : undefined)
   if (go && s.lamps.length) {
     s.wait.splice(s.wait.indexOf(go), 1)
-    this.lightLamp(s.lamps.map((l, i) => [l.recs.length, i]).sort((a, b) => a[0] - b[0])[0][1], go.rec, false)
+    this.lightLamp(ownLamp(go.rec), go.rec, false)
   }
   // つぎの 子：なかまに あきが できたら、だいの そばに たまご
   const k = s.queue[0]
@@ -564,6 +620,12 @@ export function lifeStateOf(v: unknown, half: number): LifeState {
   if (lamps.length === LAMPS.length && lamps.every((l) => l && typeof l === 'object'))
     s.lamps = lamps.map((l) => ({ x: num(l.x, -half, half), z: num(l.z, -half, half), recs: list(l.recs, KEEP).map(recOf).filter((r): r is LifeRec => !!r) }))
   s.queue = list(d.queue, 6).map(kindleOf).filter((k): k is Kindle => !!k)
+  // 前の 版の セーブ（つよさが 無い）は、だいに のこる 人数から
+  const heat = list(d.heat, LAMPS.length)
+  s.heat = LAMPS.map((_, i) => num(heat[i], 0, HEAT_MAX, s.lamps[i]?.recs.length ?? 0))
+  const look = d.look as Record<string, unknown> | undefined
+  const k = Math.round(num(look?.k, -1, LOOKS.length - 1, -1))
+  s.look = k < 0 ? { k: -1, lv: 0 } : { k, lv: Math.round(num(look?.lv, 1, 3, 1)) }
   s.first = d.first === true
   s.moved = d.moved === true
   return s

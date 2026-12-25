@@ -113,8 +113,11 @@ const hash = (a: number, b: number) => {
 let mat: THREE.Material | null = null
 
 /** 石だたみ（1 つの 形）。石は 世界の 升目に レンガの ように ならべ、ふちの 石は 明るく 大きく */
-export function buildStreet(st: Street, era: number, heightAt: (x: number, z: number) => number, wet: (x: number, z: number) => boolean): THREE.Mesh {
-  const p = PAVE[Math.min(9, Math.max(1, era)) - 1]
+export function buildStreet(st: Street, era: number, heightAt: (x: number, z: number) => number, wet: (x: number, z: number) => boolean, tint?: { c: string; t: number }): THREE.Mesh {
+  const p0 = PAVE[Math.min(9, Math.max(1, era)) - 1]
+  // 町の すがた（character.ts）の 色を うすく うつす
+  const dye = (c: string) => (tint ? '#' + new THREE.Color(c).lerp(new THREE.Color(tint.c), tint.t).getHexString() : c)
+  const p = { ...p0, stone: p0.stone.map((c, i) => (i % 3 === 1 ? dye(c) : c)) }
   const pos: number[] = []
   const col: number[] = []
   const c = new THREE.Color()

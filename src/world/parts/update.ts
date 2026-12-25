@@ -71,7 +71,7 @@ export function update(this: World, dt: number) {
     if (c.sp.habit === 'night' && c.state !== 'dead') shadowCount++
   }
   const foodCap = Math.floor((5 + trees + beds + mouths / 2) * harvest)
-  const foodEvery = 7 / (1 + trees * 0.3 + beds * 0.2 + Math.max(0, mouths - 3) * 0.08) / (this.townPlan === 'harvest' ? 1.25 : 1)
+  const foodEvery = 7 / (1 + trees * 0.3 + beds * 0.2 + Math.max(0, mouths - 3) * 0.08) / (this.townPlan === 'harvest' ? 1.25 : 1) / (1 + this.lookBonus(3) * 0.1)
   if (this.foodT > foodEvery && this.foods.length >= foodCap) {
     // いっぱいの 時は、町から とおくて だれも 食べに いかない 物を 1 つ かたづける
     const t = this.townCenter()
@@ -269,7 +269,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
     if (sp.id === 'mofuru' || sp.id === 'fuwari' || sp.id === 'hoshikujira') c.energy = Math.min(100, c.energy + dt * 0.8)
     else c.energy = Math.max(0, c.energy - dt * 0.2)
   }
-  c.hunger = Math.max(0, c.hunger - dt * 0.9)
+  c.hunger = Math.max(0, c.hunger - dt * 0.9 * (this.ally(c) ? 1 - this.lookBonus(4) * 0.07 : 1))
   if (c.state !== 'fight' && c.state !== 'dead') c.hp = Math.min(c.maxHp, c.hp + dt * 0.6)
 
   // こどもの成長
