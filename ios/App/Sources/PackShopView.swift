@@ -6,6 +6,8 @@ struct PackShopView: View {
     let store: PackStore
     /// ウィジェットに いま 生きて いる 子が いる（買った たねは つぎから）
     let hasPet: Bool
+    /// まだ もって いない パックを 3 分だけ 箱庭に 着せる
+    let tryOn: (VPetPack) -> Void
     /// いま 箱庭を この パックに 着せかえる
     let wear: (VPetPack) -> Void
 
@@ -15,6 +17,9 @@ struct PackShopView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
+                    if let bundle = store.bundle {
+                        bundleSection(bundle)
+                    }
                     ForEach(store.catalog) { pack in
                         section(pack)
                     }
@@ -60,8 +65,32 @@ struct PackShopView: View {
                 note("町・敵・城は べつべつに 着せかえられて、いつでも もとに もどせます")
                 note("ウィジェットの 子は、つぎに たねを えらぶ 時から 育てられます" + (hasPet ? "（いまの 子は そのまま です）" : ""))
             }
+            if store.owned != nil, !store.has(pack) {
+                outlined("箱庭で ためす（3分・無料）", id: "shop.try.\(pack.id)") {
+                    tryOn(pack)
+                    dismiss()
+                }
+            }
             buyButton(pack)
         }
+    }
+
+    func bundleSection(_ bundle: PackStore.Bundle) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("\(bundle.packs.count)つ まとめて").font(.title2.bold()).foregroundStyle(.white)
+            Text(bundle.packs.map(\.name).joined(separator: "・")).font(.subheadline).foregroundStyle(.white.opacity(0.8))
+            if let saving = bundle.saving {
+                note("べつべつに 買うより \(saving) やすく なります")
+            }
+            note("1回 買うと ずっと つかえます。中身は 下で ぜんぶ 見られます")
+            note("あとから 1つずつ 買い足す 時は、この 値段には なりません")
+            wide(store.busy == bundle.product ? "手つづき中…" : "\(bundle.price) で まとめて 買う", id: "shop.buy.bundle") {
+                Task { await store.buy(product: bundle.product) }
+            }
+            .disabled(store.busy != nil)
+        }
+        .padding(14)
+        .overlay(Rectangle().stroke(Self.gold, lineWidth: 1))
     }
 
     @ViewBuilder
@@ -75,7 +104,7 @@ struct PackShopView: View {
                 dismiss()
             }
         } else if let price = store.price(of: pack) {
-            wide(store.busy == pack.id ? "手つづき中…" : "\(price) で 買う", id: "shop.buy.\(pack.id)") {
+            wide(store.busy == pack.product ? "手つづき中…" : "\(price) で 買う", id: "shop.buy.\(pack.id)") {
                 Task { await store.buy(pack) }
             }
             .disabled(store.busy != nil)
@@ -120,6 +149,18 @@ struct PackShopView: View {
                 .foregroundStyle(Color(red: 0.11, green: 0.07, blue: 0.02))
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background(Self.gold)
+        }
+        .accessibilityIdentifier(id)
+    }
+
+    private func outlined(_ title: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(Self.gold)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .overlay(Rectangle().stroke(Self.gold, lineWidth: 1.5))
+                .contentShape(Rectangle())
         }
         .accessibilityIdentifier(id)
     }

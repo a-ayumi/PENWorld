@@ -12,6 +12,28 @@
       "productID" : "com.daso.penworld.pack.sample",
       "referenceName" : "Sample",
       "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "480",
+      "familyShareable" : false,
+      "internalID" : "1000000002",
+      "localizations" : [
+        { "description" : "テストだけの パック", "displayName" : "見本パック2", "locale" : "ja" }
+      ],
+      "productID" : "com.daso.penworld.pack.sample2",
+      "referenceName" : "Sample2",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "800",
+      "familyShareable" : false,
+      "internalID" : "1000000003",
+      "localizations" : [
+        { "description" : "テストだけの パック", "displayName" : "見本セット", "locale" : "ja" }
+      ],
+      "productID" : "com.daso.penworld.pack.samples",
+      "referenceName" : "Samples",
+      "type" : "NonConsumable"
     }
   ],
   "settings" : { "_locale" : "ja", "_storefront" : "JPN" },

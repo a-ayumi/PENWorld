@@ -23,6 +23,8 @@ struct VPetPackTests {
         #expect(try read([one("a", [["konomi", "x"]] + line.dropFirst())]).isEmpty)
         #expect(try read([one("a", Array(line.dropLast()))]).isEmpty)
         #expect(VPetPack.parse(Data("こわれた".utf8)).isEmpty)
+        // まとめ買いの 番号は あっても 無くても 読める
+        #expect(one("a", []).set == nil)
     }
 
     @Test("パックが 無い ビルドでは 何も かわらない", .enabled(if: !hasPack))

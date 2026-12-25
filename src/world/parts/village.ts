@@ -1027,7 +1027,7 @@ export function updateStructs(this: World, dt: number) {
       continue
     }
     // 時代の 形の 建物：町の 時代が すすむ・こわれると 足場つきの 建てかえを 始める（ときどき 見る）
-    if (STRUCT_SCALED(b.kind) && b.kind !== 'crate' && this.structDone(b) && Math.random() < dt * 0.2) {
+    if (STRUCT_SCALED(b.kind) && b.kind !== 'crate' && this.structDone(b) && Math.random() < dt * (this.dressT > 0 ? 1.5 : 0.2)) {
       const hp = b.hp / Math.max(1, this.structMaxHp(b))
       const eraModel = b.kind === 'tower' || b.kind === 'castle' || b.kind === 'fort'
       const look = this.lookId() * 1000 + this.townEra() * 10 + (eraModel ? (hp < 0.25 ? 2 : hp < 0.55 ? 1 : 0) : 0)
@@ -1352,6 +1352,7 @@ export function houseWear(this: World, h: House): Wear {
  * - まんなかに 近い家から 1 けんずつ、いまの 時代の 形に 建てかえる（古い家も 新しく なる）。外れの家は のこって 古びていく
  */
 export function updateTownEra(this: World, dt: number) {
+  this.dressT = Math.max(0, this.dressT - dt)
   this.eraT -= dt
   if (this.eraT > 0) return
   this.eraT = 20

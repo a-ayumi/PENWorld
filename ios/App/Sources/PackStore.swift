@@ -19,7 +19,7 @@ final class PackStore {
     /// もって いる パックの 番号。App Store の 返事を まだ きいて いない 間は nil
     private(set) var owned: [String]?
     private(set) var shelf = Shelf.loading
-    /// 手つづき中の パック（復元は "restore"）
+    /// 手つづき中の 商品（復元は "restore"）
     private(set) var busy: String?
     var message: String?
 
@@ -34,6 +34,26 @@ final class PackStore {
 
     func price(of pack: VPetPack) -> String? {
         products[pack.product]?.displayPrice
+    }
+
+    /// まとめ買い。1 つでも もって いる 人には 出さない（同じ 物に 2 回 はらわせない）
+    struct Bundle: Equatable {
+        let product: String
+        let packs: [VPetPack]
+        let price: String
+        /// べつべつに 買うより やすい ぶん（値段が そろって いる 時だけ）
+        let saving: String?
+    }
+
+    var bundle: Bundle? {
+        guard owned == [], let id = catalog.compactMap(\.set).first, let product = products[id] else { return nil }
+        let packs = catalog.filter { $0.set == id }
+        let singles = packs.compactMap { products[$0.product]?.price }
+        let gap = singles.reduce(Decimal(0), +) - product.price
+        return Bundle(
+            product: id, packs: packs, price: product.displayPrice,
+            saving: singles.count == packs.count && gap > 0 ? gap.formatted(product.priceFormatStyle) : nil
+        )
     }
 
     func has(_ pack: VPetPack) -> Bool {
@@ -66,20 +86,25 @@ final class PackStore {
         }
         justBought.subtract(bought)
         bought.formUnion(justBought)
-        owned = catalog.filter { bought.contains($0.product) }.map(\.id)
+        owned = catalog.filter { bought.contains($0.product) || $0.set.map(bought.contains) == true }.map(\.id)
     }
 
     func loadProducts() async {
         if products.isEmpty { shelf = .loading }
-        if let found = try? await Product.products(for: catalog.map(\.product)), !found.isEmpty {
+        if let found = try? await Product.products(for: Set(catalog.map(\.product) + catalog.compactMap(\.set))), !found.isEmpty {
             products = Dictionary(found.map { ($0.id, $0) }) { first, _ in first }
         }
         shelf = products.isEmpty ? .closed : .ready
     }
 
     func buy(_ pack: VPetPack) async {
-        guard busy == nil, let product = products[pack.product] else { return }
-        busy = pack.id
+        await buy(product: pack.product)
+    }
+
+    /// `busy` は 手つづき中の 商品の 番号
+    func buy(product id: String) async {
+        guard busy == nil, let product = products[id] else { return }
+        busy = id
         message = nil
         defer { busy = nil }
         do {

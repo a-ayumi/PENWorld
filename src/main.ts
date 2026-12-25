@@ -28,6 +28,7 @@ import { isNativeIOSApp, setupIOSBridge } from './iosBridge'
 import { portraitFor, sheetFor, type SpeciesId } from './world/monsters'
 import { hideSplash, initTips, NO_WEBGL, showFatal, showOfflineReady, showUpdateBar, tipsSeen, watchContextLoss } from './shell'
 import { initLifePanel } from './lifePanel'
+import { initFitBar } from './fitBar'
 import { initJournal } from './journalui'
 
 // ---------------- レンダラー ----------------
@@ -130,6 +131,7 @@ const world = new World()
 // にっき・おかえりレポート（journalui.ts）。留守の早送り中は world.update を止める
 const journalUI = initJournal(world)
 initLifePanel(world)
+const fitBar = initFitBar(world)
 // 本体のかたち。保存してあるものがあれば それで始める
 let shapeId: ShapeId = (() => {
   try {
@@ -1412,6 +1414,8 @@ renderer.setAnimationLoop((t) => {
   // ゲーム本体の自動進行スピードをゆったりに（操作感・描画FPSは維持）
   const SIM_SPEED = 0.45
   if (!journalUI.busy) world.update(dt * SIM_SPEED)
+  world.tickFit(dt)
+  fitBar.tick()
   // BGM：場面を伝えて、少し先の音までスケジュールする
   musicT += dt
   if (musicT > 0.2) {

@@ -1303,6 +1303,15 @@ export function mark(this: World, x: number, z: number, w: number) {
   if (this.marks.length > 24) this.marks.shift()
 }
 
+/** カメラを 町の まんなかへ（お店の「ためす」：かわった 所が すぐ 見える） */
+export function viewTown(this: World) {
+  const c = this.stage.start
+  if (!c || this.view !== 'top') return
+  this.setAuto(false)
+  this.setFollow(false)
+  this.freeLook.set(c.x, this.stage.heightAt(c.x, c.z), c.z)
+}
+
 /** カメラ：ペットについていく */
 export function setFollow(this: World, on: boolean) {
   this.follow = on
