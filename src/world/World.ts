@@ -37,6 +37,7 @@ import * as Ca from './parts/castles'
 import * as Pk from '../packs'
 import type { RoadPlan } from './roads'
 import * as Li from './parts/lights'
+import * as Wk from './parts/works'
 import type { Outpost } from './parts/war'
 import type { AlleyPiece } from './alleys'
 
@@ -47,7 +48,7 @@ import type { AlleyPiece } from './alleys'
  */
 
 export type Sfx = 'select' | 'ok' | 'cancel' | 'hit' | 'crit' | 'win' | 'lose' | 'eat' | 'warp' | 'evolve' | 'train' | 'coin' | 'friend' | 'egg' | 'skill' | 'boom'
-  | 'build' | 'built' | 'hatch' | 'dex' | 'role' | 'generation' | 'alarm' | 'boss' | 'tower' | 'demolish' | 'buy' | 'expand' | 'victory'
+  | 'chime' | 'build' | 'built' | 'hatch' | 'dex' | 'role' | 'generation' | 'alarm' | 'boss' | 'tower' | 'demolish' | 'buy' | 'expand' | 'victory'
 export type Team = 'pet' | 'friend' | 'wild'
 export type State =
   | 'idle' | 'wander' | 'hunt' | 'fight' | 'assist' | 'seek' | 'eat' | 'sleep' | 'rest' | 'play'
@@ -321,6 +322,9 @@ export const STRUCT_DESC: Record<StructKind, string> = {
   fort: 'ちかくの なかまの こうげきUP',
   crate: 'たのまれた おきものを くみたてている',
   diner: 'たべもの 1 つを りょうりして 2 にんぶんに。ごはんがかりが くばる',
+  skygarden: 'まちの うえに うかぶ ちいさな しま。みずが おちてくる',
+  bigclock: 'ほんとうの じかんを さす とけい。1じかんごとに かねが なる',
+  balloon: 'ききゅうが まちの そらを ひとまわりする',
 }
 /** 完成した時に もう 1 つ出すメッセージ */
 export const STRUCT_DONE: Partial<Record<StructKind, string>> = {
@@ -627,6 +631,11 @@ export class World {
   wearPack = Pk.wearPack
   setTheme = Pk.setTheme
   tryPack = Pk.tryPack
+  workSite = Wk.workSite
+  workLot = Wk.workLot
+  workStep = Wk.workStep
+  tickWork = Wk.tickWork
+  balloonGift = Wk.balloonGift
   endFit = Pk.endFit
   tickFit = Pk.tickFit
   viewTown = Cr.viewTown

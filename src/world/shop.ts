@@ -6,7 +6,7 @@ import type { StructKind } from './structures'
  * ショップの商品・見た目（タブ・ドット絵アイコン・説明・買えない理由の色）。
  * 画面は 320×320 の HUD に描く。World.ts からは drawShop() / shopTap() を呼ぶだけ。
  */
-export type ShopCat = 'food' | 'item' | 'egg' | 'plan' | 'land'
+export type ShopCat = 'food' | 'item' | 'egg' | 'plan' | 'work' | 'land'
 export type ShopFood = 'meat' | 'sweet' | 'nut'
 
 export interface ShopItem {
@@ -28,6 +28,7 @@ export interface ShopItem {
 export const SHOP_CATS: { id: ShopCat; name: string }[] = [
   { id: 'item', name: 'おきもの' },
   { id: 'plan', name: 'せっけいず' },
+  { id: 'work', name: 'だいこうじ' },
   { id: 'land', name: 'かいたく' },
 ]
 
@@ -75,6 +76,11 @@ export const SHOP: ShopItem[] = [
   { id: 'bp-lighthouse', cat: 'plan', icon: 'lighthouse', name: 'せっけいず：とうだい', price: 120, desc: 'よる ひかる・てきぐんを はやく しらせる。\nみずべだと もっと つよい', plan: 'lighthouse' },
   { id: 'bp-market', cat: 'plan', icon: 'market', name: 'せっけいず：いちば', price: 130, desc: 'むらレベル 1 から。しゅうにゅう UP、\nうりこが みせに たつ', plan: 'market' },
   { id: 'bp-fort', cat: 'plan', icon: 'fort', name: 'せっけいず：とりで', price: 150, desc: 'ちかくの なかまの こうげきが UP', plan: 'fort' },
+
+  // 大工事：コインの 大きな 行き先。住民が じっくり 時間を かけて つくる（いちどに 1 つ）
+  { id: 'work-garden', cat: 'work', icon: 'skygarden', name: 'そらの にわ', price: 1500, desc: 'うかぶ しまから みずが おちてくる。\nみのった 実も ときどき ふってくる', plan: 'skygarden' },
+  { id: 'work-clock', cat: 'work', icon: 'bigclock', name: 'おおどけい', price: 2500, desc: 'ほんとうの じかんを さす たかい とう。\n1じかんごとに かねが なる', plan: 'bigclock' },
+  { id: 'work-balloon', cat: 'work', icon: 'balloon', name: 'ききゅうの みなと', price: 4000, desc: 'ききゅうが まちの そらを ひとまわり。\nおみやげを もって かえってくる', plan: 'balloon' },
 
   { id: 'land1', cat: 'land', icon: 'land', name: 'かいたく ①', price: 250, desc: 'はこにわが 64 → 80 に ひろがる。\n家や たてもの・置き物は そのまま', land: 1 },
   { id: 'land2', cat: 'land', icon: 'land', name: 'かいたく ②', price: 500, desc: 'はこにわが 80 → 96 に ひろがる。\nおおきな むらを つくれる', land: 2 },
@@ -192,6 +198,9 @@ const ICONS: Record<string, string[]> = {
   market: ['rwrwrwrwr', 'rwrwrwrwr', '.b.....b.', '.b.....b.', '.b.y.o.b.', 'BBBBBBBBB', 'BbBbBbBbB', 'BBBBBBBBB', '.b.....b.'],
   fort: ['s.s...s.s', 'sss...sss', 'sSs.r.sSs', 'sss.r.sss', 'sssssssss', 'sSsSsSsSs', 'ssss.ssss', 'sSss.ssSs', 'sssssssss'],
   snowman: ['...www...', '..wkwkw..', '..wwoww..', '...www...', '.rrrrrrr.', 'b.wwwww.b', '.bwwwwwb.', '.wwwwwww.', '..wwwww..'],
+  skygarden: ['..g......', '.ggg.gg..', '..b.gggg.', 'ggggggggg', '.bBbBbBb.', '..sSsSs.e', '...sSs..e', '....s...e', '.sCCCCCCs'],
+  bigclock: ['....y....', '...rrr...', '..rrrrr..', '..swwws..', '..swkws..', '..swwks..', '..sssss..', '...sSs...', '..sssss..'],
+  balloon: ['..rwrwr..', '.rrwrwrr.', '.rrwrwrr.', '.rrwrwrr.', '..rwrwr..', '...b.b...', '...bbb...', 'BBBBBBBBB', '.b..b..b.'],
   land: ['yy.....yy', 'y.......y', '.........', '...ggg...', '...gGg...', '...ggg...', '.........', 'y.......y', 'yy.....yy'],
 }
 
@@ -337,6 +346,7 @@ function keeperLine(it: ShopItem, ck: ShopCheck, coins: number): string {
   if (ck.tone === 'full') return 'それは もう じゅうぶん\nあるようじゃ'
   if (ck.tone === 'lock') return 'それは まだ はやいのう'
   if (ck.tone === 'done') return 'それは もう すんだ はなしじゃ'
+  if (it.cat === 'work') return 'まちの だいこうじじゃ！\nじっくり かかるが ええぞ'
   if (it.cat === 'plan') return 'せっけいずじゃな。\nしょくにんたちに つたえよう'
   if (it.cat === 'land') return 'あたらしい とちか…\nゆめが ひろがるのう'
   return it.price >= 100 ? 'おめが たかいのう。\nとっておきの しなじゃ' : 'いい しなじゃろ？\nたのめば むらで くみたてるぞ'
