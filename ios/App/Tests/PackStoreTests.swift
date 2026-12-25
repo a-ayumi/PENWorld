@@ -67,7 +67,8 @@ struct PackStoreTests {
         #expect(!store.has(Self.pack) && store.message != nil)
         let waiting = try #require(session.allTransactions().first)
         try session.approveAskToBuyTransaction(identifier: waiting.identifier)
-        for _ in 0 ..< 50 where !store.has(Self.pack) {
+        // 知らせは App Store から とどく（混んだ シミュレーターでは 数秒 かかる）
+        for _ in 0 ..< 200 where !store.has(Self.pack) {
             try await Task.sleep(for: .milliseconds(100))
         }
         #expect(store.has(Self.pack))

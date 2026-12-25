@@ -67,7 +67,12 @@ final class PackStore {
             updates = Task { [weak self] in
                 for await update in Transaction.updates {
                     if case let .verified(transaction) = update {
-                        if transaction.revocationDate != nil { self?.justBought.remove(transaction.productID) }
+                        // 承認された 購入も、`currentEntitlements` に 出る まで 待たせない
+                        if transaction.revocationDate == nil {
+                            self?.justBought.insert(transaction.productID)
+                        } else {
+                            self?.justBought.remove(transaction.productID)
+                        }
                         await transaction.finish()
                     }
                     await self?.refresh()
