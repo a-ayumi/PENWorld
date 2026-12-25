@@ -40,7 +40,9 @@ public struct VPetPack: Codable, Sendable, Equatable, Identifiable {
 
     public static let all: [VPetPack] = {
         #if DEBUG
-            if let path = ProcessInfo.processInfo.environment["PULSAR_PACKS_JSON"], let data = FileManager.default.contents(atPath: path) {
+            if let path = ProcessInfo.processInfo.environment["PULSAR_PACKS_JSON"],
+               let data = FileManager.default.contents(atPath: path)
+            {
                 return parse(data)
             }
         #endif

@@ -97,7 +97,11 @@ struct VPetGalleryTests {
             VPetForm.known.filter { $0.family == family && $0.grade != .baby }.prefix(2).map { form in
                 Sample(name: "31-\(form.rawValue)", pet: make(form.rawValue, now), skin: .crimson)
             } + [
-                Sample(name: "32-\(family.rawValue)", pet: make("", now) { $0.setPacks([family.rawValue]); $0.leave(.age) }, skin: .steelBlue),
+                Sample(
+                    name: "32-\(family.rawValue)",
+                    pet: make("", now) { $0.setPacks([family.rawValue]); $0.leave(.age) },
+                    skin: .steelBlue
+                ),
             ]
         }
     }
