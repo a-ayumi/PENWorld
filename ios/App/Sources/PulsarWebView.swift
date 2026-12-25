@@ -12,21 +12,36 @@ final class DioramaBridge {
     /// 箱庭の 画面から お店を ひらく
     var openShop: (() -> Void)?
 
+    /// コインで ふやした ウィジェットの たね・すみかが とどいた
+    var goodsArrived: (() -> Void)?
+
     /// ページが 読めた：もう セーブに 入っている 子を けして、のこりを わたす
-    func pageReady(arrived: Set<String>) {
+    func pageReady(arrived: Set<String>, goods: [String]) {
         isReady = true
         if store.load().moves.contains(where: { arrived.contains($0.id) }) {
             _ = try? store.update { $0.confirmMoves(arrived) }
         }
         sendMoves()
         sendPacks()
+        receiveGoods(goods)
+        // 箱庭を やりなおしても、アプリが もって いる ぶんは もどる
+        call("__pulsarGoods", store.load().goods)
     }
 
-    /// もって いる せかいパックを 箱庭へ。`wear` = すぐに 着せかえる パック
-    func sendPacks(wear: String? = nil) {
+    /// 箱庭の お店から。目録に ある 番号だけ 足す（`VPet.addGoods`・へらない）
+    func receiveGoods(_ ids: [String]) {
+        let before = store.load().goods
+        guard ids.contains(where: { VPetGoods.all.contains($0) && !before.contains($0) }),
+              (try? store.update { $0.addGoods(ids) }) != nil else { return }
+        goodsArrived?()
+    }
+
+    /// もって いる せかいパックを 箱庭へ。`wear` = すぐに 着せかえる パック・`tryOn` = 3 分だけ ためす パック
+    func sendPacks(wear: String? = nil, tryOn: String? = nil) {
         guard isReady, !VPetPack.all.isEmpty else { return }
         var body: [String: Any] = ["own": store.load().packs, "shop": true]
         body["wear"] = wear
+        body["try"] = tryOn
         call("__pulsarPacks", body)
     }
 
@@ -159,7 +174,13 @@ struct PulsarWebView: UIViewRepresentable {
                   let type = dict["type"] as? String else { return }
             if type == "ready" {
                 let arrived = Set((dict["arrived"] as? [String] ?? []).prefix(100))
-                Task { @MainActor [bridge] in bridge.pageReady(arrived: arrived) }
+                let goods = Array((dict["goods"] as? [String] ?? []).prefix(50))
+                Task { @MainActor [bridge] in bridge.pageReady(arrived: arrived, goods: goods) }
+                return
+            }
+            if type == "goods" {
+                let goods = Array((dict["goods"] as? [String] ?? []).prefix(50))
+                Task { @MainActor [bridge] in bridge.receiveGoods(goods) }
                 return
             }
             if type == "shop" {

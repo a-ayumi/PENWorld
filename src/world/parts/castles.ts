@@ -346,6 +346,6 @@ function startTrip(w: World, c: Creature): boolean {
     }
   })
   w.tripT = 40
-  w.say(`${w.nm(c)}が ${w.stage.tiles![tile].name}へ たびに でた`)
+  w.murmur(`${w.nm(c)}が ${w.stage.tiles![tile].name}へ たびに でた`)
   return w.tripThink(c)
 }

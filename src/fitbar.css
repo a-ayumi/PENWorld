@@ -1,0 +1,10 @@
+/* お店の「ためす」の 帯：上の ボタンの 下 */
+#fit-bar { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 50px); z-index: 6; box-sizing: border-box;
+  width: min(94vw, 420px); display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px;
+  background: rgba(22, 20, 18, .94); border: 1px solid #ffd76a; color: var(--ink); font-size: calc(12px * var(--ts)); line-height: 1.5; }
+#fit-bar[hidden], #fit-bar button[hidden] { display: none; }
+#fit-bar span { flex: 1; font-variant-numeric: tabular-nums; }
+#fit-bar button { flex: none; min-height: 40px; padding: 6px 10px; border: 1px solid #ffd76a; background: #ffd76a; color: #1b1304; font-size: calc(12px * var(--ts)); font-weight: 800; cursor: pointer; }
+#fit-bar button.sub { background: transparent; border-color: rgba(243, 234, 216, .4); color: var(--ink); font-weight: 600; }
+#fit-bar button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+body.clean #fit-bar { display: none; }

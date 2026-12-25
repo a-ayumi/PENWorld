@@ -67,10 +67,36 @@ struct PackStoreTests {
         #expect(!store.has(Self.pack) && store.message != nil)
         let waiting = try #require(session.allTransactions().first)
         try session.approveAskToBuyTransaction(identifier: waiting.identifier)
-        for _ in 0 ..< 50 where !store.has(Self.pack) {
+        // 知らせは App Store から とどく（混んだ シミュレーターでは 数秒 かかる）
+        for _ in 0 ..< 200 where !store.has(Self.pack) {
             try await Task.sleep(for: .milliseconds(100))
         }
         #expect(store.has(Self.pack))
+    }
+
+    @Test("まとめ買い：ぜんぶ もって いる ことに なる・1つでも あれば 出さない")
+    func bundle() async throws {
+        let session = try session()
+        let pair = ["sample", "sample2"].map { id in
+            VPetPack(
+                id: id, product: "com.daso.penworld.pack.\(id)", set: "com.daso.penworld.pack.samples", name: id, lead: "",
+                items: [], family: Self.pack.family
+            )
+        }
+        let store = PackStore(catalog: pair)
+        await store.start()
+        await store.loadProducts()
+        let bundle = try #require(store.bundle)
+        #expect(bundle.packs.count == 2 && bundle.price.contains("800") && bundle.saving?.contains("160") == true)
+        await store.buy(product: bundle.product)
+        #expect(store.owned == ["sample", "sample2"] && store.bundle == nil)
+
+        session.clearTransactions()
+        let single = PackStore(catalog: pair)
+        await single.start()
+        await single.loadProducts()
+        await single.buy(pair[0])
+        #expect(single.owned == ["sample"] && single.bundle == nil)
     }
 
     @Test("目録が 無ければ 何も しない")
@@ -87,7 +113,7 @@ struct PackStoreTests {
         await store.loadProducts()
         // パックごとに 1 枚（ぜんぶ つなぐと 長すぎて 絵に できない）
         for pack in store.catalog {
-            let view = PackShopView(store: store, hasPet: true) { _ in }.section(pack)
+            let view = PackShopView(store: store, hasPet: true, tryOn: { _ in }, wear: { _ in }, openAlbum: {}).section(pack)
                 .padding(16).frame(width: 393).background(PackShopView.ground)
             let renderer = ImageRenderer(content: view)
             renderer.scale = 2
@@ -98,5 +124,21 @@ struct PackStoreTests {
             }
         }
         session.clearTransactions()
+    }
+
+    @Test("なかまと すみかの 絵")
+    func album() throws {
+        var pet = VPet.sample
+        pet.addGoods(["snow", "hoshioka"])
+        pet.chooseHome(VPetHome(rawValue: "hoshioka"))
+        pet.chooseNext(.snow)
+        let view = WidgetAlbumView(pet: pet, chooseNext: { _ in }, chooseHome: { _ in }, openShop: {}).content
+            .padding(16).frame(width: 393).background(PackShopView.ground)
+        #expect(VPetFamily.known.allSatisfy { AlbumArt.trio($0) != nil })
+        let data = try #require(ImageRenderer(content: view).uiImage?.pngData())
+        #expect(data.count > 20000)
+        if let folder = ProcessInfo.processInfo.environment["GALLERY_DIR"] {
+            try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent("37-album.png"))
+        }
     }
 }

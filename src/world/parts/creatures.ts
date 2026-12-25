@@ -3,7 +3,6 @@
 import * as THREE from 'three'
 import { BUILD_SCALE } from '../eras'
 import { SpriteAnim, iconSheet } from '../sprites'
-import { ALWAYS_3D, MonsterModel, hasModel } from '../models'
 import { BABY, FAMILY_NAME, SPECIES, STAGE_EGGS, SpriteMonster, XP_NEED, familyOf, newSeed, nextForm, variantOf, MOVER_VK, FOE_VK, type Care, type EggKind, type MonsterView, type Species, type SpeciesId } from '../monsters'
 import { MOVER_LOOKS, loadMoverArt, moverArt, moverBase, moverBias, moverSpecies, type Mover, type MoverLook } from '../movers'
 import { HALF } from '../stages'
@@ -13,7 +12,7 @@ import { ITEM_SPEC, type ItemKind } from '../items'
 import { DINER_MAX } from './village'
 import { SEASON_INFO, type Season } from '../../missions'
 import type { World } from '../World'
-import { EXTRAS, HEAL_SKILLS, Team, State, Creature, Evo, Skill, SKILLS, Food, Role, ROLE_NAME, LIFESPAN, newLife, Item, DECO_SHEET, houseMaxHp, MAX_FRIENDS, MAX_KIDS, MAX_WILD_CALM, BOSSES, RARE_RATE, RARE_RATE_LUCKY, CREATURE_SCALE, MOVER_LIFE } from '../World'
+import { HEAL_SKILLS, Team, State, Creature, Evo, Skill, SKILLS, Food, Role, ROLE_NAME, LIFESPAN, newLife, Item, DECO_SHEET, houseMaxHp, MAX_FRIENDS, MAX_KIDS, MAX_WILD_CALM, BOSSES, RARE_RATE, RARE_RATE_LUCKY, CREATURE_SCALE, MOVER_LIFE } from '../World'
 
 export function spawn(this: World, id: SpeciesId, team: Team, x: number, z: number, grow = 0, look?: { seed: number; rare: boolean }): Creature {
   const sp = SPECIES[id]
@@ -41,7 +40,7 @@ export function spawn(this: World, id: SpeciesId, team: Team, x: number, z: numb
 }
 
 export function makeView(this: World, id: SpeciesId, h: number, variant = 0): MonsterView {
-  return variant < MOVER_VK && (this.style === 'model' || ALWAYS_3D.has(id)) && hasModel(id) ? new MonsterModel(id, h) : new SpriteMonster(id, h, variant)
+  return new SpriteMonster(id, h, variant)
 }
 
 /** スプライトの種類（もよう 0〜7 + 色ちがい 8） */
@@ -69,24 +68,6 @@ export function giveNick(this: World, c: Creature) {
     if (used.has(n) || n === c.sp.name) continue
     c.nick = n
     return
-  }
-}
-
-export function setStyle(this: World, style: 'sprite' | 'model') {
-  if (style === this.style) return
-  this.style = style
-  for (const c of this.creatures) {
-    if (c.evo) {
-      if (!c.evo.said) this.evolved(c, SPECIES[c.evo.from].name)
-      c.evo = null
-    }
-    const old = c.anim
-    this.scene.remove(old.sprite)
-    old.dispose()
-    c.anim = this.makeView(c.sp.id, this.size(c), this.variant(c))
-    c.anim.facing = old.facing
-    c.anim.sprite.visible = old.sprite.visible
-    this.scene.add(c.anim.sprite)
   }
 }
 
@@ -542,7 +523,7 @@ export function think(this: World, c: Creature) {
   // ペットの ほうしん「きと はな」：なえ・はなだんを うえる、そだちかけの なえに 水を やる
   if (c === p && this.petPlan === 'plant' && c.energy > 25 && Math.random() < 0.7 && this.plantJob(c)) return
   // いしく（と ペットの ほうしん「じょうへき」）：しざいを はこんで へいを つむ。ひまな だいくも ときどき 手つだう
-  const wallP = c.role === 'mason' || (c === p && this.petPlan === 'wall') ? 0.9 : c.role === 'builder' || c.role === 'free' ? (this.townPlan === 'guard' ? 0.4 : 0.12) : 0
+  const wallP = c.role === 'mason' || (c === p && this.petPlan === 'wall') ? 0.9 : c.role === 'builder' || c.role === 'free' ? 0.12 : 0
   if (!wild && c.team !== 'wild' && c.grow === 0 && c.energy > 30 && Math.random() < wallP) {
     const ring = this.wallJob()
     const r = ring && this.resources
@@ -557,10 +538,13 @@ export function think(this: World, c: Creature) {
     }
   }
   // 家づくり：資材を集めて自分の家を建てる・直す
-  if (!wild && c.grow === 0 && c.energy > 30 && Math.random() < (c.role === 'builder' || (c === p && this.petPlan === 'build') ? 0.95 : c.role === 'free' ? (this.townPlan === 'grow' ? 0.95 : 0.85) : this.townPlan === 'grow' ? 0.7 : 0.5)) {
+  if (!wild && c.grow === 0 && c.energy > 30 && Math.random() < (c.role === 'builder' || (c === p && this.petPlan === 'build') ? 0.95 : c.role === 'free' ? 0.85 : 0.5)) {
     let h = home
     if (!h) h = this.claimHouse(c)
-    const site = this.openSite(c)
+    // 大工事には いつも 1.5 わりだけ まわす（ふつうの 町づくりを おくらせない。1 回で 2 こぶん つむ）
+    const work = this.workSite()
+    const big = !!work && Math.random() < (this.openSite(c) ? 0.15 : 0.35)
+    const site = big ? work : this.openSite(c)
     const wantHouse = !!h && (h.castle ? this.castleWants() : h.level < 4 || h.hp < houseMaxHp(h.level))
     // 自分の 家が できていて 現場も ない だいくは、町の 建てかけの 家を 手つだう
     const help = !site && (!h || h.level >= 3) && (c.role === 'builder' || c.role === 'free' || (c === p && this.petPlan === 'build'))
@@ -575,8 +559,9 @@ export function think(this: World, c: Creature) {
         c.res = r
         c.wallRing = null
         c.castleAt = null
+        c.siteAt = null
         c.helpHouse = !site && help && (!wantHouse || Math.random() < 0.6) ? help : null
-        c.site = site && (!wantHouse || c.role === 'builder' || (c === p && this.petPlan === 'build') || Math.random() < 0.7) ? site : null
+        c.site = site && (big || !wantHouse || c.role === 'builder' || (c === p && this.petPlan === 'build') || Math.random() < 0.7) ? site : null
         return this.setState(c, 'gather', 14)
       }
     }
@@ -700,14 +685,9 @@ export function startFight(this: World, a: Creature, b: Creature) {
   this.setState(b, 'fight')
   a.cd = 0.4
   b.cd = 0.9
-  if (spar && !this.sparBook.some((m) => (m.a === a && m.b === b) || (m.a === b && m.b === a))) {
-    const id = ++this.sparSeq
-    this.sparBook = [...this.sparBook.slice(-5), { id, a, b }]
-    this.onSparStart({ id, a: this.sparSide(a), b: this.sparSide(b) })
-  }
   if (a.team === 'pet' || b.team === 'pet') {
     const other = a.team === 'pet' ? b : a
-    this.say(spar ? `${this.nm(other)}と じゃれあいバトル！` : `${this.nm(other)}と バトル！`)
+    this.murmur(spar ? `${this.nm(other)}と じゃれあいバトル！` : `${this.nm(other)}と バトル！`)
     this.onSfx('ok')
   }
   for (const c of [a, b])
@@ -744,11 +724,6 @@ export function defeat(this: World, loser: Creature, winner: Creature) {
   loser.foe = null
   // じゃれあいバトル：負けた子もたおれるだけ。どちらも少し強くなる
   if (loser.spar) {
-    const m = this.sparBook.find((m) => (m.a === winner && m.b === loser) || (m.a === loser && m.b === winner))
-    if (m) {
-      this.sparBook = this.sparBook.filter((o) => o !== m)
-      this.onSparEnd(m.id, m.a === winner ? 0 : 1)
-    }
     loser.spar = winner.spar = false
     loser.hp = 1
     this.setState(loser, 'faint', 4)
@@ -756,7 +731,7 @@ export function defeat(this: World, loser: Creature, winner: Creature) {
     this.gainXp(winner, 4)
     this.gainXp(loser, 2)
     winner.atk += 0.5
-    if (this.ally(winner) || this.ally(loser)) this.say(`じゃれあいバトルは ${this.nm(winner)}の かち！`)
+    if (this.ally(winner) || this.ally(loser)) this.murmur(`じゃれあいバトルは ${this.nm(winner)}の かち！`)
     return
   }
   if (this.ally(loser)) {
@@ -786,7 +761,7 @@ export function defeat(this: World, loser: Creature, winner: Creature) {
       this.lifeNote(winner, 'おおきな ボスを たおした')
     }
     this.earn(10, loser.x, loser.z)
-    this.say(`${this.nm(winner)}の かち！ ちから+1`)
+    this.murmur(`${this.nm(winner)}の かち！ ちから+1`)
     this.onSfx('win')
     // 守ってもらった野生の子は仲良し度が上がる
     for (const o of this.creatures) if (o.team === 'wild' && o.sp.temper === 'calm' && Math.hypot(o.x - p.x, o.z - p.z) < 5) o.affinity += 25
@@ -818,9 +793,9 @@ export function useSkill(this: World, c: Creature, f: Creature) {
   // 技名はいつものメッセージ欄に（仲間がからむ時と、カメラの近くの時だけ）
   const near = Math.hypot(c.x - this.look.x, c.z - this.look.z) < 8
   if (this.ally(c) || this.ally(f)) {
-    this.say(`${c.team === 'wild' ? 'てきの ' : ''}${this.nm(c)}の ${sk.name}！`)
+    this.murmur(`${c.team === 'wild' ? 'てきの ' : ''}${this.nm(c)}の ${sk.name}！`)
     this.onSfx('skill')
-  } else if (near) this.say(`やせいの ${this.nm(c)}の ${sk.name}！`)
+  } else if (near) this.murmur(`やせいの ${this.nm(c)}の ${sk.name}！`)
   const dmg = Math.max(2, Math.round(this.power(c) * sk.mult * (0.9 + Math.random() * 0.2) * this.bannerBoost(c)))
   const at = (x: number, z: number, y = 0.5) => new THREE.Vector3(x, this.stage.heightAt(x, z) + y, z)
   switch (sk.kind) {
@@ -1028,7 +1003,7 @@ export function gainXp(this: World, c: Creature, n: number) {
   // ペットは育て方どおり。ほかの子は生まれつきの性格と気まぐれも入る
   const score = (k: Care) => care[k] + (c === this.pet ? 0 : (c.bias === k ? 3 : 0) + Math.random() * 2.5)
   const top = (['power', 'guard', 'spirit'] as Care[]).sort((a, b) => score(b) - score(a))[0]
-  this.evolve(c, (EXTRAS ? this.pickSecret(c, top) : null) ?? nextForm(c.sp.id, tier, top))
+  this.evolve(c, nextForm(c.sp.id, tier, top))
 }
 
 export function evolve(this: World, c: Creature, to: SpeciesId) {
@@ -1062,8 +1037,7 @@ export function evolved(this: World, c: Creature, from: string) {
     this.stat('evolves')
     this.lifeNote(c, `${sp.name}に しんかした`)
     this.earn(c === this.pet ? 30 : 15)
-  } else if (near) this.say(`やせいの ${from}が ${sp.name}に しんかした！`)
-  if (isSecretId(sp.id) && this.ally(c)) this.foundSecretForm(c)
+  } else if (near) this.murmur(`やせいの ${from}が ${sp.name}に しんかした！`)
 }
 
 /**
@@ -1222,12 +1196,12 @@ export function assignRoles(this: World) {
   const allies = this.creatures.filter((c) => c.team === 'friend' && c.grow === 0 && c.sp.tier >= 2 && this.alive(c)).sort((a, b) => (b.calling ? 1 : 0) - (a.calling ? 1 : 0))
   const done = (k: StructKind) => this.structs.filter((b) => b.stage === this.stageIndex && b.kind === k && this.structDone(b)).length
   const want: Record<Role, number> = {
-    farmer: done('farm') + (this.townPlan === 'harvest' && done('farm') ? 1 : 0),
-    guard: done('tower') + done('castle') * 2 + done('fort') * 2 + done('lighthouse') + (this.vLv >= 1 ? 1 : 0) + (this.townPlan === 'guard' ? 2 : 0),
+    farmer: done('farm') + 0,
+    guard: done('tower') + done('castle') * 2 + done('fort') * 2 + done('lighthouse') + (this.vLv >= 1 ? 1 : 0),
     carer: done('playground'),
     seller: this.vLv >= 1 ? done('market') : 0,
-    cook: done('diner') * 2 + (this.townPlan === 'harvest' && done('diner') ? 1 : 0),
-    mason: this.wallJob() ? (this.townPlan === 'guard' ? 4 : 2) : 0,
+    cook: done('diner') * 2,
+    mason: this.wallJob() ? 2 : 0,
     builder: 99,
     free: 0,
   }
@@ -1244,7 +1218,7 @@ export function assignRoles(this: World) {
       c.role = role
       if (!said && role !== 'free' && Math.hypot(c.x - this.look.x, c.z - this.look.z) < 10) {
         said = true
-        this.say(`${this.nm(c)}は ${ROLE_NAME[role]}に なった`)
+        this.murmur(`${this.nm(c)}は ${ROLE_NAME[role]}に なった`)
         this.onSfx('role')
       }
     }
@@ -1331,6 +1305,15 @@ export function friendCount(this: World) {
 export function mark(this: World, x: number, z: number, w: number) {
   this.marks.push({ x, z, w, t: this.time })
   if (this.marks.length > 24) this.marks.shift()
+}
+
+/** カメラを 町の まんなかへ（お店の「ためす」：かわった 所が すぐ 見える） */
+export function viewTown(this: World) {
+  const c = this.stage.start
+  if (!c || this.view !== 'top') return
+  this.setAuto(false)
+  this.setFollow(false)
+  this.freeLook.set(c.x, this.stage.heightAt(c.x, c.z), c.z)
 }
 
 /** カメラ：ペットについていく */
@@ -1442,7 +1425,6 @@ export function rebirth(this: World, old: Species) {
   // 育ちの傾向は 3 割だけ引きつぐ。代をかさねるほど少し強く生まれる
   this.care = { power: this.care.power * 0.3, guard: this.care.guard * 0.3, spirit: this.care.spirit * 0.3 }
   this.xp = 0
-  this.eatenOf.set(p, {})
   this.lifeStart(p, `だい${this.stats.gen}せだいとして うまれた`)
   const legacy = 1 + Math.min(0.4, 0.05 * (this.stats.gen - 1))
   p.sp = sp
@@ -1486,10 +1468,6 @@ export function updateVillage(this: World, dt: number) {
   this.villageT = 0
   this.calcVillage()
   this.updateDex()
-  if (EXTRAS) {
-    this.updateRoad()
-    this.updateSecrets()
-  }
   this.releaseFoods()
   this.tidyResources()
   this.roleT += 1
@@ -1505,7 +1483,7 @@ export function updateVillage(this: World, dt: number) {
   this.villageSeen = this.vLv
   // みんなで勝手に はたけ・いどを つくる（人が何もしなくても村は少しずつ育つ）
   this.autoPlanT += 1
-  if (this.autoPlanT >= (this.townPlan === 'grow' ? 10 : 20) && !this.openSite(null)) {
+  if (this.autoPlanT >= 20 && !this.openSite(null)) {
     this.autoPlanT = 0
     const homes = this.houses.filter((h) => h.stage === this.stageIndex && h.level >= 3).length + (this.stage.start ? this.castleRooms() : 0)
     const has = (k: StructKind) => this.structs.some((b) => b.stage === this.stageIndex && b.kind === k)
@@ -1514,7 +1492,7 @@ export function updateVillage(this: World, dt: number) {
     // はたけは なかまが ふえたら もう 1 つ（4 匹に 1 つ・3 つまで）
     const farms = this.structs.filter((b) => b.stage === this.stageIndex && b.kind === 'farm').length
     const mouths = this.creatures.filter((c) => this.ally(c)).length
-    const want = farms < Math.min(3, 1 + Math.floor(mouths / 4) + (this.townPlan === 'harvest' ? 1 : 0)) && homes >= 2 ? (['farm', 2, 0] as [StructKind, number, number]) : next.find(([k, n, sc]) => homes >= n && this.vScore >= sc && !has(k))
+    const want = farms < Math.min(3, 1 + Math.floor(mouths / 4)) && homes >= 2 ? (['farm', 2, 0] as [StructKind, number, number]) : next.find(([k, n, sc]) => homes >= n && this.vScore >= sc && !has(k))
     if (want) this.planStruct(want[0], this.pet.x, this.pet.z, true)
   }
 }
@@ -1591,7 +1569,6 @@ export function updateEggs(this: World, dt: number) {
     e.shadow.position.set(e.x, y + 0.03, e.z)
     // 生まれそうになると揺れる
     e.anim.material.rotation = e.t < 8 ? Math.sin(this.time * (e.t < 3 ? 30 : 14)) * 0.25 : 0
-    if (e.luck && Math.random() < dt * 2) this.burst(e.x, y + 0.5, e.z, 'spark', 1, 0.8)
     // のはらの子が いっぱいの時は、うまれるのを まつ（のはらが 子だらけに ならないように）
     if (e.t <= 0 && (e.wild || this.friendCount() >= MAX_FRIENDS) && this.calmWildCount() >= MAX_WILD_CALM) {
       e.t = 20
@@ -1619,7 +1596,6 @@ export function updateEggs(this: World, dt: number) {
       baby.hp = baby.maxHp
       this.burst(e.x, y + 0.3, e.z, 'spark', 14, 2.5)
       this.mark(e.x, e.z, e.wild ? 1 : 2)
-      if (e.luck) this.luckyHatch(baby, e.luck)
       if (e.wild) {
         if (Math.hypot(e.x - this.look.x, e.z - this.look.z) < 10) {
           this.say(`${FAMILY_NAME[e.kind]}のたまごから ${star}${SPECIES[id].name}が うまれた！ なかよく なれるかな`)
@@ -1695,7 +1671,7 @@ export function plantJob(this: World, c: Creature): boolean {
 export function updateSettlers(this: World, dt: number) {
   this.settleT -= dt
   if (this.settleT > 0) return
-  this.settleT = (120 + Math.random() * 90) * (this.townPlan === 'grow' ? 0.7 : 1)
+  this.settleT = (120 + Math.random() * 90)
   // 城の 部屋が 空いている 時だけ くる（町の まんなかが 無い 箱庭は 今までどおり 空き家を 見る）
   let empty: number
   if (this.stage.start) {
@@ -1800,7 +1776,7 @@ export function castHeal(this: World, c: Creature): number {
   this.addCare(c, 'spirit', 1)
   this.gainXp(c, 1)
   if (near.some((o) => o !== c)) this.lifeCount(c, 'heals')
-  if (c === this.pet || Math.hypot(c.x - this.look.x, c.z - this.look.z) < 10) this.say(`${this.nm(c)}の ${sk.name}！ ${near.length > 1 ? `${near.length}ひき` : near[0] === c ? 'じぶん' : near[0].sp.name}を なおした`)
+  if (c === this.pet || Math.hypot(c.x - this.look.x, c.z - this.look.z) < 10) this.murmur(`${this.nm(c)}の ${sk.name}！ ${near.length > 1 ? `${near.length}ひき` : near[0] === c ? 'じぶん' : near[0].sp.name}を なおした`)
   this.onSfx('skill')
   return near.length
 }

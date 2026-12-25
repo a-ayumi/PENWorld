@@ -1,6 +1,7 @@
 /** World.ts から分けた「save」のメソッド。this は World（World.ts のクラスのつなぎの行から呼ばれる） */
 /** 中身：セーブと 読みこみ。読んだ 値は 信用せず isSpecies() / num() などで かならず 検査する */
 import { themeOf } from '../../packs'
+import { goodsOf } from '../goods'
 import { EGG_COLORS, SPECIES, familyOf, newSeed, type Care, type EggKind, type SpeciesId } from '../monsters'
 import type { Facts } from '../../journal'
 import { HALF, LAND_SIZES, STAGES, setLandSize } from '../stages'
@@ -8,11 +9,10 @@ import { WORLD_SIZE } from '../worldmap'
 import { STRUCTS, isStructKind, type StructKind } from '../structures'
 import { ITEM_SPEC, isItemKind, type ItemKind } from '../items'
 import { SHOP } from '../shop'
-import { MissionBook, isSeason, sanitizeStats } from '../../missions'
-import { backfill, loadRoad, newRoad, saveRoad } from '../../roadmap'
+import { BadgeBook, isSeason, sanitizeStats } from '../../missions'
 import type { World } from '../World'
 import { isMoverId, isMoverLook, moverBase } from '../movers'
-import { EXTRAS, type TownRing, type PetPlan, PET_PLANS, type TownPlan, TOWN_PLANS, Creature, House, LIFESPAN, FRIEND_LIFE, MOVER_LIFE, MAX_ORDERS, newLife, isSpecies, num, SAVE_KEY, houseLevel } from '../World'
+import { type TownRing, type PetPlan, PET_PLANS, Creature, House, LIFESPAN, FRIEND_LIFE, MOVER_LIFE, MAX_ORDERS, newLife, isSpecies, num, SAVE_KEY, houseLevel } from '../World'
 import { bioOf, isCalling, kindleOf, lifeStateOf } from './lights'
 import { DINER_MAX, MAX_ROOMS } from './village'
 
@@ -25,7 +25,7 @@ export function save(this: World) {
   const friends = this.creatures.filter((c) => c.team === 'friend')
   const ownerKey = (h: House) => (h.owner === this.pet ? 'pet' : h.owner && friends.includes(h.owner) ? `f${friends.indexOf(h.owner)}` : '')
   const data = {
-    land: this.land, dex: this.dex, dexRare: this.dexRare, dexClaimed: this.dexClaimed, road: saveRoad(this.road),
+    land: this.land, dex: this.dex, dexRare: this.dexRare, dexClaimed: this.dexClaimed,
     counters: this.counters, missions: this.book.toJSON(),
     coins: this.coins, stage: this.stageIndex, care: this.care, xp: this.xp, stats: this.stats, night: this.nightTarget,
     pet: c2(this.pet),
@@ -35,7 +35,6 @@ export function save(this: World) {
     paths: this.paths.save(),
     pathStage: this.stageIndex,
     petPlan: this.petPlan,
-    townPlan: this.townPlan,
     world: this.worldMode || undefined,
     townWalls: this.townWalls,
     castle: this.castleData,
@@ -43,6 +42,7 @@ export function save(this: World) {
     castles: Object.fromEntries(this.outposts.filter((o) => o.rooms > 0).map((o) => [o.tile, o.rooms])),
     roads: Object.fromEntries(Object.entries(this.roadLen).map(([k, v]) => [k, Math.round(v * 10) / 10])),
     theme: this.theme,
+    goods: this.goods.length ? this.goods : undefined,
     war: { siege: this.siegeHp === null ? undefined : Math.round(this.siegeHp), max: Math.round(this.siegeMax), peace: Math.round(this.warPeace), gone: this.foeGone || undefined, base: this.foeBase ?? undefined, freed: this.freed },
     foeRooms: this.foeRooms,
     foeHouses: this.foeHouses.map((h) => ({ stage: h.stage, x: h.x, z: h.z, mats: h.mats, hp: Math.round(h.hp), era: h.era, age: Math.round(h.age) })),
@@ -51,10 +51,8 @@ export function save(this: World) {
     structs: this.structs.map((b) => ({ kind: b.kind, stage: b.stage, x: b.x, z: b.z, rot: b.rot, len: b.len, mats: b.mats, hp: Math.round(b.hp), item: b.item, ordered: b.ordered || undefined, stock: b.stock || undefined })),
     orders: this.orders,
     items: this.items.map((it) => ({ kind: it.kind, stage: it.stage, x: it.x, z: it.z, grow: it.grow, rot: it.rot })),
-    eggs: this.eggs.map((e) => ({ x: e.x, z: e.z, t: e.t, parents: e.parents, kind: e.kind, wild: e.wild, lucky: e.lucky, deco: e.deco, luck: e.luck, light: e.light })),
+    eggs: this.eggs.map((e) => ({ x: e.x, z: e.z, t: e.t, parents: e.parents, kind: e.kind, wild: e.wild, lucky: e.lucky, deco: e.deco, light: e.light })),
     life: this.life,
-    secrets: this.saveSecrets(friends),
-    lucky: this.luckySave,
     movers: this.moverIds.length ? this.moverIds : undefined,
   }
   try {
@@ -104,10 +102,9 @@ export function load(this: World): boolean {
     if (d.dexRare && typeof d.dexRare === 'object' && !Array.isArray(d.dexRare))
       for (const [k, v] of Object.entries(d.dexRare)) if (isSpecies(k) && (v === 1 || v === 2)) this.dexRare[k] = v
     this.dexClaimed = Math.round(num(d.dexClaimed, 0, 6, 0))
-    this.luckySave = d.lucky ?? null
     this.moverIds = (Array.isArray(d.movers) ? d.movers : []).filter(isMoverId).slice(-60)
     this.counters = sanitizeStats(d.counters)
-    this.book = MissionBook.from(d.missions)
+    this.book = BadgeBook.from(d.missions)
     this.nightTarget = this.night = num(d.night, 0, 1, 0)
     // 置き物：種類・数・場所を検査してから使う（ステージごとの上限つき）
     type SavedItem = { kind: unknown; stage: unknown; x: unknown; z: unknown; grow: unknown; rot: unknown }
@@ -160,7 +157,6 @@ export function load(this: World): boolean {
     if (d.foePath && typeof d.foePath === 'object') for (const [k, v] of Object.entries(d.foePath as Record<string, unknown>)) if ((v === 'white' || v === 'steam') && Number.isInteger(+k) && +k >= 0 && +k < STAGES.length) this.foePath[+k] = v
     // 町の 枝（white / steam だけ）
     this.petPlan = PET_PLANS.includes(d.petPlan as PetPlan) ? (d.petPlan as PetPlan) : 'auto'
-    this.townPlan = EXTRAS && TOWN_PLANS.includes(d.townPlan as TownPlan) ? (d.townPlan as TownPlan) : 'auto'
     // ふみかためた 道（いまの 箱庭の 分だけ。大きな世界への 引っこしでは 持ってこない）
     if (d.pathStage === this.stageIndex && (d.world === true) === this.worldMode) this.paths.load(d.paths)
     else this.paths.clear(this.scene)
@@ -224,6 +220,7 @@ export function load(this: World): boolean {
       return out
     }
     this.theme = themeOf(d.theme)
+    this.goods = goodsOf(d.goods)
     this.savedRooms = byTile(d.castles, 8)
     for (const k in this.savedRooms) this.savedRooms[k] = Math.round(this.savedRooms[k])
     this.roadLen = byTile(d.roads, 400)
@@ -305,10 +302,7 @@ export function load(this: World): boolean {
       if (kind === 'inherit' && !parents.length) continue
       this.layEgg(num(e.x, -HALF, HALF), num(e.z, -HALF, HALF), parents, num(e.t, 0, 120, 35), kind, !!e.wild, e.lucky === true, isSeason(e.deco) ? e.deco : undefined)
       if (this.eggs.length) this.eggs[this.eggs.length - 1].light = kindleOf(e.light)
-      if (e.luck === 1 || e.luck === 2) this.eggs[this.eggs.length - 1].luck = e.luck
     }
-    this.loadRoadState(d.road)
-    this.loadSecrets(d.secrets, friends, Array.isArray(d.friends) ? d.friends.slice(0, 40) : [])
     this.say(`おかえり！ ${this.nm(this.pet)}が まっていたよ`)
     return true
   } catch {
@@ -412,30 +406,6 @@ export function compressAway(this: World, rem: number) {
   }
   this.stats.mood = Math.max(this.stats.mood, 60)
   for (let i = 0; i < 6; i++) this.update(0.5)
-}
-
-/** もくひょうの進みを読む。保存が無い（古いセーブ）なら、これまでの実績から章をさかのぼって進める */
-export function loadRoadState(this: World, raw: unknown) {
-  const saved = loadRoad(raw)
-  this.calcVillage()
-  if (saved) {
-    this.road = saved
-    return
-  }
-  const r = newRoad()
-  // 昔のセーブには敵軍の記録が無い：村がにぎわっていれば（★5 から敵軍が来る）1 回は追いはらったとみなす
-  r.wins = this.vScore >= 5 ? 1 : 0
-  for (const h of this.houses) r.visited |= 1 << h.stage
-  for (const b of this.structs) r.visited |= 1 << b.stage
-  r.visited |= 1 << this.stageIndex
-  this.road = r
-  const cleared = backfill(r, this.roadState())
-  if (cleared.length) {
-    const coins = cleared.reduce((n, c) => n + c.reward.coins + (c.reward.egg ? 20 : 0), 0)
-    this.coins += coins
-    this.say(`これまでの あゆみから だい${cleared.length}しょうまで すすんだよ！ コイン+${coins}`)
-    if (cleared.some((c) => c.reward.crown)) r.crown = true
-  }
 }
 
 /** データを消して最初から */

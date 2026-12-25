@@ -90,6 +90,7 @@ extension VPet {
             self[keyPath: key] = clamp(self[keyPath: key], 0, VPetLimit.growth)
         }
         packs = VPetPack.all.map(\.id).filter(packs.contains)
+        goods = VPetGoods.all.filter(goods.contains)
         repairOffers()
         found = VPetForm.known.filter(Set(found).contains)
         records = Array(records.suffix(20))

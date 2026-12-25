@@ -23,6 +23,17 @@ struct VPetPackTests {
         #expect(try read([one("a", [["konomi", "x"]] + line.dropFirst())]).isEmpty)
         #expect(try read([one("a", Array(line.dropLast()))]).isEmpty)
         #expect(VPetPack.parse(Data("こわれた".utf8)).isEmpty)
+        // コインの 物と かさなる 番号・すみかも 見る
+        #expect(try read([one("snow", line), one("hoshioka", line)]).isEmpty)
+        let scenes = VPetPack(
+            id: "a", product: "p", name: "n", lead: "l", items: [],
+            family: .init(title: "t", icon: ["#"], blanket: "FFFFFF", line: line),
+            widget: true, homes: [.init(id: "ameyado", title: "x")]
+        )
+        #expect(scenes.widgetOnly && !one("a", line).widgetOnly)
+        #expect(try read([scenes]).isEmpty)
+        // まとめ買いの 番号は あっても 無くても 読める
+        #expect(one("a", []).set == nil)
     }
 
     @Test("パックが 無い ビルドでは 何も かわらない", .enabled(if: !hasPack))
@@ -74,8 +85,10 @@ struct VPetPackTests {
         let family = try #require(VPetFamily.packed.first)
         var pet = grown(family, 3)
         pet.setPacks([family.rawValue])
+        pet.chooseHome(VPetHome(family))
+        #expect(pet.chosenHome == VPetHome(family))
         pet.setPacks([])
-        #expect(pet.phase == .alive && pet.form == VPetForm(family, 3))
+        #expect(pet.chosenHome == nil && pet.phase == .alive && pet.form == VPetForm(family, 3))
         pet.leave(.age)
         #expect(pet.offers.count == 3 && !pet.offers.contains(family))
     }

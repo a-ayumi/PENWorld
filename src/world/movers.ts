@@ -7,7 +7,7 @@ import { SPECIES, type Species, type SpeciesId } from './monsters'
 
 /** art = 絵の 場所（パックの 子だけ。無ければ public/pets/） */
 export interface MoverSpec { name: string; base: SpeciesId; float: boolean; bias: 'power' | 'guard' | 'spirit'; art?: string }
-/** 番号は ios の `VPetForm`（おとな 3 + ぬし 1 が 7 系統） */
+/** 番号は ios の `VPetForm`（おとな 3 + ぬし 1 が 9 系統） */
 const SPEC: Record<string, MoverSpec> = {
   marutaguma: { name: 'マルタグマ', base: 'garufu', float: false, bias: 'power' },
   tourojishi: { name: 'トウロジシ', base: 'mamoru', float: false, bias: 'guard' },
@@ -37,6 +37,14 @@ const SPEC: Record<string, MoverSpec> = {
   dorokabe: { name: 'ドロカベ', base: 'ogaran', float: false, bias: 'guard' },
   chouchinbi: { name: 'チョウチンビ', base: 'bakeran', float: true, bias: 'spirit' },
   yakou: { name: 'ヤコウ', base: 'yamatan', float: true, bias: 'power' },
+  goroshiro: { name: 'ゴロシロ', base: 'ogaran', float: false, bias: 'power' },
+  kamakuro: { name: 'カマクロ', base: 'mamoru', float: false, bias: 'guard' },
+  fuburin: { name: 'フブリン', base: 'fuwari', float: true, bias: 'spirit' },
+  yukimanmo: { name: 'ユキマンモ', base: 'rouga', float: false, bias: 'power' },
+  sasogon: { name: 'サソゴン', base: 'bakuryu', float: false, bias: 'power' },
+  tsubomajiro: { name: 'ツボマジロ', base: 'bakuryu', float: false, bias: 'guard' },
+  ranpurin: { name: 'ランプリン', base: 'bakeran', float: true, bias: 'spirit' },
+  oarakuda: { name: 'オアラクダ', base: 'rouga', float: false, bias: 'power' },
 }
 export type MoverLook = string
 export const MOVER_LOOKS: MoverLook[] = Object.keys(SPEC)

@@ -10,7 +10,7 @@ struct HomeScenery: View {
         let pet = entry.pet
         GeometryReader { geo in
             ZStack {
-                if let image = PetArt.image(pet.phase == .waiting ? VPetFamily.forest.homeImage : pet.family.homeImage) {
+                if let image = PetArt.image(pet.home.image) {
                     Image(uiImage: image)
                         .interpolation(.none)
                         .resizable()
@@ -41,8 +41,7 @@ struct CutScenery: View {
     var body: some View {
         let pet = entry.pet
         let hour = Calendar.current.component(.hour, from: entry.date)
-        let family = pet.phase == .waiting ? VPetFamily.forest : pet.family
-        if let image = PetArt.image(family.cutImage(wide: wide, night: pet.asleep || hour >= 19 || hour < 6)) {
+        if let image = PetArt.image(pet.home.cutImage(wide: wide, night: pet.asleep || hour >= 19 || hour < 6)) {
             Image(uiImage: image)
                 .interpolation(.none)
                 .resizable()
@@ -246,6 +245,8 @@ struct VPetRoom: View {
         case .bird: Color(red: 0.36, green: 0.60, blue: 0.80)
         case .water: Color(red: 0.22, green: 0.56, blue: 0.66)
         case .monster: Color(red: 0.42, green: 0.62, blue: 0.42)
+        case .snow: Color(red: 0.36, green: 0.58, blue: 0.78)
+        case .desert: Color(red: 0.77, green: 0.44, blue: 0.29)
         default: KeyPalette.rgb(pet.family.pack.flatMap { Int($0.family.blanket, radix: 16) } ?? 0x8A4A5C)
         }
     }

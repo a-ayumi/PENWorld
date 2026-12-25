@@ -24,9 +24,9 @@ import type { EraPath } from './eras'
 import { BABY, type Family } from './families'
 import { type StructKind } from './structures'
 import { type ItemKind } from './items'
+import type { Good } from './goods'
 import { SHOP, setShopLand, type ShopItem } from './shop'
-import { MissionBook, SEASON_INFO, seasonNow, type Season, type Stats } from '../missions'
-import { newRoad, type Road } from '../roadmap'
+import { BadgeBook, SEASON_INFO, seasonNow, type Season, type Stats } from '../missions'
 import * as Cr from './parts/creatures'
 import * as Vi from './parts/village'
 import * as Ev from './parts/events'
@@ -38,6 +38,7 @@ import * as Ca from './parts/castles'
 import * as Pk from '../packs'
 import type { RoadPlan } from './roads'
 import * as Li from './parts/lights'
+import * as Wk from './parts/works'
 import type { Outpost } from './parts/war'
 import type { AlleyPiece } from './alleys'
 
@@ -48,7 +49,7 @@ import type { AlleyPiece } from './alleys'
  */
 
 export type Sfx = 'select' | 'ok' | 'cancel' | 'hit' | 'crit' | 'win' | 'lose' | 'eat' | 'warp' | 'evolve' | 'train' | 'coin' | 'friend' | 'egg' | 'skill' | 'boom'
-  | 'build' | 'built' | 'hatch' | 'dex' | 'role' | 'generation' | 'alarm' | 'boss' | 'tower' | 'demolish' | 'buy' | 'expand' | 'victory'
+  | 'chime' | 'build' | 'built' | 'hatch' | 'dex' | 'role' | 'generation' | 'alarm' | 'boss' | 'tower' | 'demolish' | 'buy' | 'expand' | 'victory'
 export type Team = 'pet' | 'friend' | 'wild'
 export type State =
   | 'idle' | 'wander' | 'hunt' | 'fight' | 'assist' | 'seek' | 'eat' | 'sleep' | 'rest' | 'play'
@@ -114,6 +115,8 @@ export interface Creature {
   helpHouse?: House | null
   /** 城の 資材を つむ 場所（運ぶ あいだ おぼえておく） */
   castleAt?: { x: number; z: number } | null
+  /** 現場で 資材を つむ 所（はこび はじめに 1 回 きめる） */
+  siteAt?: { x: number; z: number } | null
   /** 戦争の 部隊：むかう 拠点の 番号（-1 / 無し = ちがう）。squadFoe = 敵の 部隊 */
   squad?: number
   squadFoe?: boolean
@@ -223,6 +226,8 @@ export interface House {
 export interface Struct {
   kind: StructKind; stage: number; x: number; z: number; rot: number; len: number
   mats: number; hp: number; mesh: THREE.Group | null; shake: number; q: number; t: number; alerted: number
+  /** 資材を つみに 行けなかった 回数（つめたら 0） */
+  fail?: number
   /** 発注された 置き物の 組み立て場（kind = 'crate'）：できあがると この置き物に かわる */
   item?: ItemKind
   /** 人が 発注した物（ちゅうもんの列から 始まった 現場） */
@@ -247,9 +252,7 @@ export interface Festival { x: number; z: number; t: number; dur: number; n: num
 /** いちばに来る やどかり（行商）：in = 歩いてくる / sell = 売っている / out = 帰る */
 export interface Peddler { g: THREE.Group; shadow: THREE.Mesh; x: number; z: number; ex: number; phase: 'in' | 'sell' | 'out'; t: number; mk: Struct; given: boolean }
 /** 敵軍：warn = 近づいている / on = 攻めてきている */
-export interface Army { phase: 'warn' | 'on'; t: number; left: Creature[]; n: number; castle: boolean; wave: number; boss?: boolean }
-/** 物語カード（章のはじめ・おわり）*/
-export interface Card { title: string; sub: string; lines: string[]; color: string; at: number; t0: number }
+export interface Army { phase: 'warn' | 'on'; t: number; left: Creature[]; n: number; castle: boolean; wave: number }
 export type Weather = 'sun' | 'cloud' | 'rain' | 'snow' | 'ember'
 export type FoodKind = 'stage' | 'meat' | 'sweet' | 'nut'
 export interface Food { mesh: THREE.Group; x: number; z: number; y: number; vy: number; landed: boolean; taken: Creature | null; bite: number; kind: FoodKind; /** とりに 行って たどりつけなかった 回数（2 で かたづける） */ fail?: number }
@@ -264,13 +267,6 @@ export const ROLE_DESC: Record<Role, string> = {
   cook: 'たべものを あつめて くばる', mason: 'しざいを はこんで へいを つむ',
 }
 /** ペットの 行動の ほうしん（情報ウィンドウで えらぶ） */
-/** 町の おふれ（人が 町ぜんたいに 出す ほうしん。町の まんなかの 建物を タップして えらぶ） */
-export type TownPlan = 'auto' | 'grow' | 'guard' | 'harvest'
-export const TOWN_PLANS: TownPlan[] = ['auto', 'grow', 'guard', 'harvest']
-export const TOWN_PLAN_NAME: Record<TownPlan, string> = { auto: 'おまかせ', grow: 'はってん', guard: 'そなえ', harvest: 'みのり' }
-export const TOWN_PLAN_DESC: Record<TownPlan, string> = {
-  auto: 'みんな すきに くらす', grow: '家と たてものを どんどん たてる', guard: 'へいと みはりを かためる', harvest: 'はたけと ごはんを ふやす',
-}
 export type PetPlan = 'auto' | 'fight' | 'build' | 'plant' | 'wall'
 export const PET_PLANS: PetPlan[] = ['auto', 'fight', 'build', 'plant', 'wall']
 export const PLAN_NAME: Record<PetPlan, string> = { auto: 'おまかせ', fight: 'たたかい', build: 'けんちく', plant: 'きと はな', wall: 'じょうへき' }
@@ -303,9 +299,6 @@ export interface Item {
 }
 /** lucky = ふしぎなたまご（色ちがいがうまれやすい） */
 export interface Egg { x: number; z: number; t: number; anim: SpriteAnim; shadow: THREE.Mesh; parents: SpeciesId[]; kind: EggKind; wild: boolean; lucky: boolean; deco?: Season; /** うんだめしのたまご：1 = レア / 2 = スーパーレア */ luck?: number; /** あかりから うまれた たまご */ light?: Li.Kindle }
-/** バトル予想（lucky.ts）に渡す、じゃれあいバトルの片方の情報 */
-export interface SparSide { name: string; fam: string; tier: number; hp: number; maxHp: number; atk: number; cheer: boolean; mine: boolean }
-export interface SparMatch { id: number; a: SparSide; b: SparSide }
 export interface Popup { pos: THREE.Vector3; text: string; color: string; t: number; big?: boolean }
 export type Pick = { type: 'creature' | 'house' | 'struct' | 'item' | 'egg' | 'res' | 'food' | 'chest' | 'keep'; ref: any; armed: boolean }
 export const STATE_NAME: Record<string, string> = {
@@ -330,6 +323,9 @@ export const STRUCT_DESC: Record<StructKind, string> = {
   fort: 'ちかくの なかまの こうげきUP',
   crate: 'たのまれた おきものを くみたてている',
   diner: 'たべもの 1 つを りょうりして 2 にんぶんに。ごはんがかりが くばる',
+  skygarden: 'まちの うえに うかぶ ちいさな しま。みずが おちてくる',
+  bigclock: 'ほんとうの じかんを さす とけい。1じかんごとに かねが なる',
+  balloon: 'ききゅうが まちの そらを ひとまわりする',
 }
 /** 完成した時に もう 1 つ出すメッセージ */
 export const STRUCT_DONE: Partial<Record<StructKind, string>> = {
@@ -431,11 +427,6 @@ export const MAX_STRUCTS = 26
 /** いしのとりでの力がとどく距離 */
 export const FORT_RANGE = 6.5
 export const MAX_HOUSES = 12
-/**
- * あまり 使われなかった あそび（おねがい・もくひょう・うんだめし・ひみつ・おふれ・住民の おねがい）を ゲームに 出すか。
- * 2026-11-15 に ゲームから 外した（コードは のこしてある。外す前の 形は `archive/extras` ブランチ）。true に すると もどる
- */
-export const EXTRAS = false
 export const MAX_RES = 12
 export const houseLevel = (mats: number) => (mats >= 12 ? 4 : mats >= 8 ? 3 : mats >= 5 ? 2 : mats >= 2 ? 1 : 0)
 export const houseMaxHp = (level: number) => level * 25
@@ -486,7 +477,6 @@ export class World {
   makeView = Cr.makeView
   variant = Cr.variant
   nm = Cr.nm
-  setStyle = Cr.setStyle
   remove = Cr.remove
   alive = Cr.alive
   ally = Cr.ally
@@ -605,7 +595,6 @@ export class World {
   mountKeepAt = Vi.mountKeepAt
   foeEra = Vi.foeEra
   foeWorkers = Vi.foeWorkers
-  foeLot = Vi.foeLot
   updateFoeTown = Vi.updateFoeTown
   wallSegs = Vi.wallSegs
   mountAlleys = Vi.mountAlleys
@@ -642,6 +631,15 @@ export class World {
   setPacks = Pk.setPacks
   wearPack = Pk.wearPack
   setTheme = Pk.setTheme
+  tryPack = Pk.tryPack
+  workSite = Wk.workSite
+  workLot = Wk.workLot
+  workStep = Wk.workStep
+  tickWork = Wk.tickWork
+  balloonGift = Wk.balloonGift
+  endFit = Pk.endFit
+  tickFit = Pk.tickFit
+  viewTown = Cr.viewTown
   applyTheme = Pk.applyTheme
   goCastle = Ca.goCastle
   tripThink = Ca.tripThink
@@ -668,8 +666,6 @@ export class World {
   welcomeMover = Cr.welcomeMover
   dressMover = Cr.dressMover
   healJob = Cr.healJob
-  updateWish = Vi.updateWish
-  grantWish = Vi.grantWish
   cullSmall = Up.cullSmall
   liftCam = Up.liftCam
   updateSettlers = Cr.updateSettlers
@@ -715,6 +711,8 @@ export class World {
   structDone = Vi.structDone
   structMaxHp = Vi.structMaxHp
   openSite = Vi.openSite
+  siteSpot = Vi.siteSpot
+  siteStuck = Vi.siteStuck
   planStruct = Vi.planStruct
   mountStruct = Vi.mountStruct
   unmountStruct = Vi.unmountStruct
@@ -757,31 +755,15 @@ export class World {
   updateSeasonDeco = Ev.updateSeasonDeco
   updateAmbient = Ev.updateAmbient
   applyLight = Ev.applyLight
-  spendCoins = Ev.spendCoins
-  addCoins = Ev.addCoins
-  eggRoom = Ev.eggRoom
-  giveEgg = Ev.giveEgg
-  luckySay = Ev.luckySay
-  luckyHatch = Ev.luckyHatch
-  sparSide = Ev.sparSide
-  roadState = Ev.roadState
-  updateRoad = Ev.updateRoad
-  confettiBurst = Ev.confettiBurst
-  roadClear = Ev.roadClear
-  roadInfo = Ev.roadInfo
-  bossStatus = Ev.bossStatus
-  challengeBoss = Ev.challengeBoss
   stat = Ev.stat
   gauges = Ev.gauges
   notify = Ev.notify
-  handleBookEvent = Ev.handleBookEvent
-  updateMissions = Ev.updateMissions
-  missionInfo = Ev.missionInfo
+  gotBadge = Ev.gotBadge
+  updateBadges = Ev.updateBadges
+  badgeInfo = Ev.badgeInfo
   callArmy = Ev.callArmy
   launchArmy = Ev.launchArmy
   updateArmy = Ev.updateArmy
-  launchBoss = Ev.launchBoss
-  updateBoss = Ev.updateBoss
   spawnResource = Ev.spawnResource
   updateResources = Ev.updateResources
   openSpot = Ev.openSpot
@@ -793,23 +775,7 @@ export class World {
   setDayPart = Ev.setDayPart
   setQuality = Ev.setQuality
   updateWeather = Ev.updateWeather
-  noteEaten = Ev.noteEaten
-  bridgeSpan = Ev.bridgeSpan
-  secretCtx = Ev.secretCtx
-  pickSecret = Ev.pickSecret
-  foundSecretForm = Ev.foundSecretForm
   glow = Ev.glow
-  updateSecrets = Ev.updateSecrets
-  eventsLeft = Ev.eventsLeft
-  eventCtx = Ev.eventCtx
-  foundEvent = Ev.foundEvent
-  playEventFx = Ev.playEventFx
-  rainbow = Ev.rainbow
-  updateSecretFx = Ev.updateSecretFx
-  drawSecretCard = Ev.drawSecretCard
-  secretInfo = Ev.secretInfo
-  saveSecrets = Ev.saveSecrets
-  loadSecrets = Ev.loadSecrets
   pickAt = Ui.pickAt
   pickValid = Ui.pickValid
   pickPos = Ui.pickPos
@@ -823,14 +789,15 @@ export class World {
   shopCheck = Ui.shopCheck
   pay = Ui.pay
   buyItem = Ui.buyItem
+  openGoods = Ui.openGoods
   run = Ui.run
   delta = Ui.delta
   say = Ui.say
+  murmur = Ui.murmur
   project = Ui.project
   projectXYZ = Ui.projectXYZ
   text = Ui.text
   win = Ui.win
-  drawCard = Ui.drawCard
   bar = Ui.bar
   icon = Ui.icon
   starMark = Ui.starMark
@@ -842,14 +809,12 @@ export class World {
   render = Ui.render
   dioSky = Ui.dioSky
   musicState = Ui.musicState
-  widgetData = Ui.widgetData
   debug = Ui.debug
   save = Sv.save
   load = Sv.load
   journalFacts = Sv.journalFacts
   beginAway = Sv.beginAway
   compressAway = Sv.compressAway
-  loadRoadState = Sv.loadRoadState
   reset = Sv.reset
   update = Up.update
   updateCreature = Up.updateCreature
@@ -958,10 +923,6 @@ export class World {
   army: Army | null = null
   armyCd = 180
   armyWave = 0
-  /** もくひょう（章立ての長い目標）*/
-  road: Road = newRoad()
-  cards: Card[] = []
-  bossT = -1
   villageSeen = 0
   villageT = 0
   /** むらの おまつり（村レベル2〜・5〜8 分おき）と、いちばに来るやどかりの行商 */
@@ -996,9 +957,9 @@ export class World {
   coins = 50
   /** いまの季節（URL の ?season= で固定できる） */
   season: Season = seasonNow()
-  /** 通算の数（日替わりミッション・実績が使う。`stat()` で足す） */
+  /** 通算の数（バッジが 使う。`stat()` で足す） */
   counters: Stats = {}
-  book = new MissionBook()
+  book = new BadgeBook()
   coinMark = 50
   notices: { title: string; sub: string; color: string }[] = []
   noticeT = 0
@@ -1039,7 +1000,6 @@ export class World {
   /** ペットの 行動の ほうしん（セーブする） */
   petPlan: PetPlan = 'auto'
   /** 町の おふれ（セーブする） */
-  townPlan: TownPlan = 'auto'
   /** ショップの 店主の ひとこと（買った・買えなかった 直後） */
   shopTalk: { text: string; t: number } | null = null
   /** いしくが へいを つんだ（次の updateTownWall で 描きなおす） */
@@ -1069,8 +1029,6 @@ export class World {
   pools: THREE.PointLight[] = []
   poolT = 0
   /** 住民の おねがい（ほしい 品の ショップ id・だれ・のこり 秒・つぶやきの 時計） */
-  wish: { id: string; who: Creature; t: number; say: number } | null = null
-  wishT = 150
   /** 視点：walk = 主人公の うしろを ついていく「さんぽ」/ top = 見下ろし / behind = ペットの少し後ろ / eye = ペットの目線 */
   view: 'top' | 'walk' | 'behind' | 'eye' = 'top'
   /** さんぽカメラ：向き（めざす 向きと いま）・見おろす 角度（度）・主人公からの 遠さ・先読み・山を よけて 上げた 角度・自分で まわした あとの 待ち */
@@ -1109,8 +1067,7 @@ export class World {
   onNote: ((text: string) => void) | null = null
   onSave: (() => void) | null = null
 
-  constructor(style: 'sprite' | 'model' = 'sprite') {
-    this.style = style
+  constructor() {
     this.hud.width = RES.w
     this.hud.height = RES.h
     this.hudCtx = this.hud.getContext('2d')!
@@ -1262,8 +1219,6 @@ export class World {
 
   // ================= 生き物 =================
 
-  /** キャラの見た目：'sprite' = 2.5D ドット絵 / 'model' = 3D ポリゴン */
-  style: 'sprite' | 'model' = 'sprite'
 
 
 
@@ -1310,18 +1265,8 @@ export class World {
 
 
 
-  // ================= うんだめし（lucky.ts）とのつなぎ口 =================
-  /** うんだめしの保存データ（中身は lucky.ts が検査する。セーブに一緒に入る） */
-  luckySave: unknown = null
   /** ウィジェットから ひっこしてきた 子の 番号（同じ 子が 2 回 こない ように。セーブする） */
   moverIds: string[] = []
-  /** きょうのおみくじの収入ボーナス（20 秒ごとのコインに足される） */
-  luckIncome = 0
-  sparSeq = 0
-  sparBook: { id: number; a: Creature; b: Creature }[] = []
-  /** じゃれあいバトルが始まった / 終わった（winner: 0 = a の勝ち、1 = b の勝ち、-1 = 引き分け・中止） */
-  onSparStart: (m: SparMatch) => void = () => {}
-  onSparEnd: (id: number, winner: 0 | 1 | -1) => void = () => {}
 
 
 
@@ -1503,19 +1448,6 @@ export class World {
 
 
 
-  // ================= ひみつ（隠し進化・できごと） =================
-  /** 食べた物の履歴（1 匹ずつ。stage / meat / sweet / nut の回数）。セーブは secrets.eaten */
-  eatenOf = new WeakMap<Creature, Record<string, number>>()
-  /** 見つけた隠しの姿・できごと / ヒントの進み / 雨がやんだ時刻 / できごとの待ち秒 / 見つけた時の札 */
-  secret = {
-    forms: new Set<string>(),
-    events: new Set<string>(),
-    hints: {} as Record<string, number>,
-    rainEnd: -9999,
-    evT: {} as Record<string, number>,
-    card: null as { title: string; sub: string; t: number } | null,
-  }
-  secretMeshes: { obj: THREE.Mesh; t: number; dur: number; hold: number }[] = []
 
 
 
@@ -1557,6 +1489,13 @@ export class World {
   savedRooms: Record<number, number> = {}
   /** せかいパック（packs.ts）：もって いる 番号（アプリが 知らせる・セーブしない）・えらんだ 着せかえ・いま あてて いる てきの 絵 */
   ownPacks: string[] = []
+  /** コインで ふやした ウィジェットの たねと すみか（`goods.ts`・セーブする）。買うと `onGoods` で アプリへ */
+  goods: Good[] = []
+  onGoods: (() => void) | null = null
+  /** おためし中の パックと のこり 秒（セーブしない） */
+  fit: { id: string; t: number } | null = null
+  /** 着せかえた すぐ あと：建物を 早めに 建てかえる 秒 */
+  dressT = 0
   /** アプリの お店を ひらく（iOS アプリで、お店が ある 時だけ） */
   onShop: (() => void) | null = null
   theme = Pk.noTheme()

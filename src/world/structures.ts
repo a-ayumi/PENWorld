@@ -11,6 +11,8 @@ import { BUILD_SCALE, type Era } from './eras'
  *   chimney = けむりの出口 / blades = ふうしゃの羽根 / beam = とうだいの光 / jet・water・curtain = ふんすい / swing = ブランコ
  */
 export type StructKind = 'farm' | 'well' | 'tower' | 'cradle' | 'wall' | 'castle' | 'bridge' | 'fountain' | 'windmill' | 'lighthouse' | 'market' | 'playground' | 'fort' | 'crate' | 'diner'
+  // 町の 大工事（形は works.ts・進めかたと 動きは parts/works.ts）
+  | 'skygarden' | 'bigclock' | 'balloon'
 
 export interface StructSpec {
   name: string
@@ -45,6 +47,10 @@ export const STRUCTS: Record<StructKind, StructSpec> = {
   crate: { name: 'くみたてば', need: 2, hp: 20, r: 0, score: 0, max: 99, foot: 0.6 },
   // ごはんや：たべものを ためて、ごはんがかりが くばる（村が 育つと 住民が 自分で 計画する）
   diner: { name: 'ごはんや', need: 6, hp: 60, r: 0.85, score: 1.5, max: 1, foot: 1.2 },
+  // 大工事：資材が たくさん いる。こわれない・かたづけられない
+  skygarden: { name: 'そらの にわ', need: 40, hp: 300, r: 1.1, score: 2, max: 1, foot: 1.25 },
+  bigclock: { name: 'おおどけい', need: 60, hp: 300, r: 1.0, score: 2, max: 1, foot: 1.25 },
+  balloon: { name: 'ききゅうの みなと', need: 80, hp: 300, r: 1.2, score: 3, max: 1, foot: 1.5 },
 }
 
 /**
@@ -67,6 +73,9 @@ export const STRUCT_H: Record<StructKind, [number, number, number]> = {
   fort: [2.2, 3.0, 2.9],
   crate: [0.6, 1.0, 1.0],
   diner: [1.6, 2.0, 1.9],
+  skygarden: [3.4, 4.4, 4.3],
+  bigclock: [5.0, 7.2, 7.1],
+  balloon: [2.6, 4.9, 4.8],
 }
 
 /** 家と 同じく 1.5 倍（へい・はしは 長さが 決まっているので そのまま）。当たり判定・場所の 広さ・高さに 掛ける */

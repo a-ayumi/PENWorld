@@ -1,12 +1,13 @@
 import { EGG_COLORS, type EggKind } from './monsters'
 import type { ItemKind } from './items'
 import type { StructKind } from './structures'
+import type { Good } from './goods'
 
 /**
  * ショップの商品・見た目（タブ・ドット絵アイコン・説明・買えない理由の色）。
  * 画面は 320×320 の HUD に描く。World.ts からは drawShop() / shopTap() を呼ぶだけ。
  */
-export type ShopCat = 'food' | 'item' | 'egg' | 'plan' | 'land'
+export type ShopCat = 'food' | 'item' | 'egg' | 'plan' | 'work' | 'land' | 'widget'
 export type ShopFood = 'meat' | 'sweet' | 'nut'
 
 export interface ShopItem {
@@ -23,11 +24,14 @@ export interface ShopItem {
   kit?: boolean
   plan?: StructKind
   land?: 1 | 2
+  /** iOS の ウィジェットの たね・すみか */
+  good?: Good
 }
 
 export const SHOP_CATS: { id: ShopCat; name: string }[] = [
   { id: 'item', name: 'おきもの' },
   { id: 'plan', name: 'せっけいず' },
+  { id: 'work', name: 'だいこうじ' },
   { id: 'land', name: 'かいたく' },
 ]
 
@@ -36,6 +40,10 @@ export function setShopLand(on: boolean) {
   const i = SHOP_CATS.findIndex((t) => t.id === 'land')
   if (!on && i >= 0) SHOP_CATS.splice(i, 1)
   if (on && i < 0) SHOP_CATS.push({ id: 'land', name: 'かいたく' })
+}
+/** ウィジェットの 品は iOS アプリの 中だけ（`World.openGoods()`） */
+export function setShopWidget() {
+  if (!SHOP_CATS.some((t) => t.id === 'widget')) SHOP_CATS.push({ id: 'widget', name: 'ウィジェット' })
 }
 /** いま 見せている タブの 品か */
 export const shownCat = (cat: ShopCat) => SHOP_CATS.some((t) => t.id === cat)
@@ -76,8 +84,17 @@ export const SHOP: ShopItem[] = [
   { id: 'bp-market', cat: 'plan', icon: 'market', name: 'せっけいず：いちば', price: 130, desc: 'むらレベル 1 から。しゅうにゅう UP、\nうりこが みせに たつ', plan: 'market' },
   { id: 'bp-fort', cat: 'plan', icon: 'fort', name: 'せっけいず：とりで', price: 150, desc: 'ちかくの なかまの こうげきが UP', plan: 'fort' },
 
+  // 大工事：コインの 大きな 行き先。住民が じっくり 時間を かけて つくる（いちどに 1 つ）
+  { id: 'work-garden', cat: 'work', icon: 'skygarden', name: 'そらの にわ', price: 1500, desc: 'うかぶ しまから みずが おちてくる。\nみのった 実も ときどき ふってくる', plan: 'skygarden' },
+  { id: 'work-clock', cat: 'work', icon: 'bigclock', name: 'おおどけい', price: 2500, desc: 'ほんとうの じかんを さす たかい とう。\n1じかんごとに かねが なる', plan: 'bigclock' },
+  { id: 'work-balloon', cat: 'work', icon: 'balloon', name: 'ききゅうの みなと', price: 4000, desc: 'ききゅうが まちの そらを ひとまわり。\nおみやげを もって かえってくる', plan: 'balloon' },
+
   { id: 'land1', cat: 'land', icon: 'land', name: 'かいたく ①', price: 250, desc: 'はこにわが 64 → 80 に ひろがる。\n家や たてもの・置き物は そのまま', land: 1 },
   { id: 'land2', cat: 'land', icon: 'land', name: 'かいたく ②', price: 500, desc: 'はこにわが 80 → 96 に ひろがる。\nおおきな むらを つくれる', land: 2 },
+  { id: 'w-hoshioka', cat: 'widget', icon: 'w-star', name: 'すみか：星ふる おか', price: 500, desc: 'ウィジェットの けしきが ふえる。\nてんもんだいと ながれ星の 夜', good: 'hoshioka' },
+  { id: 'w-ameyado', cat: 'widget', icon: 'w-rain', name: 'すみか：あめの まちかど', price: 500, desc: 'ウィジェットの けしきが ふえる。\nあめの 日の みせさきと 水たまり', good: 'ameyado' },
+  { id: 'w-snow', cat: 'widget', icon: 'w-snow', name: 'たね：ゆきの なかま', price: 1200, desc: 'ウィジェットで そだつ なかまが 6しゅ\nふえる。ゆきの すみかつき', good: 'snow' },
+  { id: 'w-desert', cat: 'widget', icon: 'w-desert', name: 'たね：さばくの なかま', price: 1200, desc: 'ウィジェットで そだつ なかまが 6しゅ\nふえる。オアシスの すみかつき', good: 'desert' },
 ]
 
 /** 買えるか？ と、買えない理由（色で見せる） */
@@ -101,7 +118,6 @@ export interface ShopView {
   /** うけている ちゅうもん（まだ 建ちはじめていない 物） */
   orders?: string[]
   /** 住民の おねがい（ほしがっている 品の id と だれ） */
-  wish?: { id: string; who: string }
 }
 
 export interface ShopCtx {
@@ -161,6 +177,10 @@ const PAL: Record<string, string> = {
   C: '#2f9fd0', p: '#ff8fb1', P: '#ffd0df', u: '#b48cff', k: '#2b2f4a', m: '#ff5ed9', e: '#8fd3ff',
 }
 const ICONS: Record<string, string[]> = {
+  'w-star': ['.nnnnnnn.', 'nn.nnnynn', 'nnnnnyyyn', 'nYnnnnynn', 'nnnnnnnnn', 'nnnnSSnnn', 'nnnSuuSnn', 'ggggggggg', '.ggggggg.'],
+  'w-rain': ['.sssssss.', 'sesrrrses', 'ssrrRrrss', 'srrrRrrrs', 'rrrrrrrrr', 'sssebssse', 'sesssbsss', 'sssssbses', '.sssbbss.'],
+  'w-snow': ['....e....', '.e..e..e.', '..e.w.e..', '...www...', 'eewwwwwee', '...www...', '..e.w.e..', '.e..e..e.', '....e....'],
+  'w-desert': ['...gg....', '...gl..g.', 'g..gl..g.', 'gl.gl.gg.', '.ggglgg..', '...gl....', '...gl....', 'tttttttt.', '.ttttttt.'],
   sweet: ['....g....', '...gg.g..', '..ppppp..', '.pPPpppp.', '.pPppppp.', '.ppppppp.', '.ppppppp.', '..ppppp..', '...ppp...'],
   nut: ['..bbbbb..', '.bBBBBBb.', 'bbbbbbbbb', '.BBBBBBB.', '.BtBBBtB.', '.BtBBBBB.', '..BBBBB..', '...BBB...', '....b....'],
   meat: ['..rrrr...', '.rRRrrr..', 'rRrrrrrr.', 'rrrrrrrr.', '.rrrrrr..', '..rrrr...', '.ww......', 'ww.......', 'w........'],
@@ -193,6 +213,9 @@ const ICONS: Record<string, string[]> = {
   market: ['rwrwrwrwr', 'rwrwrwrwr', '.b.....b.', '.b.....b.', '.b.y.o.b.', 'BBBBBBBBB', 'BbBbBbBbB', 'BBBBBBBBB', '.b.....b.'],
   fort: ['s.s...s.s', 'sss...sss', 'sSs.r.sSs', 'sss.r.sss', 'sssssssss', 'sSsSsSsSs', 'ssss.ssss', 'sSss.ssSs', 'sssssssss'],
   snowman: ['...www...', '..wkwkw..', '..wwoww..', '...www...', '.rrrrrrr.', 'b.wwwww.b', '.bwwwwwb.', '.wwwwwww.', '..wwwww..'],
+  skygarden: ['..g......', '.ggg.gg..', '..b.gggg.', 'ggggggggg', '.bBbBbBb.', '..sSsSs.e', '...sSs..e', '....s...e', '.sCCCCCCs'],
+  bigclock: ['....y....', '...rrr...', '..rrrrr..', '..swwws..', '..swkws..', '..swwks..', '..sssss..', '...sSs...', '..sssss..'],
+  balloon: ['..rwrwr..', '.rrwrwrr.', '.rrwrwrr.', '.rrwrwrr.', '..rwrwr..', '...b.b...', '...bbb...', 'BBBBBBBBB', '.b..b..b.'],
   land: ['yy.....yy', 'y.......y', '.........', '...ggg...', '...gGg...', '...ggg...', '.........', 'y.......y', 'yy.....yy'],
 }
 
@@ -338,6 +361,8 @@ function keeperLine(it: ShopItem, ck: ShopCheck, coins: number): string {
   if (ck.tone === 'full') return 'それは もう じゅうぶん\nあるようじゃ'
   if (ck.tone === 'lock') return 'それは まだ はやいのう'
   if (ck.tone === 'done') return 'それは もう すんだ はなしじゃ'
+  if (it.cat === 'widget') return 'iPhoneの ホームがめんに\nとどける しなじゃ'
+  if (it.cat === 'work') return 'まちの だいこうじじゃ！\nじっくり かかるが ええぞ'
   if (it.cat === 'plan') return 'せっけいずじゃな。\nしょくにんたちに つたえよう'
   if (it.cat === 'land') return 'あたらしい とちか…\nゆめが ひろがるのう'
   return it.price >= 100 ? 'おめが たかいのう。\nとっておきの しなじゃ' : 'いい しなじゃろ？\nたのめば むらで くみたてるぞ'
@@ -368,10 +393,7 @@ export function drawShop(c: ShopCtx, v: ShopView) {
   const status = ord.length && ck.tone === 'ok' && Math.floor(v.time / 4) % 3 === 2
     ? `ちゅうもん ${ord.length}けん うけたまわり中\n${ord.slice(0, 2).join('・')}${ord.length > 2 ? ' ほか' : ''}`
     : null
-  const wishLine = v.wish && (v.wish.id === cur.id || Math.floor(v.time / 4) % 3 === 1)
-    ? `${v.wish.who}が ${SHOP.find((s) => s.id === v.wish!.id)?.name.replace('せっけいず：', '') ?? ''}を\nほしがっておったぞ`
-    : null
-  const talk = v.talk ?? wishLine ?? status ?? keeperLine(cur, ck, v.coins)
+  const talk = v.talk ?? status ?? keeperLine(cur, ck, v.coins)
   const blink = Math.floor(v.time * 1.3) % 5 === 0 && (v.time * 1.3) % 1 < 0.18
   drawKeeper(g, w.x + 20, w.y + 8, v.time, blink, !!v.talk)
   c.text('よろずや ハコジイ', w.x + 66, w.y + 4, '#ffd36b', 9)
@@ -440,7 +462,6 @@ export function drawShop(c: ShopCtx, v: ShopView) {
     }
     if (sk.tone === 'lock') c.text('まだ', w.x + w.w - 60, ry + 3, ink('#7a5aa0'), 9, 'right', on)
     // おねがいの 品には ハート
-    if (v.wish?.id === s.id) c.text('♥', w.x + w.w - 84, ry + 2, on ? '#c8405a' : '#ff8fb1', 10, 'right', on)
   }
   // スクロールの 目印（くさり）
   if (list.length > SHOP_ROWS) {

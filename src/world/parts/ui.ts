@@ -3,17 +3,18 @@
 import { LOOKS } from '../character'
 import * as THREE from 'three'
 import { BUILD_SCALE, ERA_NAME, eraNextInfo } from '../eras'
-import { RES, SCENE, cutU } from '../psx'
+import { RES, cutU } from '../psx'
 import { fxLod } from '../fxprops'
-import { FAMILY_NAME, LOOK_NAME, SPECIES, XP_NEED, familyOf, lookOf, portraitFor, type Care, type EggKind } from '../monsters'
+import { isWork } from '../works'
+import { FAMILY_NAME, LOOK_NAME, SPECIES, XP_NEED, familyOf, lookOf, type Care, type EggKind } from '../monsters'
 import { HALF, type Stage } from '../stages'
 import { STRUCTS, STRUCT_H, type StructKind } from '../structures'
 import { ITEM_INFO, ITEM_SPEC, type ItemKind } from '../items'
-import { DINER_MAX, MAX_ROOMS, roomNeed } from './village'
-import { SHOP, shownCat, drawShop as drawShopWindow, type ShopCheck, type ShopItem } from '../shop'
-import { CHAPTERS, bossReady, nowGoal } from '../../roadmap'
+import { CHEST_BACK, DINER_MAX, MAX_ROOMS, roomNeed } from './village'
+import { goodsOf } from '../goods'
+import { SHOP, setShopWidget, shownCat, drawShop as drawShopWindow, type ShopCheck, type ShopItem } from '../shop'
 import type { World } from '../World'
-import { EXTRAS, SKILLS, HEAL_SKILLS, TOWN_PLANS, TOWN_PLAN_NAME, TOWN_PLAN_DESC, PET_PLANS, PLAN_NAME, PLAN_DESC, ROLE_DESC, Creature, Res, House, Struct, Food, ROLE_NAME, ROLE_COLOR, LIFESPAN, Item, Egg, Pick, STATE_NAME, STRUCT_DESC, ICONS, ICON_COLORS, ICON_BMP, FOODS, CARE_NAME, SeasonShop, FONT, HOUSE_STEPS, MAX_STRUCTS, MAX_ORDERS, FORT_RANGE, houseMaxHp, WEATHER_NAME, MAX_FRIENDS } from '../World'
+import { SKILLS, HEAL_SKILLS, PET_PLANS, PLAN_NAME, PLAN_DESC, ROLE_DESC, Creature, Res, House, Struct, Food, ROLE_NAME, ROLE_COLOR, LIFESPAN, Item, Egg, Pick, STATE_NAME, STRUCT_DESC, ICONS, ICON_COLORS, ICON_BMP, FOODS, CARE_NAME, SeasonShop, FONT, HOUSE_STEPS, MAX_STRUCTS, MAX_ORDERS, FORT_RANGE, houseMaxHp, WEATHER_NAME, MAX_FRIENDS } from '../World'
 
 /** タップした場所（液晶の座標）にいちばん近い物をさがす */
 export function pickAt(this: World, x: number, y: number): Pick | null {
@@ -127,8 +128,12 @@ export function describe(this: World, p: Pick): { title: string; sub: string; li
         if (extra) lines.push(extra)
         if (b.kind === 'diner') lines.push(`ためてある ごはん ${b.stock ?? 0}/${DINER_MAX}・ごはんがかり ${this.creatures.filter((c) => c.role === 'cook').length}にん`)
       }
+      if (isWork(b.kind)) {
+        if (!done) lines.push('ほかの しごとの あいまに みんなで はこぶ', `だんかい ${Math.floor((b.mats / spec.need) * 4)}/4`)
+        if (done) return { title: spec.name, sub: 'だいこうじ', lines, bars, del: null }
+      }
       bars.push(done ? ['じょうぶさ', b.hp / spec.hp, '#ff9f43'] : ['できあがり', b.mats / spec.need, '#c8955a'])
-      return { title: spec.name, sub: done ? 'たてもの' : 'けんせつちゅう', lines, bars, del: 'かいたい' }
+      return { title: spec.name, sub: isWork(b.kind) ? 'だいこうじ' : done ? 'たてもの' : 'けんせつちゅう', lines, bars, del: isWork(b.kind) ? null : 'かいたい' }
     }
     case 'item': {
       const it: Item = p.ref
@@ -160,11 +165,11 @@ export function describe(this: World, p: Pick): { title: string; sub: string; li
     case 'chest': {
       const at = this.chestOpen.get(this.stage.treasures?.indexOf(p.ref) ?? -1)
       if (at === undefined) {
-        lines.push('なかまが ちかくに くると あく')
+        lines.push('たまご・ごちそう・しざいの どれか')
         lines.push('タップすると ちかくの子が あけに いく')
       } else {
         lines.push('からっぽ。しばらくすると また たまる')
-        bars.push(['つぎまで', Math.min(1, (this.time - at) / 480), '#ffd23f'])
+        bars.push(['つぎまで', Math.min(1, (this.time - at) / CHEST_BACK), '#ffd23f'])
       }
       return { title: 'たからばこ', sub: 'ごほうび', lines, bars, del: null }
     }
@@ -191,10 +196,9 @@ export function describe(this: World, p: Pick): { title: string; sub: string; li
       lines.push(`へや ${cd.rooms}・すむ子 ${allies.length}・へい ${wallTxt}`)
       const wl = this.warLine()
       if (wl) lines.push(wl)
-      if (EXTRAS) lines.push(`おふれ：${TOWN_PLAN_NAME[this.townPlan]}`, `　${TOWN_PLAN_DESC[this.townPlan]}`)
       if (cd.rooms < MAX_ROOMS) bars.push(['つぎの へや', cd.mats / roomNeed(cd.rooms + 1), '#c8955a'])
       if (info.next) bars.push([`つぎ：${ERA_NAME[info.next]}`, info.ratio, '#ffd23f'])
-      return { title: this.villageName() || 'まち', sub: 'まちの まんなか', lines, bars, del: EXTRAS ? `おふれ ▸ ${TOWN_PLAN_NAME[TOWN_PLANS[(TOWN_PLANS.indexOf(this.townPlan) + 1) % TOWN_PLANS.length]]}` : null }
+      return { title: this.villageName() || 'まち', sub: 'まちの まんなか', lines, bars, del: null }
     }
   }
 }
@@ -356,12 +360,6 @@ export function tapInfo(this: World, x: number, y: number): boolean {
   const inside = (r: { x: number; y: number; w: number; h: number }) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h
   if (b.del && inside(b.del)) {
     // ペットの ほうしんは 押すたびに 次へ（2 回 押しの 確認は いらない）
-    if (p.type === 'keep') {
-      this.townPlan = TOWN_PLANS[(TOWN_PLANS.indexOf(this.townPlan) + 1) % TOWN_PLANS.length]
-      this.say(`おふれ：${TOWN_PLAN_NAME[this.townPlan]}（${TOWN_PLAN_DESC[this.townPlan]}）`)
-      this.onSfx('select')
-      return true
-    }
     if (p.type === 'creature' && p.ref === this.pet) {
       this.petPlan = PET_PLANS[(PET_PLANS.indexOf(this.petPlan) + 1) % PET_PLANS.length]
       this.say(`${this.nm(this.pet)}の ほうしん：${PLAN_NAME[this.petPlan]}`)
@@ -476,6 +474,15 @@ export function shopCheck(this: World, s: ShopItem): ShopCheck {
     have = this.eggs.length
     if (have >= max) return no('full', `たまごは いっぱい（${have}/${max}）`)
   }
+  if (s.plan && isWork(s.plan)) {
+    const b = this.structs.find((q) => q.stage === this.stageIndex && q.kind === s.plan)
+    if (b) return this.structDone(b) ? no('done', `${STRUCTS[s.plan].name}は もう できている`) : no('full', `いま つくっている（しざい ${b.mats}/${STRUCTS[s.plan].need}）`)
+    if (this.workSite()) return no('lock', 'だいこうじは いちどに 1つ。いまの こうじが おわるのを まとう')
+    if (this.vLv < 1) return no('lock', 'むらが うまれてから はじめられる')
+    if (this.coins < s.price) return no('coin', `コインが たりない（あと ${s.price - this.coins}）`)
+    return { ok: true, tone: 'ok', why: '' }
+  }
+  if (s.good && this.goods.includes(s.good)) return no('done', 'もう もっている（右上の メニューの「なかまと すみか」で えらべる）')
   if (s.plan === 'castle' && this.stage.start) return no('done', 'しろは まちの まんなかに ある（みんなで そだてている）')
   if (s.plan) {
     const here = this.structs.filter((b) => b.stage === this.stageIndex)
@@ -503,12 +510,45 @@ export function pay(this: World, s: ShopItem) {
   this.onSfx('buy')
 }
 
+/** アプリから：ウィジェットの 品を ならべて、アプリが もって いる ぶんを 足す */
+export function openGoods(this: World, raw: unknown) {
+  setShopWidget()
+  const next = goodsOf([...this.goods, ...goodsOf(raw)])
+  if (next.length === this.goods.length) return
+  this.goods = next
+  this.save()
+}
+
 export function buyItem(this: World, s: ShopItem) {
   const ck = this.shopCheck(s)
   if (!ck.ok) {
     this.say(ck.why)
     this.shopTalk = { text: ck.tone === 'coin' ? 'コインが たりんのう…\nまた おいで' : 'それは いま うれんのう', t: this.time }
     return this.onSfx('cancel')
+  }
+  if (s.plan && isWork(s.plan)) {
+    // 大工事：場所が きまってから コインを うけとる
+    const c = this.villageCenter()
+    const b = this.planStruct(s.plan, c.x, c.z, true)
+    if (!b) {
+      this.say('ひろい ばしょが みつからない… すこし たってから たのもう')
+      return this.onSfx('cancel')
+    }
+    this.pay(s)
+    this.mark(b.x, b.z, 4)
+    this.say(`だいこうじ「${STRUCTS[b.kind].name}」が はじまった！ みんなで すこしずつ つくる`)
+    this.shopOpen = false
+    return
+  }
+  if (s.good) {
+    // ウィジェットの たね・すみか：すぐ セーブして アプリへ（アプリが おちても、つぎに 読んだ 時に もういちど とどく）
+    this.pay(s)
+    this.goods = goodsOf([...this.goods, s.good])
+    this.save()
+    this.onGoods?.()
+    this.shopTalk = { text: 'まいど！ ウィジェットに\nとどけて おいたぞ', t: this.time }
+    this.say(`${s.name}が ウィジェットに とどいた！`)
+    return
   }
   this.shopTalk = { text: s.plan || s.item ? 'まいど！ むらの みんなに\nつたえておくぞ' : 'まいど！ ありがとさん', t: this.time }
   if (s.land) {
@@ -653,6 +693,11 @@ export function msgKind(this: World, text: string): MsgKind {
   return 'town'
 }
 
+/** 小さな できごと（食べた・じゃれあった・はこんだ …）：にっきにだけ のこし、画面には 出さない（大事な お知らせが うもれない ように） */
+export function murmur(this: World, text: string) {
+  this.onNote?.(text)
+}
+
 export function say(this: World, text: string) {
   this.onNote?.(text)
   this.onLog?.(text, this.msgKind(text))
@@ -696,25 +741,6 @@ export function win(this: World, x: number, y: number, w: number, h: number) {
   g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1)
   g.strokeStyle = 'rgba(120,150,255,0.8)'
   g.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5)
-}
-
-/** 章のはじめ・おわりの物語カード（しばらくしたら消える。タップでも消える） */
-export function drawCard(this: World) {
-  const c = this.cards[0]
-  if (!c || this.time < c.at) return
-  if (!c.t0) c.t0 = this.time
-  const age = this.time - c.t0
-  if (age > 9) return void this.cards.shift()
-  const g = this.hudCtx
-  const h = 34 + c.lines.length * 12
-  const slide = Math.min(1, age / 0.35)
-  const y = Math.round(104 - (1 - slide) * 20)
-  g.globalAlpha = Math.min(1, slide * 1.2) * (age > 8.4 ? (9 - age) / 0.6 : 1)
-  this.win(12, y, RES.w - 24, h)
-  this.text(c.title, RES.w / 2, y + 7, c.color, 11, 'center')
-  this.text(c.sub, RES.w / 2, y + 20, '#9fd8ff', 8, 'center')
-  c.lines.forEach((l, i) => this.text(l, RES.w / 2, y + 34 + i * 12, '#ffffff', 9, 'center'))
-  g.globalAlpha = 1
 }
 
 export function bar(this: World, x: number, y: number, w: number, ratio: number, color?: string) {
@@ -881,25 +907,6 @@ export function drawHud(this: World) {
     g.fillRect(9, leftY + 12, Math.max(2, Math.round((sw - 6) * info.ratio)), 2)
     leftY += 16
   }
-  // いまの もくひょう（時代バーの下に 1 行）
-  if (EXTRAS && this.banner <= 0 && this.road.cleared < CHAPTERS.length) {
-    const ng = nowGoal(this.road, this.roadState())
-    if (ng) {
-      let t = bossReady(this.road) && !this.army ? 'だいぐんぜいに そなえよう' : ng.goal.text + (ng.need > 1 ? ` ${Math.floor(ng.val)}/${ng.need}` : '')
-      g.font = `9px ${FONT}`
-      const full = `もくひょう ${t}`
-      let w = Math.ceil(g.measureText(full).width) + 10
-      while (w > RES.w - 12 && t.length > 4) {
-        t = t.slice(0, -2) + '…'
-        w = Math.ceil(g.measureText(`もくひょう ${t}`).width) + 10
-      }
-      g.fillStyle = 'rgba(10,14,40,0.7)'
-      g.fillRect(6, leftY, w, 14)
-      this.text('もくひょう', 11, leftY + 2, '#9fd8ff', 9)
-      this.text(t, 11 + Math.ceil(g.measureText('もくひょう ').width), leftY + 2, '#ffffff', 9)
-      leftY += 16
-    }
-  }
   // ちゅうもんの列（右がわ・天気の下）
   const on = this.orderNames()
   if (on.length && this.banner <= 0) {
@@ -912,8 +919,7 @@ export function drawHud(this: World) {
   }
   if (this.army) {
     const a = this.army
-    const nm = a.boss ? 'だいぐんぜい' : 'てきぐん'
-    const t = a.phase === 'warn' ? `${nm} せっきん！ ${Math.ceil(a.t)}` : `${nm} のこり ${a.left.length}`
+    const t = a.phase === 'warn' ? `てきぐん せっきん！ ${Math.ceil(a.t)}` : `てきぐん のこり ${a.left.length}`
     g.font = `9px ${FONT}`
     const aw = Math.ceil(g.measureText(t).width) + 10
     const ay = Math.max(59, leftY)
@@ -921,12 +927,6 @@ export function drawHud(this: World) {
     g.fillRect(6, ay, aw, 14)
     this.text(t, 11, ay + 2, '#ffd0d0', 9)
     leftY = ay + 16
-    const king = a.left.find((c) => c.boss)
-    if (a.phase === 'on' && king) {
-      this.text('ノイズの おう', 6, leftY, '#ff9a9a', 9)
-      this.bar(6, leftY + 12, 96, king.hp / king.maxHp, '#ff4d6d')
-      leftY += 20
-    }
   }
   if (this.festival) {
     const t = `おまつり！ ${Math.ceil(this.festival.t)}`
@@ -1076,7 +1076,6 @@ export function drawHud(this: World) {
     this.text(n.title, RES.w / 2, y + 5, n.color, 11, 'center')
     this.text(n.sub, RES.w / 2, y + 18, '#e8eeff', 8, 'center')
   }
-  this.drawSecretCard()
 
   const label = this.cursor >= 0 && !this.messages.length && !this.shopOpen ? `▶ ${ICONS[this.cursor]}` : this.messages[0]
   if (label && !lite) {
@@ -1084,7 +1083,6 @@ export function drawHud(this: World) {
     this.text(label, 18, RES.h - 50, '#ffffff', 11)
   }
 
-  this.drawCard()
   if (this.showStatus) this.drawStatus()
   if (this.shopOpen) this.drawShop()
   this.drawInfo()
@@ -1134,7 +1132,7 @@ export function drawShop(this: World) {
         return g.measureText(t).width
       },
     },
-    { coins: this.coins, cursor: this.shopCursor, time: this.time, check: (it) => this.shopCheck(it), talk: this.shopTalk && this.time - this.shopTalk.t < 2.6 ? this.shopTalk.text : undefined, orders: this.orderNames(), wish: this.wish && this.alive(this.wish.who) ? { id: this.wish.id, who: this.wish.who.sp.name } : undefined },
+    { coins: this.coins, cursor: this.shopCursor, time: this.time, check: (it) => this.shopCheck(it), talk: this.shopTalk && this.time - this.shopTalk.t < 2.6 ? this.shopTalk.text : undefined, orders: this.orderNames() },
   )
 }
 
@@ -1212,117 +1210,6 @@ export function musicState(this: World) {
   return { night: this.night, weather: this.weather as string, stage: this.regionId(), army: this.army ? (this.army.phase === 'warn' ? 1 : 2) : 0, villageLv: this.vLv }
 }
 
-/**
- * iPhone のウィジェット（Scriptable）用のデータ。生き物を消した「いまの景色」（PS1 風の仕上げつき）と、
- * 生き物を立たせられる場所（画面上の位置と、1 マスの高さが画面の何割か）、顔ぶれとドット絵。
- * 箱庭の動きはウィジェット側が時刻から作るので、ここは今のようすを写すだけ。
- */
-export function widgetData(this: World, renderer: THREE.WebGLRenderer) {
-  const S = SCENE.w
-  // 生き物・飛んでいる効果・ちょうちょ などのスプライトを一時的に消す（たまごは残す）
-  const keep = new Set<THREE.Object3D>(this.eggs.map((e) => e.anim.sprite))
-  const hidden: THREE.Object3D[] = []
-  const hide = (o: THREE.Object3D | null | undefined) => {
-    if (o && o.visible) {
-      o.visible = false
-      hidden.push(o)
-    }
-  }
-  for (const o of this.scene.children) if ((o as THREE.Sprite).isSprite && !keep.has(o)) hide(o)
-  for (const c of this.creatures) {
-    hide(c.anim.sprite)
-    hide(c.shadow)
-    hide(c.carryMesh)
-  }
-  const rt = new THREE.WebGLRenderTarget(S, S)
-  const prev = renderer.getRenderTarget()
-  const px = new Uint8Array(S * S * 4)
-  try {
-    renderer.setRenderTarget(rt)
-    renderer.render(this.scene, this.camera)
-    renderer.readRenderTargetPixels(rt, 0, 0, S, S, px)
-  } finally {
-    renderer.setRenderTarget(prev)
-    rt.dispose()
-    for (const o of hidden) o.visible = true
-  }
-  // 仕上げ（psx.ts の makePostMaterial と同じ：sRGB にして 4×4 のディザ → 15bit 色）。上下を反転
-  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
-  const cv = document.createElement('canvas')
-  cv.width = cv.height = S
-  const g = cv.getContext('2d')!
-  const img = g.createImageData(S, S)
-  for (let y = 0; y < S; y++)
-    for (let x = 0; x < S; x++) {
-      const i = ((S - 1 - y) * S + x) * 4
-      const o = (y * S + x) * 4
-      const d = (BAYER[(x & 3) + ((S - 1 - y) & 3) * 4] / 16 - 0.5) / 22
-      for (let k = 0; k < 3; k++) {
-        const c = Math.pow(px[i + k] / 255, 1 / 2.2) + d
-        img.data[o + k] = Math.round(Math.round(Math.min(1, Math.max(0, c)) * 31) / 31 * 255)
-      }
-      img.data[o + 3] = 255
-    }
-  g.putImageData(img, 0, 0)
-
-  // 立たせる場所：いまいる生き物の足もと + 見ている所のまわりの空いた所
-  const v = new THREE.Vector3()
-  const spots: { u: number; v: number; k: number }[] = []
-  const addSpot = (x: number, z: number) => {
-    const y = this.stage.heightAt(x, z)
-    v.set(x, y, z).project(this.camera)
-    if (v.z > 1 || Math.abs(v.x) > 0.92 || v.y < -0.95 || v.y > 0.75) return
-    const u = (v.x + 1) / 2
-    const vv = (1 - v.y) / 2
-    v.set(x, y + 1, z).project(this.camera)
-    const k = (1 - v.y) / 2
-    const unit = vv - k
-    if (unit <= 0.005 || unit > 0.6) return
-    spots.push({ u: +u.toFixed(4), v: +vv.toFixed(4), k: +unit.toFixed(4) })
-  }
-  for (const c of this.creatures) if (c.state !== 'dead' && !c.inside) addSpot(c.x, c.z)
-  for (let i = 0; i < 40 && spots.length < 24; i++) {
-    const p = this.freePos(0, this.look.x, this.look.z, 6)
-    addSpot(p.x, p.z)
-  }
-
-  // 顔ぶれ：ペット → 仲間 → 野生（多すぎると重いので 10 匹まで）
-  const order = { pet: 0, friend: 1, wild: 2 }
-  const list = this.creatures
-    .filter((c) => c.state !== 'dead' && c.state !== 'faint')
-    .sort((a, b) => order[a.team] - order[b.team])
-    .slice(0, 10)
-  const sprites: Record<string, string> = {}
-  const who = list.map((c) => {
-    const key = `${c.sp.id}:${this.variant(c)}`
-    if (!sprites[key]) sprites[key] = portraitFor(c.sp.id, this.variant(c)).toDataURL('image/png')
-    return {
-      name: this.nm(c),
-      sprite: key,
-      team: c.team,
-      foe: c.team === 'wild' && c.sp.temper === 'wild',
-      night: c.sp.habit === 'night',
-      float: !!c.sp.float,
-      h: +this.size(c).toFixed(2),
-    }
-  })
-  return {
-    v: 1,
-    at: Date.now(),
-    url: location.origin + location.pathname,
-    stage: this.stage.name,
-    village: this.vLv > 0 ? this.villageName() : '',
-    weather: this.weather,
-    night: +this.night.toFixed(2),
-    gen: this.stats.gen,
-    houses: this.houses.filter((h) => h.stage === this.stageIndex).length,
-    image: cv.toDataURL('image/jpeg', 0.86),
-    spots,
-    who,
-    sprites,
-  }
-}
-
 export function debug(this: World) {
   return {
     stage: this.stage.name,
@@ -1338,7 +1225,6 @@ export function debug(this: World) {
     gen: `だい${this.stats.gen}せだい age=${Math.round(this.stats.petAge)}s dex=${Object.keys(this.dex).length} land=${this.land}`,
     roles: this.creatures.filter((c) => c.role !== 'free').map((c) => `${this.nm(c)}:${c.role}`),
     village: `${this.villageName()} ★${this.vScore} L${this.vLv}`,
-    road: `ch${this.road.cleared} wins=${this.road.wins} boss=${this.road.bossWins}/${this.road.bossTry} done=${[...this.road.done].join(',')}`,
     army: this.army ? `${this.army.phase}:${Math.ceil(this.army.t)}s:${this.army.left.length}/${this.army.n}` : null,
     festival: this.festival ? `${Math.ceil(this.festival.t)}s dancers=${this.creatures.filter((c) => c.state === 'dance').length}` : `cd=${Math.round(this.festivalCd)}`,
     peddler: this.peddler ? `${this.peddler.phase}:${this.peddler.t.toFixed(1)}` : `cd=${Math.round(this.peddlerCd)}`,
