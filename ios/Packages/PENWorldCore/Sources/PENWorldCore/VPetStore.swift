@@ -89,9 +89,9 @@ extension VPet {
         for key: WritableKeyPath<VPet, Int> in [\.power, \.guarding, \.spirit] {
             self[keyPath: key] = clamp(self[keyPath: key], 0, VPetLimit.growth)
         }
-        offers = Array(offers.prefix(3))
-        if offers.isEmpty { offers = VPet().offers }
-        found = VPetForm.all.filter(Set(found).contains)
+        packs = VPetPack.all.map(\.id).filter(packs.contains)
+        repairOffers()
+        found = VPetForm.known.filter(Set(found).contains)
         records = Array(records.suffix(20))
         moves = Array(moves.suffix(VPetMove.limit))
         if let play = game, !(1 ... 5).contains(play.pattern.count) || play.input.count > play.pattern.count { goHome() }

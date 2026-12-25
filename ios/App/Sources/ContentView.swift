@@ -12,6 +12,8 @@ struct ContentView: View {
 
     @State private var bridge = DioramaBridge()
     @State private var isAskingMove = false
+    @State private var packs = PackStore()
+    @State private var isShopOpen = false
 
     private let store = VPetStore()
 
@@ -47,6 +49,11 @@ struct ContentView: View {
                             menuDrawerButton(title: "箱庭へ ひっこし", accent: pet.moveBlock == nil, id: "ios.moveButton") {
                                 refreshPet()
                                 if let block = pet.moveBlock { showToast(block) } else { isAskingMove = true }
+                            }
+                            if !packs.catalog.isEmpty {
+                                menuDrawerButton(title: "せかいパック", accent: false, id: "ios.shopButton") {
+                                    isShopOpen = true
+                                }
                             }
                             menuDrawerButton(title: "キーの色", accent: false, id: "ios.cycleShellSkinButton") {
                                 cycleWidgetShellSkin()
@@ -92,6 +99,14 @@ struct ContentView: View {
         } message: {
             Text("箱庭の なかまに なります。ウィジェットには もどれません。ウィジェットは つぎの たねから はじまります。")
         }
+        .sheet(isPresented: $isShopOpen) {
+            PackShopView(store: packs, hasPet: pet.phase == .alive) { bridge.sendPacks(wear: $0.id) }
+        }
+        .onChange(of: packs.owned) { sharePacks() }
+        .task {
+            bridge.openShop = { isShopOpen = true }
+            await packs.start()
+        }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
                 refreshPet()
@@ -114,6 +129,13 @@ struct ContentView: View {
     /// ウィジェットの ペットを 見に いく（アプリの 箱庭とは べつの ペット）
     private func refreshPet() {
         pet = store.load().advanced(to: Date())
+    }
+
+    /// もって いる パックを、箱庭と ウィジェットの ペットに 知らせる
+    private func sharePacks() {
+        guard let owned = packs.owned else { return }
+        if store.load().packs != owned { changePet { $0.setPacks(owned) } }
+        bridge.sendPacks()
     }
 
     private func requestNotificationPermission() {

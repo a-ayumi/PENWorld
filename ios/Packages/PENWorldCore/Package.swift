@@ -23,6 +23,7 @@ let package = Package(
         .testTarget(
             name: "PENWorldCoreTests",
             dependencies: ["PENWorldCore"],
+            exclude: ["Fixtures"],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
             ]

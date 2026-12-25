@@ -5,9 +5,10 @@
  */
 import { SPECIES, type Species, type SpeciesId } from './monsters'
 
-interface MoverSpec { name: string; base: SpeciesId; float: boolean; bias: 'power' | 'guard' | 'spirit' }
+/** art = 絵の 場所（パックの 子だけ。無ければ public/pets/） */
+export interface MoverSpec { name: string; base: SpeciesId; float: boolean; bias: 'power' | 'guard' | 'spirit'; art?: string }
 /** 番号は ios の `VPetForm`（おとな 3 + ぬし 1 が 7 系統） */
-const SPEC = {
+const SPEC: Record<string, MoverSpec> = {
   marutaguma: { name: 'マルタグマ', base: 'garufu', float: false, bias: 'power' },
   tourojishi: { name: 'トウロジシ', base: 'mamoru', float: false, bias: 'guard' },
   hinomijika: { name: 'ヒノミジカ', base: 'garufu', float: false, bias: 'spirit' },
@@ -36,9 +37,16 @@ const SPEC = {
   dorokabe: { name: 'ドロカベ', base: 'ogaran', float: false, bias: 'guard' },
   chouchinbi: { name: 'チョウチンビ', base: 'bakeran', float: true, bias: 'spirit' },
   yakou: { name: 'ヤコウ', base: 'yamatan', float: true, bias: 'power' },
-} satisfies Record<string, MoverSpec>
-export type MoverLook = keyof typeof SPEC
-export const MOVER_LOOKS = Object.keys(SPEC) as MoverLook[]
+}
+export type MoverLook = string
+export const MOVER_LOOKS: MoverLook[] = Object.keys(SPEC)
+/** せかいパックの 子（`packs.ts` から）。もう ある 番号は うわがき しない */
+export function addMovers(more: Record<string, MoverSpec>) {
+  for (const [id, s] of Object.entries(more)) if (!Object.hasOwn(SPEC, id)) {
+    SPEC[id] = s
+    MOVER_LOOKS.push(id)
+  }
+}
 
 /** ウィジェットから とどく 1 匹ぶん（アプリから 来る 値なので、かならず `parseMovers()` を 通す） */
 export interface Mover { id: string; look: MoverLook }
@@ -65,7 +73,7 @@ export function loadMoverArt(look: MoverLook): Promise<boolean> {
   let p = loading.get(look)
   if (!p) {
     const im = new Image()
-    im.src = `${import.meta.env.BASE_URL}pets/${look}.png`
+    im.src = SPEC[look].art ?? `${import.meta.env.BASE_URL}pets/${look}.png`
     p = im.decode().then(
       () => (art.set(look, im), true),
       () => (loading.delete(look), false),

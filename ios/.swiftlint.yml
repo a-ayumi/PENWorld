@@ -10,6 +10,7 @@ excluded:
   - "*.xcodeproj"
   - .harness-artifacts
   - App/Resources/WebDist
+  - Packs
 
 opt_in_rules:
   - empty_count

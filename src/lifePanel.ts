@@ -165,6 +165,15 @@ export function initLifePanel(world: World) {
     }
   }
 
+  /** まだ もって いない パックが あれば、アプリの お店へ */
+  function shop() {
+    if (!world.onShop || PACKS.every((p) => world.ownPacks.includes(p.id))) return
+    body.append(button('ほかの まちなみを みる（せかいパック）', () => {
+      hide()
+      world.onShop?.()
+    }))
+  }
+
   function castle(tile: number) {
     const c = world.castleList().find((o) => o.tile === tile)
     const op = world.outposts.find((o) => o.tile === tile)
@@ -196,6 +205,7 @@ export function initLifePanel(world: World) {
     if (o.kind === 'town') {
       town()
       themes()
+      shop()
       castles()
     } else if (o.kind === 'castle') castle(o.tile)
     else if (o.kind === 'light') {

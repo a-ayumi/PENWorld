@@ -9,6 +9,8 @@ enum PixelIconKind {
     case rise, next, good, eye, sun, face, alert
     case ladder
     case leaf, flame, cat, gear, wing, drop, ghost
+    /// せかいパックの しるし
+    case pack([String])
 
     init(_ key: VPetKey, pet: VPet) {
         switch key {
@@ -47,6 +49,7 @@ enum PixelIconKind {
         case .bird: self = .wing
         case .water: self = .drop
         case .monster: self = .ghost
+        default: self = family.pack.map { .pack($0.family.icon) } ?? .seed
         }
     }
 
@@ -148,6 +151,7 @@ enum PixelIconKind {
         case .wing: ["#######..", ".#######.", "..#######", "#.#######", ".########", "..######.", "...####..", "....#...."]
         case .drop: ["....#....", "...###...", "...###...", "..#####..", ".#######.", ".##.####.", ".##.####.", "..#####.."]
         case .ghost: ["..#####..", ".#######.", ".#.###.#.", ".#.###.#.", ".#######.", ".#######.", ".#######.", ".#.#.#.#."]
+        case let .pack(rows): rows
         case .seed: ["...###..#", "..#####.#", ".######.#", ".######.#", ".#####.#.", "#.##..#..", "#....##..", ".####...."]
         }
     }
@@ -206,7 +210,7 @@ struct KeyPalette {
         }
     }
 
-    private static func rgb(_ value: Int) -> Color {
+    static func rgb(_ value: Int) -> Color {
         Color(
             red: Double((value >> 16) & 0xFF) / 255,
             green: Double((value >> 8) & 0xFF) / 255,

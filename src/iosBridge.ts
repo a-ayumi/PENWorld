@@ -1,5 +1,5 @@
 /**
- * iOS アプリ（WKWebView）との つなぎ目：ボタンの 触覚フィードバックと、ウィジェットで 育った 子の ひっこし。
+ * iOS アプリ（WKWebView）との つなぎ目：ボタンの 触覚フィードバック・せかいパック（買った 着せかえ）・ウィジェットで 育った 子の ひっこし。
  * ウィジェットの ペットは 箱庭とは べつに 育つ（ios/Packages/PENWorldCore の VPet）。やりとりは ひっこしの 時だけ。
  *
  * ひっこしの やりとり（とちゅうで アプリが おちても 子が 消えず・2 匹に ならない）：
@@ -13,6 +13,7 @@ import type { World } from './world/World'
 interface NativeWindow extends Window {
   webkit?: { messageHandlers?: { pulsarNative?: { postMessage: (message: unknown) => void } } }
   __pulsarMoves?: (raw: unknown) => void
+  __pulsarPacks?: (raw: unknown) => void
 }
 
 const win = window as unknown as NativeWindow
@@ -46,5 +47,12 @@ export function setupIOSBridge(world: World, busy: () => boolean) {
     waiting.shift()
     told = false
   }, 1500)
+  // せかいパック：もって いる 番号（StoreKit で たしかめた 物）・お店が あるか・いま 着せかえるか
+  win.__pulsarPacks = (raw) => {
+    const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+    world.setPacks(r.own)
+    world.onShop = r.shop === true ? () => handler()?.postMessage({ type: 'shop' }) : null
+    if (r.wear) world.wearPack(r.wear)
+  }
   handler()?.postMessage({ type: 'ready', arrived: world.moverIds })
 }

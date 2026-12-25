@@ -54,7 +54,7 @@ struct VPetGalleryTests {
     }
 
     private static func pets(_ now: Date) -> [Sample] {
-        life(now) + pages(now)
+        life(now) + pages(now) + packs(now)
     }
 
     private static func life(_ now: Date) -> [Sample] {
@@ -89,6 +89,17 @@ struct VPetGalleryTests {
                 later: 0.1
             ),
         ]
+    }
+
+    /// せかいパックの 子（中身が 入って いる ビルドだけ）
+    private static func packs(_ now: Date) -> [Sample] {
+        VPetFamily.packed.flatMap { family in
+            VPetForm.known.filter { $0.family == family && $0.grade != .baby }.prefix(2).map { form in
+                Sample(name: "31-\(form.rawValue)", pet: make(form.rawValue, now), skin: .crimson)
+            } + [
+                Sample(name: "32-\(family.rawValue)", pet: make("", now) { $0.setPacks([family.rawValue]); $0.leave(.age) }, skin: .steelBlue),
+            ]
+        }
     }
 
     private static func pages(_ now: Date) -> [Sample] {
@@ -190,14 +201,15 @@ struct VPetGalleryTests {
         #expect(try save("island", view) > 2000)
     }
 
-    @Test("42 種と 7 つの たねに、絵・すみか・動く フォントが ある")
+    @Test("ぜんぶの すがたと たねに、絵・すみか・動く フォントが ある")
     func artIsComplete() throws {
-        #expect(Self.fonts.count == VPetForm.all.count * 2 + VPetFamily.allCases.count)
-        for form in VPetForm.all {
+        let families = VPetFamily.allCases + VPetFamily.packed
+        #expect(Self.fonts.count == VPetForm.known.count * 2 + families.count)
+        for form in VPetForm.known {
             #expect(PetArt.frame(form.image, .worry) != nil, "\(form.rawValue)")
             #expect(VPetTicker.exists(form.walkFont) && VPetTicker.exists(form.careFont), "\(form.rawValue)")
         }
-        for family in VPetFamily.allCases {
+        for family in families {
             #expect(PetArt.frame(family.seedImage, .idle) != nil && PetArt.image(family.homeImage) != nil, "\(family)")
             #expect(VPetTicker.exists(family.seedFont), "\(family)")
             for wide in [true, false] {
