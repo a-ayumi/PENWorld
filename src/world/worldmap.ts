@@ -280,10 +280,11 @@ export function buildWorldMap(): Stage {
     }
     return Math.max(0.24, h)
   }
-  // 面の もちぬし：重み + 升目ごとの ゆらぎ で いちばん 大きい 地方
+  // 面の もちぬし：重み + 有機的なうねり + 升目ごとの ゆらぎ で 境界を自然になじませる
   const jit = (x: number, z: number) => {
+    const wave = Math.sin(x * 0.23 + z * 0.17) * 0.28 + Math.cos(x * 0.14 - z * 0.27) * 0.22
     const n = Math.sin(Math.floor(x * 1.3) * 127.1 + Math.floor(z * 1.3) * 311.7) * 43758.5453
-    return (n - Math.floor(n) - 0.5) * 0.7
+    return wave + (n - Math.floor(n) - 0.5) * 0.55
   }
   const owner = (x: number, z: number) => {
     let best = -1

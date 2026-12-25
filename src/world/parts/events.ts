@@ -862,14 +862,23 @@ export function setQuality(this: World, q: 'high' | 'low') {
 }
 
 export function updateWeather(this: World, dt: number) {
-  // 大きな世界：べつの 地方を 見はじめたら 名前の バナーを 出す（カメラ移動だけで 天気は 切りかえない）
+  // 大きな世界：べつの 地方を 見はじめたら 名前の バナーを 出し、少し滞在したら その地方の天気に連動する
   if (this.stage.region) {
     const rg = this.stage.region(this.look.x, this.look.z)
     if (rg.name !== this.regionName) {
       const first = !this.regionName
       this.regionName = rg.name
       this.bannerText = { name: rg.name, sub: rg.sub }
-      if (!first) this.banner = 3.5
+      if (!first) {
+        this.banner = 3.5
+        this.regionStayT = 3.5
+      }
+    } else if (this.regionStayT > 0) {
+      this.regionStayT -= dt
+      if (this.regionStayT <= 0) {
+        const w = WEATHER_W[rg.id] ?? WEATHER_W[0]
+        if (!w[this.weather] || (w[this.weather] ?? 0) < 0.15) this.setWeather(this.pickWeather(), true)
+      }
     }
   }
   this.weatherT -= dt

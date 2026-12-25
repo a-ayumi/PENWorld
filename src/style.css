@@ -373,6 +373,23 @@ body.no-extras #lucky-panel, body.no-extras #road-panel, body.no-extras #mission
 .act-bar button:last-child { border-right: 0; }
 .act-bar button:active { background: #b87b16; }
 .act-bar button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+#map-panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(350px, calc(100vw - 24px));
+  z-index: 40; padding: 12px; background: rgba(18, 17, 15, 0.96); border: 1.5px solid #d99522;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.78); color: #f3ead8; pointer-events: auto; }
+#map-panel .dress-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+#map-panel h2 { margin: 0; font: 800 13px system-ui, sans-serif; color: #ffd47a; letter-spacing: 0.04em; }
+#map-panel #map-close { border: 1px solid rgba(243, 234, 216, 0.35); border-radius: 0; background: #26221d; color: #f3ead8; padding: 4px 10px; font: 700 11px system-ui, sans-serif; cursor: pointer; }
+.map-note { margin: 0 0 8px; font: 600 11px system-ui, sans-serif; color: rgba(243, 234, 216, 0.72); }
+#map-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.map-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 8px 7px; border-radius: 0;
+  border: 1px solid rgba(243, 234, 216, 0.25); background: rgba(36, 33, 28, 0.92); color: #f3ead8; text-align: left; cursor: pointer; }
+.map-cell b { font: 800 11px system-ui, sans-serif; line-height: 1.25; }
+.map-cell small { font: 700 10px system-ui, sans-serif; color: rgba(243, 234, 216, 0.68); }
+.map-cell.home { border-color: #d99522; background: rgba(68, 49, 18, 0.92); }
+.map-cell.ally { border-color: #4a8adf; background: rgba(24, 42, 66, 0.92); }
+.map-cell.foe { border-color: #c8404a; background: rgba(62, 22, 26, 0.92); }
+.map-cell.here { outline: 2px solid #ffd47a; outline-offset: -2px; }
+.map-cell:active { background: #d99522; color: #1b1304; }
 /* たて長（スマホ）：上にステータス、下にログ、最下部に2段コンソール（カメラ＋アクション）を密着集約 */
 @media (max-aspect-ratio: 1/1) {
   #side-stat { left: 12px; right: 12px; top: max(calc(env(safe-area-inset-top) + 48px), calc((100dvh - 100vw) / 2 - 34px)); }

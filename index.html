@@ -194,9 +194,15 @@
       </div>
       <div class="act-bar" role="group" aria-label="こうどう">
         <button type="button" id="act-shop">まちづくり</button>
+        <button type="button" id="act-map" aria-expanded="false" aria-controls="map-panel">ちず</button>
         <button type="button" id="act-status">ようす</button>
         <button type="button" id="act-call">よびだす</button>
       </div>
+      <section id="map-panel" hidden aria-label="せかいちず">
+        <div class="dress-head"><h2>せかいちず（ファストトラベル）</h2><button type="button" id="map-close" aria-label="閉じる">とじる</button></div>
+        <p class="map-note">いきたい ちほうを タップすると 旅人が すぐ とびます</p>
+        <div id="map-grid"></div>
+      </section>
       <div class="pad-btns">
         <button data-key="A" aria-label="A ボタン">A</button>
         <button data-key="B" aria-label="B ボタン">B</button>

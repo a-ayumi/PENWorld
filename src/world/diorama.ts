@@ -273,9 +273,9 @@ export class DioramaLook {
     sun.intensity = sunI * SUN_GAIN
     hemi.intensity = hemiI * HEMI_GAIN
     toonU.uToon.value = 1
-    // 2026-11-17：絵の 質感を 平らな 塗りに（細かい つぶは 出さない）
+    // 2026-11-17：絵の 質感を 平らな 塗りに（細かい つぶは 出さない）。画質「低」では細密パターンも省いて軽量化
     toonU.uGrain.value = 0
-    toonU.uPat.value = 1
+    toonU.uPat.value = opt.lowQuality ? 0 : 1
     toonU.uSunLum.value = Math.max(0.05, sun.intensity * (sun.color.r * 0.3 + sun.color.g * 0.59 + sun.color.b * 0.11))
 
     const prev = renderer.getRenderTarget()
@@ -340,6 +340,7 @@ export interface DioramaFrame {
   /** 遠近の カメラで いちばん 遠いと みなす 距離（引いた 時は のばす = 見ている 所を かすませない） */
   reach: number
   flash: number
+  lowQuality?: boolean
 }
 
 /** 仕上げのシェーダー。いまの PS1 風（psx.ts の makePostMaterial）と同じく、HUD はぼかさず最後に重ねる */
