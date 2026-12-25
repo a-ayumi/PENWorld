@@ -4,6 +4,12 @@ import Foundation
 public struct VPetFamily: RawRepresentable, Codable, Sendable, Hashable, CaseIterable {
     typealias Line = [(id: String, name: String)]
 
+    struct Kind: Sendable {
+        let id: String
+        let title: String
+        let line: Line
+    }
+
     public let rawValue: String
 
     /// 知らない 名前なら nil（セーブは 信用しない）
@@ -30,46 +36,42 @@ public struct VPetFamily: RawRepresentable, Codable, Sendable, Hashable, CaseIte
     public static let packed = VPetPack.all.map { VPetFamily(known: $0.id) }
 
     /// うまれたて → こども → おとな（ちから / まもり / こころ）→ ぬし
-    static let builtin: [(id: String, title: String, line: Line)] = [
-        ("forest", "もり", [
+    static let builtin = [
+        Kind(id: "forest", title: "もり", line: [
             ("konomi", "コノミ"), ("happara", "ハッパラ"), ("marutaguma", "マルタグマ"),
             ("tourojishi", "トウロジシ"), ("hinomijika", "ヒノミジカ"), ("morinushi", "モリヌシ"),
         ]),
-        ("volcano", "かざん", [
+        Kind(id: "volcano", title: "かざん", line: [
             ("hinokoro", "ヒノコロ"), ("moguma", "モグマ"), ("dokango", "ドカンゴ"),
             ("iwayoro", "イワヨロ"), ("hinohitsuji", "ヒノヒツジ"), ("yougan", "ヨウガンリュウ"),
         ]),
-        ("cat", "ねこ", [
+        Kind(id: "cat", title: "ねこ", line: [
             ("kedama", "ケダマ"), ("suzuko", "スズコ"), ("tsumemaru", "ツメマル"),
             ("kawaraneko", "カワラネコ"), ("yomineko", "ヨミネコ"), ("yanegami", "ヤネガミ"),
         ]),
-        ("machine", "きかい", [
+        Kind(id: "machine", title: "きかい", line: [
             ("nejikko", "ネジッコ"), ("denkyu", "デンキュ"), ("hanmaro", "ハンマロ"),
             ("kinkoro", "キンコロ"), ("orugon", "オルゴン"), ("daikarakuri", "ダイカラクリ"),
         ]),
-        ("bird", "とり", [
+        Kind(id: "bird", title: "とり", line: [
             ("maruhina", "マルヒナ"), ("chunta", "チュンタ"), ("hayataka", "ハヤタカ"),
             ("fukuroo", "フクロオ"), ("onagahime", "オナガヒメ"), ("soraootori", "ソラオオトリ"),
         ]),
-        ("water", "みず", [
+        Kind(id: "water", title: "みず", line: [
             ("awatama", "アワタマ"), ("fuguru", "フグル"), ("hasamiza", "ハサミザ"),
             ("makigai", "マキガイ"), ("tsukikurage", "ツキクラゲ"), ("toudaikujira", "トウダイクジラ"),
         ]),
-        ("monster", "おばけ", [
+        Kind(id: "monster", title: "おばけ", line: [
             ("powan", "ポワン"), ("kasabon", "カサボン"), ("onigoro", "オニゴロ"),
             ("dorokabe", "ドロカベ"), ("chouchinbi", "チョウチンビ"), ("yakou", "ヤコウ"),
         ]),
     ]
 
-    private static let table: [String: (title: String, line: Line)] = {
-        var out: [String: (title: String, line: Line)] = [:]
-        for one in builtin {
-            out[one.id] = (one.title, one.line)
+    private static let table: [String: Kind] = {
+        let more = VPetPack.all.map { pack in
+            Kind(id: pack.id, title: pack.family.title, line: pack.family.line.map { (id: $0[0], name: $0[1]) })
         }
-        for pack in VPetPack.all {
-            out[pack.id] = (pack.family.title, pack.family.line.map { (id: $0[0], name: $0[1]) })
-        }
-        return out
+        return Dictionary((builtin + more).map { ($0.id, $0) }) { first, _ in first }
     }()
 
     public var title: String { Self.table[rawValue]?.title ?? "" }
