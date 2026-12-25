@@ -49,15 +49,20 @@ export function themeOf(raw: unknown): Theme {
 /** いま つかえる パック（もって いて、中身も 入って いる） */
 const usable = (w: World, id: string | undefined) => (id && w.ownPacks.includes(id) ? PACKS.find((p) => p.id === id) : undefined)
 
+/** おためし（お店の「ためす」）の 長さ（ほんとうの 秒） */
+export const FIT_TIME = 180
+/** ためして いる パック。町・城・てきの ぜんぶに きく */
+const fitting = (w: World) => (w.fit ? PACKS.find((p) => p.id === w.fit!.id) : undefined)
+
 export function townPack(this: World) {
-  return usable(this, this.theme.town)
+  return fitting(this) ?? usable(this, this.theme.town)
 }
 export function castlePack(this: World, tile: number) {
-  return usable(this, this.theme.castles[tile])
+  return fitting(this) ?? usable(this, this.theme.castles[tile])
 }
 /** てきの 絵の 番号（-1 = もとの まま） */
 export function foePack(this: World) {
-  const p = usable(this, this.theme.foe)
+  const p = fitting(this) ?? usable(this, this.theme.foe)
   return p ? PACKS.indexOf(p) : -1
 }
 
@@ -96,7 +101,32 @@ export function setPacks(this: World, ids: unknown) {
   const next = Array.isArray(ids) ? PACKS.map((p) => p.id).filter((id) => ids.includes(id)) : []
   if (next.join() === this.ownPacks.join()) return
   this.ownPacks = next
+  const id = this.fit?.id
+  if (id && next.includes(id)) {
+    // ためして いる 間に 買った：そのまま 着せて おく
+    this.fit = null
+    this.wearPack(id)
+  } else this.applyTheme()
+}
+
+/**
+ * おためし：もって いない パックを 3 分だけ 箱庭に 着せる。`theme` は さわらず セーブも しない
+ * （とちゅうで 閉じても、つぎは もとの 見た目で はじまる）
+ */
+export function tryPack(this: World, id: unknown) {
+  if (!isPack(id) || this.ownPacks.includes(id)) return
+  this.fit = { id, t: FIT_TIME }
   this.applyTheme()
+  this.viewTown()
+}
+export function endFit(this: World) {
+  if (!this.fit) return
+  this.fit = null
+  this.applyTheme()
+}
+/** ほんとうの 時間で 数える（main.ts から 毎フレーム） */
+export function tickFit(this: World, dt: number) {
+  if (this.fit && (this.fit.t -= dt) <= 0) this.endFit()
 }
 /** 町・てき・ぜんぶの 城を ひとつの パックに する（もって いる 時だけ） */
 export function wearPack(this: World, id: unknown) {
@@ -104,6 +134,7 @@ export function wearPack(this: World, id: unknown) {
   this.setTheme({ town: id, foe: id, castles: Object.fromEntries(this.outposts.map((o) => [o.tile, id])) })
 }
 export function setTheme(this: World, patch: Partial<Theme>) {
+  this.fit = null
   this.theme = themeOf({ ...this.theme, ...patch })
   this.applyTheme()
   this.save()
@@ -112,6 +143,7 @@ export function setTheme(this: World, patch: Partial<Theme>) {
 export function applyTheme(this: World) {
   for (const o of this.outposts) if (o.rooms > 0) this.mountOutpost(o)
   this.eraT = 0
+  this.dressT = 6
   this.decorT = 0
   const now = this.foePack()
   if (now === this.foeSkin) return

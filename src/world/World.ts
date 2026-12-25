@@ -626,6 +626,10 @@ export class World {
   setPacks = Pk.setPacks
   wearPack = Pk.wearPack
   setTheme = Pk.setTheme
+  tryPack = Pk.tryPack
+  endFit = Pk.endFit
+  tickFit = Pk.tickFit
+  viewTown = Cr.viewTown
   applyTheme = Pk.applyTheme
   goCastle = Ca.goCastle
   tripThink = Ca.tripThink
@@ -1474,6 +1478,10 @@ export class World {
   savedRooms: Record<number, number> = {}
   /** せかいパック（packs.ts）：もって いる 番号（アプリが 知らせる・セーブしない）・えらんだ 着せかえ・いま あてて いる てきの 絵 */
   ownPacks: string[] = []
+  /** おためし中の パックと のこり 秒（セーブしない） */
+  fit: { id: string; t: number } | null = null
+  /** 着せかえた すぐ あと：建物を 早めに 建てかえる 秒 */
+  dressT = 0
   /** アプリの お店を ひらく（iOS アプリで、お店が ある 時だけ） */
   onShop: (() => void) | null = null
   theme = Pk.noTheme()

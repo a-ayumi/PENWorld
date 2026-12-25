@@ -22,11 +22,12 @@ final class DioramaBridge {
         sendPacks()
     }
 
-    /// もって いる せかいパックを 箱庭へ。`wear` = すぐに 着せかえる パック
-    func sendPacks(wear: String? = nil) {
+    /// もって いる せかいパックを 箱庭へ。`wear` = すぐに 着せかえる パック・`tryOn` = 3 分だけ ためす パック
+    func sendPacks(wear: String? = nil, tryOn: String? = nil) {
         guard isReady, !VPetPack.all.isEmpty else { return }
         var body: [String: Any] = ["own": store.load().packs, "shop": true]
         body["wear"] = wear
+        body["try"] = tryOn
         call("__pulsarPacks", body)
     }
 

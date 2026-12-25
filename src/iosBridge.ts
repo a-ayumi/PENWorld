@@ -47,12 +47,13 @@ export function setupIOSBridge(world: World, busy: () => boolean) {
     waiting.shift()
     told = false
   }, 1500)
-  // せかいパック：もって いる 番号（StoreKit で たしかめた 物）・お店が あるか・いま 着せかえるか
+  // せかいパック：もって いる 番号（StoreKit で たしかめた 物）・お店が あるか・いま 着せかえるか・ためすか
   win.__pulsarPacks = (raw) => {
     const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
     world.setPacks(r.own)
     world.onShop = r.shop === true ? () => handler()?.postMessage({ type: 'shop' }) : null
     if (r.wear) world.wearPack(r.wear)
+    if (r.try) world.tryPack(r.try)
   }
   handler()?.postMessage({ type: 'ready', arrived: world.moverIds })
 }

@@ -100,7 +100,12 @@ struct ContentView: View {
             Text("箱庭の なかまに なります。ウィジェットには もどれません。ウィジェットは つぎの たねから はじまります。")
         }
         .sheet(isPresented: $isShopOpen) {
-            PackShopView(store: packs, hasPet: pet.phase == .alive) { bridge.sendPacks(wear: $0.id) }
+            PackShopView(
+                store: packs,
+                hasPet: pet.phase == .alive,
+                tryOn: { bridge.sendPacks(tryOn: $0.id) },
+                wear: { bridge.sendPacks(wear: $0.id) }
+            )
         }
         .onChange(of: packs.owned) { sharePacks() }
         .task {

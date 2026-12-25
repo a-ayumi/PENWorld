@@ -179,7 +179,7 @@ button:focus-visible, .chip:focus-visible, input:focus-visible, textarea:focus-v
 body.clean #tips, body.clean #update-bar { display: none !important; }
 
 /* 何かの 画面を ひらいている 間は あそびかたを 重ねない（とじると また 出る） */
-body:has(#dress-panel:not([hidden]), #dex-panel:not([hidden]), #map-panel:not([hidden]), #life-panel:not([hidden]), #journal-panel:not([hidden]), #welcome-back:not([hidden])) #tips { display: none; }
+body:has(#dress-panel:not([hidden]), #dex-panel:not([hidden]), #map-panel:not([hidden]), #life-panel:not([hidden]), #journal-panel:not([hidden]), #welcome-back:not([hidden]), #fit-bar:not([hidden])) #tips { display: none; }
 /* 画面の中では 上に 出す（下の スティックと ボタンを かくさない） */
 #tips[data-set="inside"] { bottom: auto; top: calc(env(safe-area-inset-top) + 56px); }
 

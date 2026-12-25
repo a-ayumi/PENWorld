@@ -24,14 +24,17 @@ public struct VPetPack: Codable, Sendable, Equatable, Identifiable {
     public let id: String
     /// App Store の 商品の 番号
     public let product: String
+    /// この パックも 入って いる まとめ買いの 商品の 番号（無ければ べつべつ だけ）
+    public let set: String?
     public let name: String
     public let lead: String
     public let items: [Item]
     public let family: Family
 
-    public init(id: String, product: String, name: String, lead: String, items: [Item], family: Family) {
+    public init(id: String, product: String, set: String? = nil, name: String, lead: String, items: [Item], family: Family) {
         self.id = id
         self.product = product
+        self.set = set
         self.name = name
         self.lead = lead
         self.items = items
