@@ -31,6 +31,7 @@ IDLE, IDLE2, STEP, STEP2, JUMP, EAT, EAT2, SLEEP, ATTACK, HURT, HUNGRY, HUNGRY2,
 FAMILIES = {
     'machine': ('#c9ced6', '#ffd23f'), 'volcano': ('#ee7f3a', '#ffd256'), 'cat': ('#c8b4ff', '#ff9ecb'), 'forest': ('#a5cc4e', '#a8643a'),
     'bird': ('#9edcff', '#fff27a'), 'water': ('#4ac8f0', '#e8ffff'), 'monster': ('#9a5ac8', '#7cff7a'),
+    'snow': ('#e4f2fa', '#5c94c8'), 'desert': ('#ecc878', '#3fb0a4'),  # 箱庭の お店で コインと こうかん
 }
 
 
@@ -347,7 +348,104 @@ def monster():
     return im
 
 
-HOMES = {'forest': forest, 'volcano': volcano, 'cat': cat, 'machine': machine, 'bird': bird, 'water': water, 'monster': monster}
+def pine(d, x, y, s, leaf='#3f7a6a', cap='#ffffff'):
+    """雪を のせた もみの木"""
+    d.rectangle((x - 2 * s, y - 8 * s, x + 2 * s, y), fill='#6a4a3c')
+    for k, (up, w) in enumerate(((6, 14), (18, 11), (29, 8))):
+        d.polygon([(x - w * s, y - up * s), (x, y - (up + 18) * s), (x + w * s, y - up * s)], fill=leaf)
+        d.polygon([(x - w * .5 * s, y - (up + 9) * s), (x, y - (up + 18) * s), (x + w * .5 * s, y - (up + 9) * s), (x + 1 * s, y - (up + 7) * s)], fill=cap)
+
+
+def snow():
+    im = sky(['#6a9cd0', '#98c4e4', '#c8e2f0', '#f4e8e4'])
+    ridge(im, 78, 18, '#8cb0d0', 4, '#ffffff', 2); ridge(im, 104, 9, '#b4d0e4', 9, '#ffffff')
+    d = ImageDraw.Draw(im)
+    for x, s in ((26, 1.4), (62, 1.0), (196, .9), (322, 1.5)): pine(d, x, 132, s)
+    # かまくらと 雪だるま
+    d.chord((220, 86, 300, 178), 180, 360, fill='#eef8ff'); d.arc((220, 86, 300, 178), 180, 360, fill='#8cb4d4', width=2)
+    for y, xs in ((102, (240, 258, 274)), (113, (230, 284)), (123, (226, 288))):
+        for x in xs: d.line((x, y, x + 9, y), fill='#a8cce4')
+    d.chord((245, 104, 275, 160), 180, 360, fill='#4a5a80'); d.rectangle((257, 121, 263, 131), fill='#ffc860'); d.rectangle((259, 118, 261, 121), fill='#ff8a4a')
+    d.ellipse((122, 108, 146, 132), fill='#ffffff', outline='#8cb4d4'); d.ellipse((126, 92, 142, 110), fill='#ffffff', outline='#8cb4d4'); d.rectangle((126, 107, 142, 110), fill='#d9533f'); d.point([(131, 99), (137, 99)], fill='#30405c'); d.rectangle((134, 102, 139, 103), fill='#ee7f3a')
+    ridge(im, 131, 2, '#e8f4fc', 5, '#ffffff')
+    dots(im, '#b4d4ea', 80, 6, 138, 178, PEBBLE); dots(im, '#ffffff', 60, 7, 4, 130, ((0, 0), (1, 0), (0, 1), (1, 1)))
+    return im
+
+
+def desert():
+    im = sky(['#4ca4c8', '#8cccd0', '#f0dca8', '#f8c088'])
+    d = ImageDraw.Draw(im)
+    d.ellipse((60, 22, 92, 54), fill='#fff4d0')
+    for x, y, w, h, c in ((150, 62, 60, 60, '#d89a74'), (196, 76, 40, 46, '#c88464'), (22, 74, 46, 48, '#d89a74')):  # テーブルの 岩
+        d.polygon([(x, y + h), (x + 5, y), (x + w - 5, y), (x + w, y + h)], fill=c)
+        for k in (.25, .55): d.line((x + 4, y + h * k, x + w - 4, y + h * k), fill='#b87058', width=3)
+    ridge(im, 108, 9, '#e8b878', 3, '#f8d8a0')
+    d = ImageDraw.Draw(im)
+    # 水べと やしの木・テント
+    for x, h in ((42, 56), (66, 40)):
+        d.line([(x, 134), (x + 3, 134 - h * .5), (x + 9, 134 - h)], fill='#8a5a3c', width=5)
+        for a, b in ((-17, 6), (-13, -6), (0, -11), (13, -6), (17, 6)): d.line([(x + 9, 134 - h), (x + 9 + a * .6, 130 - h + b * .8), (x + 9 + a, 138 - h + b)], fill='#3f8a5c', width=5)
+    d.polygon([(232, 134), (242, 104), (268, 86), (294, 104), (304, 134)], fill='#d9674a')
+    for a, b in ((242, 250), (262, 274), (286, 294)): d.polygon([(268, 86), (a, 108), (a - 4, 134), (b + (4 if b > 268 else -2), 134), (b, 108)], fill='#f4e4c0')
+    d.polygon([(260, 134), (268, 106), (276, 134)], fill='#4a3040'); d.line((268, 78, 268, 87), fill='#5a3a30', width=2); d.polygon([(269, 78), (280, 81), (269, 84)], fill='#3fb0a4')
+    ridge(im, 131, 2, '#ecc880', 5, '#fce4b0')
+    d = ImageDraw.Draw(im)
+    d.ellipse((92, 136, 176, 152), fill='#48a8b8'); d.ellipse((96, 137, 172, 148), fill='#7cd0d0')
+    dots(im, '#cc9c5c', 70, 6, 154, 178, ((0, 0), (1, 0), (2, 0), (3, -1))); dots(im, '#fff0c4', 40, 7, 154, 178, PEBBLE)
+    return im
+
+
+def hoshioka():
+    """星ふる おか：天文台と 天の川"""
+    im = sky(['#1c2450', '#2e3a74', '#54569a', '#9a7cb0'])
+    rng = random.Random(8)
+    px = im.load()
+    for _ in range(900):  # 天の川
+        t = rng.random(); x, y = int(t * W), int(96 - t * 84 + rng.gauss(0, 9))
+        if 0 <= y < 110: px[x, y] = rgb(rng.choice(['#8c8cd0', '#b4a8e0', '#e8dcff']))
+    dots(im, '#ffffff', 60, 3, 4, 104); dots(im, '#fff2b8', 14, 4, 6, 96, ((0, -1), (-1, 0), (0, 0), (1, 0), (0, 1)))
+    d = ImageDraw.Draw(im)
+    for x, y in ((92, 22), (206, 48)):  # ながれ星
+        d.line((x, y, x + 24, y - 9), fill='#c8c4f8'); d.rectangle((x - 1, y - 1, x + 2, y + 2), fill='#fff8d8')
+    ridge(im, 106, 10, '#3c4478', 6, '#5860a0'); ridge(im, 122, 5, '#35507a', 9, '#4c749c')
+    d = ImageDraw.Draw(im)
+    d.rectangle((254, 92, 304, 134), fill='#c8c4dc'); d.rectangle((254, 92, 304, 97), fill='#8c88b4'); d.pieslice((252, 64, 306, 120), 180, 360, fill='#6c78b8')
+    d.polygon([(272, 68), (262, 50), (268, 46), (283, 66)], fill='#e8b04c'); d.rectangle((272, 112, 286, 134), fill='#4a4470')
+    for x in (260, 292): d.rectangle((x, 104, x + 6, 112), fill='#ffdc88')
+    tree(d, 32, 133, 1.4, '#2c4468', '#3f6480', '#5c8c98', '#3c304c'); tree(d, 72, 133, .8, '#2c4468', '#3f6480', '#5c8c98', '#3c304c')
+    ridge(im, 131, 1.5, '#44708c', 5, '#6ca0a8')
+    dots(im, '#2f5474', 110, 6, 138, 178, GRASS); dots(im, '#8cc0b8', 40, 7, 138, 178, GRASS); dots(im, '#fff2a8', 14, 9, 140, 176, ((0, 0), (1, 0)))
+    return im
+
+
+def ameyado():
+    """あめの まちかど：雨やどりの 店さきと 水たまり"""
+    im = sky(['#5c7084', '#74889a', '#90a4ac', '#acbcb8'])
+    d = ImageDraw.Draw(im)
+    for x, w, h, c in ((-6, 48, 66, '#66788c'), (52, 40, 48, '#728698'), (100, 46, 74, '#5e7086'), (296, 50, 60, '#66788c')):
+        d.rectangle((x, 132 - h, x + w, 134), fill=c); d.polygon([(x - 3, 133 - h), (x + w / 2, 118 - h), (x + w + 3, 133 - h)], fill='#4a586c')
+        for k in range(x + 8, x + w - 8, 14): d.rectangle((k, 144 - h, k + 6, 152 - h), fill='#ffdc88')
+    # 店：ひさしと あかり
+    d.rectangle((196, 62, 290, 134), fill='#a8705c'); d.rectangle((190, 58, 296, 65), fill='#6a4450')
+    d.rectangle((204, 98, 246, 126), fill='#ffe0a0'); d.rectangle((224, 98, 226, 126), fill='#6a4450'); d.rectangle((256, 96, 280, 134), fill='#5a3c48'); d.rectangle((260, 100, 276, 116), fill='#ffe0a0')
+    for k in range(8): d.polygon([(192 + k * 13, 78), (205 + k * 13, 78), (204 + k * 13.4, 92), (190 + k * 13.4, 92)], fill=('#d9533f', '#f4ead4')[k % 2])
+    d.rectangle((166, 64, 169, 134), fill='#3c4658'); d.rectangle((160, 52, 175, 66), fill='#ffe69a'); d.polygon([(157, 53), (167, 44), (178, 53)], fill='#3c4658')
+    d.pieslice((24, 96, 74, 146), 180, 360, fill='#e0a03c'); d.line((49, 120, 49, 134), fill='#5a3c30', width=2)  # わすれた かさ
+    d.rectangle((0, 132, W, H), fill='#76848c'); d.rectangle((0, 132, W, 135), fill='#a4b0b0')
+    for r, y in enumerate(range(144, H, 11)):
+        d.line((0, y, W, y), fill='#64727c')
+        for x in range(r % 2 * 14, W, 28): d.line((x, y, x, y + 11), fill='#64727c')
+    for x, y, r in ((70, 160, 30), (226, 152, 24), (300, 170, 20)): d.ellipse((x - r, y - r * .24, x + r, y + r * .24), fill='#a8c8d4'); d.arc((x - r * .5, y - r * .14, x + r * .3, y + r * .12), 0, 360, fill='#e4f4f8')
+    rng = random.Random(4)
+    for _ in range(110):
+        x, y = rng.randrange(W), rng.randrange(0, 150); d.line((x, y, x - 2, y + 7), fill='#c4d8e0')
+    return im
+
+
+# 系統の すみか + 景色だけの すみか（`STAGES`・箱庭の お店で コインと こうかん）
+HOMES = {'forest': forest, 'volcano': volcano, 'cat': cat, 'machine': machine, 'bird': bird, 'water': water, 'monster': monster,
+         'snow': snow, 'desert': desert, 'hoshioka': hoshioka, 'ameyado': ameyado}
+STAGES = ('hoshioka', 'ameyado')
 
 
 def save(name, data):
@@ -369,6 +467,11 @@ def export(family):
     f = seed_frames(family)
     save(f'seed_{family}.png', png(sheet(f), 32))
     font(f'PulsarSeed{family.capitalize()}', seed_loop(f))
+    export_home(family)
+
+
+def export_home(family):
+    """すみかの 絵だけ"""
     save(f'home_{family}.png', png(pale(HOMES[family]()).convert('RGB'), 64))
     for shape in SIZES:
         save(f'cut_{family}_{shape}.png', png(cutout(family, shape), 48))
@@ -380,11 +483,14 @@ def main():
         os.makedirs(d, exist_ok=True)
     for family in FAMILIES:
         export(family)
+    for name in STAGES:
+        export_home(name)
     if len(sys.argv) > 1:  # 見本：すみかの 上に ペットと たね
-        big = Image.new('RGB', (W * 2 + 8, (H + 8) * 4))
-        for k, family in enumerate(PETS):
+        big = Image.new('RGB', (W * 2 + 8, (H + 8) * 6))
+        for k, family in enumerate(HOMES):
+            pet = PETS.get(family) and family or 'forest'
             im = pale(HOMES[family]())
-            im.alpha_composite(walk_loop(pet_frames(family, k % 6))[2], (90, 92)); im.alpha_composite(seed_frames(family)[1], (250, 92))
+            im.alpha_composite(walk_loop(pet_frames(pet, k % 6))[2], (90, 92)); im.alpha_composite(seed_frames(pet)[1], (250, 92))
             big.paste(im.convert('RGB'), (k % 2 * (W + 8), k // 2 * (H + 8)))
         big.save(sys.argv[1])
 

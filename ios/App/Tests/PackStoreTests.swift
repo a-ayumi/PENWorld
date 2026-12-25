@@ -113,7 +113,7 @@ struct PackStoreTests {
         await store.loadProducts()
         // パックごとに 1 枚（ぜんぶ つなぐと 長すぎて 絵に できない）
         for pack in store.catalog {
-            let view = PackShopView(store: store, hasPet: true, tryOn: { _ in }, wear: { _ in }).section(pack)
+            let view = PackShopView(store: store, hasPet: true, tryOn: { _ in }, wear: { _ in }, openAlbum: {}).section(pack)
                 .padding(16).frame(width: 393).background(PackShopView.ground)
             let renderer = ImageRenderer(content: view)
             renderer.scale = 2
@@ -124,5 +124,21 @@ struct PackStoreTests {
             }
         }
         session.clearTransactions()
+    }
+
+    @Test("なかまと すみかの 絵")
+    func album() throws {
+        var pet = VPet.sample
+        pet.addGoods(["snow", "hoshioka"])
+        pet.chooseHome(VPetHome(rawValue: "hoshioka"))
+        pet.chooseNext(.snow)
+        let view = WidgetAlbumView(pet: pet, chooseNext: { _ in }, chooseHome: { _ in }, openShop: {}).content
+            .padding(16).frame(width: 393).background(PackShopView.ground)
+        #expect(VPetFamily.known.allSatisfy { AlbumArt.trio($0) != nil })
+        let data = try #require(ImageRenderer(content: view).uiImage?.pngData())
+        #expect(data.count > 20000)
+        if let folder = ProcessInfo.processInfo.environment["GALLERY_DIR"] {
+            try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent("37-album.png"))
+        }
     }
 }

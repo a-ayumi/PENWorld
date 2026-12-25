@@ -23,6 +23,7 @@ VITE_NO_SW=1 npx vite build --outDir /tmp/pulsar-dist
 | `packs.js` + `packs2.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/packs.js tools/test/packs2.js` | せかいパックの 着せかえ：えらぶ・もどす・持って いない 時・読みなおし（`PACKS_DIR` なしの ビルドでは「何も 変わらない」事を 見る） |
 | `packs_fit.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/packs_fit.js` | お店の「ためす」：3 分で もどる・セーブに 入らない・つよさは 同じ・買うと そのまま 着る（パック 入りの ビルドで） |
 | `packs_bridge.cjs` | `node tools/test/packs_bridge.cjs /tmp/pulsar-dist [out.png]` | アプリと せかいパックの やりとり：へんな 値・お店の ボタン・着せかえ・パックの 子の ひっこし・返金 |
+| `goods.cjs` | `node tools/test/goods.cjs /tmp/pulsar-dist [out.png]` | コインで ふやす ウィジェットの たね・すみか：店に ならぶ → 買う → アプリへ とどく → 読みなおし → ひっこし（アプリの 役は にせもの） |
 | `look.js` + `look2.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/look.js tools/test/look2.js` | 町の すがた：分かれる・だんかい・入れかわり・読みなおし・こわれた セーブ |
 | `alleys_heal.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/alleys_heal.js` | 城壁が くずれた 時に 道を きめて、なおった 時に とじこめないか（`res` が ぜんぶ 0） |
 | `capture.cjs` | `node tools/test/capture.cjs /tmp/pulsar-dist ./out 名前 "?look=ps1" 1 0 20 sun` | 乱数を固定した同じ村を作り、液晶の絵（960×960）を PNG に。引数は ズーム・夜(0/1)・早送り秒・天気・ステージ番号・撮る直前に走らせる JS（`P` と `w` が使える。えんしゅつを 起こして撮る時に）|

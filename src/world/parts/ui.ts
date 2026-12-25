@@ -11,7 +11,8 @@ import { HALF, type Stage } from '../stages'
 import { STRUCTS, STRUCT_H, type StructKind } from '../structures'
 import { ITEM_INFO, ITEM_SPEC, type ItemKind } from '../items'
 import { CHEST_BACK, DINER_MAX, MAX_ROOMS, roomNeed } from './village'
-import { SHOP, shownCat, drawShop as drawShopWindow, type ShopCheck, type ShopItem } from '../shop'
+import { goodsOf } from '../goods'
+import { SHOP, setShopWidget, shownCat, drawShop as drawShopWindow, type ShopCheck, type ShopItem } from '../shop'
 import type { World } from '../World'
 import { SKILLS, HEAL_SKILLS, PET_PLANS, PLAN_NAME, PLAN_DESC, ROLE_DESC, Creature, Res, House, Struct, Food, ROLE_NAME, ROLE_COLOR, LIFESPAN, Item, Egg, Pick, STATE_NAME, STRUCT_DESC, ICONS, ICON_COLORS, ICON_BMP, FOODS, CARE_NAME, SeasonShop, FONT, HOUSE_STEPS, MAX_STRUCTS, MAX_ORDERS, FORT_RANGE, houseMaxHp, WEATHER_NAME, MAX_FRIENDS } from '../World'
 
@@ -481,6 +482,7 @@ export function shopCheck(this: World, s: ShopItem): ShopCheck {
     if (this.coins < s.price) return no('coin', `コインが たりない（あと ${s.price - this.coins}）`)
     return { ok: true, tone: 'ok', why: '' }
   }
+  if (s.good && this.goods.includes(s.good)) return no('done', 'もう もっている（右上の メニューの「なかまと すみか」で えらべる）')
   if (s.plan === 'castle' && this.stage.start) return no('done', 'しろは まちの まんなかに ある（みんなで そだてている）')
   if (s.plan) {
     const here = this.structs.filter((b) => b.stage === this.stageIndex)
@@ -508,6 +510,15 @@ export function pay(this: World, s: ShopItem) {
   this.onSfx('buy')
 }
 
+/** アプリから：ウィジェットの 品を ならべて、アプリが もって いる ぶんを 足す */
+export function openGoods(this: World, raw: unknown) {
+  setShopWidget()
+  const next = goodsOf([...this.goods, ...goodsOf(raw)])
+  if (next.length === this.goods.length) return
+  this.goods = next
+  this.save()
+}
+
 export function buyItem(this: World, s: ShopItem) {
   const ck = this.shopCheck(s)
   if (!ck.ok) {
@@ -527,6 +538,16 @@ export function buyItem(this: World, s: ShopItem) {
     this.mark(b.x, b.z, 4)
     this.say(`だいこうじ「${STRUCTS[b.kind].name}」が はじまった！ みんなで すこしずつ つくる`)
     this.shopOpen = false
+    return
+  }
+  if (s.good) {
+    // ウィジェットの たね・すみか：すぐ セーブして アプリへ（アプリが おちても、つぎに 読んだ 時に もういちど とどく）
+    this.pay(s)
+    this.goods = goodsOf([...this.goods, s.good])
+    this.save()
+    this.onGoods?.()
+    this.shopTalk = { text: 'まいど！ ウィジェットに\nとどけて おいたぞ', t: this.time }
+    this.say(`${s.name}が ウィジェットに とどいた！`)
     return
   }
   this.shopTalk = { text: s.plan || s.item ? 'まいど！ むらの みんなに\nつたえておくぞ' : 'まいど！ ありがとさん', t: this.time }

@@ -54,7 +54,7 @@ struct VPetGalleryTests {
     }
 
     private static func pets(_ now: Date) -> [Sample] {
-        life(now) + pages(now) + packs(now)
+        life(now) + pages(now) + packs(now) + goods(now)
     }
 
     private static func life(_ now: Date) -> [Sample] {
@@ -103,6 +103,21 @@ struct VPetGalleryTests {
                     skin: .steelBlue
                 ),
             ]
+        }
+    }
+
+    /// コインで ふやした 子と、えらんだ すみか
+    private static func goods(_ now: Date) -> [Sample] {
+        [
+            ("33-snow", "okojon", "snow"), ("34-desert", "oarakuda", "desert"),
+            ("35-stars", "fuburin", "hoshioka"), ("36-rain", "suzuko", "ameyado"),
+        ]
+        .map { name, form, home in
+            Sample(
+                name: name,
+                pet: make(form, now) { $0.addGoods(VPetGoods.all); $0.chooseHome(VPetHome(rawValue: home)) },
+                skin: .clearIce
+            )
         }
     }
 
@@ -207,18 +222,21 @@ struct VPetGalleryTests {
 
     @Test("ぜんぶの すがたと たねに、絵・すみか・動く フォントが ある")
     func artIsComplete() throws {
-        let families = VPetFamily.allCases + VPetFamily.packed
+        let families = VPetFamily.known
         #expect(Self.fonts.count == VPetForm.known.count * 2 + families.count)
         for form in VPetForm.known {
             #expect(PetArt.frame(form.image, .worry) != nil, "\(form.rawValue)")
             #expect(VPetTicker.exists(form.walkFont) && VPetTicker.exists(form.careFont), "\(form.rawValue)")
         }
         for family in families {
-            #expect(PetArt.frame(family.seedImage, .idle) != nil && PetArt.image(family.homeImage) != nil, "\(family)")
+            #expect(PetArt.frame(family.seedImage, .idle) != nil, "\(family)")
             #expect(VPetTicker.exists(family.seedFont), "\(family)")
+        }
+        for home in VPetHome.known {
+            #expect(PetArt.image(home.image) != nil && !home.title.isEmpty, "\(home)")
             for wide in [true, false] {
-                #expect(PetArt.image(family.cutImage(wide: wide, night: false)) != nil, "\(family)")
-                #expect(PetArt.image(family.cutImage(wide: wide, night: true)) != nil, "\(family)")
+                #expect(PetArt.image(home.cutImage(wide: wide, night: false)) != nil, "\(home)")
+                #expect(PetArt.image(home.cutImage(wide: wide, night: true)) != nil, "\(home)")
             }
         }
         let digits = VStack(alignment: .leading, spacing: 4) {

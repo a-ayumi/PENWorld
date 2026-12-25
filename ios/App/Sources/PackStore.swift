@@ -36,7 +36,7 @@ final class PackStore {
         products[pack.product]?.displayPrice
     }
 
-    /// まとめ買い。1 つでも もって いる 人には 出さない（同じ 物に 2 回 はらわせない）
+    /// まとめ買い。中の パックを 1 つでも もって いる 人には 出さない（同じ 物に 2 回 はらわせない）
     struct Bundle: Equatable {
         let product: String
         let packs: [VPetPack]
@@ -46,8 +46,9 @@ final class PackStore {
     }
 
     var bundle: Bundle? {
-        guard owned == [], let id = catalog.compactMap(\.set).first, let product = products[id] else { return nil }
+        guard owned != nil, let id = catalog.compactMap(\.set).first, let product = products[id] else { return nil }
         let packs = catalog.filter { $0.set == id }
+        guard !packs.contains(where: { has($0) }) else { return nil }
         let singles = packs.compactMap { products[$0.product]?.price }
         let gap = singles.reduce(Decimal(0), +) - product.price
         return Bundle(

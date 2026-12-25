@@ -24,6 +24,7 @@ import type { EraPath } from './eras'
 import { BABY, type Family } from './families'
 import { type StructKind } from './structures'
 import { type ItemKind } from './items'
+import type { Good } from './goods'
 import { SHOP, setShopLand, type ShopItem } from './shop'
 import { BadgeBook, SEASON_INFO, seasonNow, type Season, type Stats } from '../missions'
 import * as Cr from './parts/creatures'
@@ -788,6 +789,7 @@ export class World {
   shopCheck = Ui.shopCheck
   pay = Ui.pay
   buyItem = Ui.buyItem
+  openGoods = Ui.openGoods
   run = Ui.run
   delta = Ui.delta
   say = Ui.say
@@ -1487,6 +1489,9 @@ export class World {
   savedRooms: Record<number, number> = {}
   /** せかいパック（packs.ts）：もって いる 番号（アプリが 知らせる・セーブしない）・えらんだ 着せかえ・いま あてて いる てきの 絵 */
   ownPacks: string[] = []
+  /** コインで ふやした ウィジェットの たねと すみか（`goods.ts`・セーブする）。買うと `onGoods` で アプリへ */
+  goods: Good[] = []
+  onGoods: (() => void) | null = null
   /** おためし中の パックと のこり 秒（セーブしない） */
   fit: { id: string; t: number } | null = null
   /** 着せかえた すぐ あと：建物を 早めに 建てかえる 秒 */

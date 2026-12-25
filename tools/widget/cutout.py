@@ -230,7 +230,86 @@ def monster(s):
     s.land('#7a6a94', '#463a60', '#4e4468')
 
 
-SCENES = {f.__name__: f for f in (forest, volcano, cat, machine, bird, water, monster)}
+def snow(s):
+    s.hills([(.18, 58, 46), (.6, 84, 56), (1.0, 52, 42)], '#7ca4cc', '#486c94', cap=('#ffffff', 40), sharp=True)
+    y = s.ground + 5
+
+    def pine(t, k):
+        x = s.x(t)
+        s.layer(lambda d: d.rectangle((x - 2 * k, y - 9 * k, x + 2 * k, y), fill='#6a4a3c'))
+        for up, w in ((6, 14), (18, 11), (29, 8)):
+            s.layer(lambda d: d.polygon([(x - w * k, y - up * k), (x, y - (up + 18) * k), (x + w * k, y - up * k)], fill='#4c8c7c'))
+            ImageDraw.Draw(s.im).polygon([(x - w * .4 * k, y - (up + 10) * k), (x, y - (up + 16.5) * k), (x + w * .4 * k, y - (up + 10) * k)], fill='#ffffff')
+    pine(.02, 1.4); pine(.2, 1.0)
+    x = s.x(.82)
+    s.layer(lambda d: d.chord((x - 31, y - 38, x + 31, y + 38), 180, 360, fill='#f4faff'), '#486c94')
+    s.layer(lambda d: d.chord((x - 11, y - 20, x + 11, y + 20), 180, 360, fill='#4a5a80'))
+    s.lit((x - 3, y - 9, x + 3, y - 2), '#ffc860')
+    pine(1.1, 1.2)
+    if s.wide: pine(1.36, 1.5)
+    s.land('#eef8ff', '#6c8cb0', '#a8cce4')
+
+
+def desert(s):
+    y = s.ground + 5
+    for t, w, h, c in ((.34, 54, 62, '#d89a74'), (.62, 40, 46, '#c88464')) + (((1.32, 46, 54, '#d89a74'),) if s.wide else ()):
+        x = s.x(t)
+        s.layer(lambda d: d.polygon([(x - w / 2, y), (x - w / 2 + 5, y - h), (x + w / 2 - 5, y - h), (x + w / 2, y)], fill=c), '#6a3c38')
+        for k in (.3, .55): ImageDraw.Draw(s.im).line((x - w / 2 + 5, y - h * k, x + w / 2 - 5, y - h * k), fill='#b06a50', width=3)
+    s.hills([(.0, 22, 40), (.5, 16, 50), (1.0, 20, 44)], '#f0c884', '#a8743c')
+
+    def palm(t, h):
+        x = s.x(t)
+        s.layer(lambda d: d.line([(x, y), (x + 3, y - h * .5), (x + 9, y - h)], fill='#8a5a3c', width=6))
+        s.layer(lambda d: [d.line([(x + 9, y - h), (x + 9 + a * .6, y - h - 4 + b * .8), (x + 9 + a, y - h + 4 + b)], fill='#4c9c68', width=6) for a, b in ((-18, 6), (-14, -6), (0, -12), (14, -6), (18, 6))])
+    palm(.02, 60); palm(.17, 40)
+    if s.wide: palm(1.12, 52)
+    x = s.x(.86)
+    s.layer(lambda d: d.polygon([(x - 28, y), (x - 21, y - 24), (x, y - 40), (x + 21, y - 24), (x + 28, y)], fill='#d9674a'))
+    d = ImageDraw.Draw(s.im)
+    for m in (-1, 1): d.polygon([(x, y - 38), (x + 10 * m, y - 24), (x + 12 * m, y), (x + 20 * m, y), (x + 16 * m, y - 25)], fill='#f4e4c0')
+    d.polygon([(x - 7, y), (x, y - 22), (x + 7, y)], fill='#4a3040'); s.lit((x - 1, y - 9, x + 1, y - 4), '#ffc860')
+    s.land('#f0cc88', '#a8683c', '#c89858')
+
+
+def hoshioka(s):
+    s.hills([(.2, 46, 56), (.62, 60, 60), (1.0, 40, 50)], '#6470b0', '#343c74')
+    s.tree(.03, 1.3, '#4c7c94', '#7cb0b0', '#4c3c5c'); s.tree(.22, .8, '#4c7c94', '#7cb0b0', '#4c3c5c')
+    x, y = s.x(.78), s.ground + 5
+    s.layer(lambda d: d.polygon([(x - 6, y - 56), (x - 18, y - 78), (x - 11, y - 82), (x + 5, y - 58)], fill='#e8b04c'))
+    s.layer(lambda d: d.pieslice((x - 28, y - 66, x + 28, y - 10), 180, 360, fill='#7c8cd0'))
+    s.layer(lambda d: d.rectangle((x - 25, y - 38, x + 25, y), fill='#dcd8ec'))
+    ImageDraw.Draw(s.im).rectangle((x - 6, y - 19, x + 6, y), fill='#4a4470')
+    for a in (-19, 12): s.lit((x + a, y - 28, x + a + 7, y - 20))
+    for t, up, k in ((.4, 86, 5), (.08, 74, 3.4)) + (((1.2, 80, 5),) if s.wide else ()):  # うかぶ 星
+        q, v = s.x(t), s.ground - up
+        star = [(q + math.sin(i * math.pi / 5) * k * (1 if i % 2 == 0 else .45) * 1.6, v - math.cos(i * math.pi / 5) * k * (1 if i % 2 == 0 else .45) * 1.6) for i in range(10)]
+        s.layer(lambda d: d.polygon(star, fill='#ffe07a')); s.lit((q - 1, v - 1, q + 1, v + 1), '#fff8d8')
+    if s.wide: s.tree(1.3, 1.2, '#4c7c94', '#7cb0b0', '#4c3c5c')
+    s.land('#5c94a0', '#4c4878', '#8cc8b8')
+
+
+def ameyado(s):
+    y = s.ground + 5
+    for t, w, h, c in ((.02, 32, 50, '#7488a0'), (.26, 30, 66, '#66788e'), (.46, 26, 40, '#7488a0')) + (((1.36, 34, 56, '#7488a0'),) if s.wide else ()):
+        s.house(t, c, '#4a586c', w=w, h=h, up=14, door=False)
+    x = s.x(.84)
+    s.layer(lambda d: d.rectangle((x - 30, y - 58, x + 30, y), fill='#b87c64'))
+    s.layer(lambda d: d.rectangle((x - 34, y - 62, x + 34, y - 56), fill='#6a4450'))
+    s.lit((x - 24, y - 28, x + 2, y - 9), '#ffe0a0'); s.lit((x + 11, y - 26, x + 21, y - 15), '#ffe0a0')
+    d = ImageDraw.Draw(s.im)
+    d.rectangle((x - 12, y - 28, x - 11, y - 9), fill='#6a4450'); d.rectangle((x + 9, y - 14, x + 23, y), fill='#5a3c48')
+    s.layer(lambda d: d.polygon([(x - 31, y - 46), (x + 31, y - 46), (x + 36, y - 33), (x - 36, y - 33)], fill='#f4ead4'))
+    for k in range(4): ImageDraw.Draw(s.im).polygon([(x - 31 + k * 16, y - 46), (x - 23 + k * 16, y - 46), (x - 27 + k * 18, y - 33), (x - 36 + k * 18, y - 33)], fill='#d9533f')
+    q = s.x(.6)
+    s.layer(lambda d: d.rectangle((q - 1, y - 52, q + 2, y), fill='#3c4658')); s.layer(lambda d: d.polygon([(q - 9, y - 63), (q, y - 71), (q + 10, y - 63)], fill='#3c4658')); s.layer(lambda d: d.rectangle((q - 6, y - 63, q + 7, y - 51), fill='#ffe69a')); s.lit((q - 6, y - 63, q + 7, y - 51), '#ffe69a')
+    u = s.x(.14)  # わすれた かさ
+    s.layer(lambda d: d.line((u, y - 26, u, y), fill='#5a3c30', width=3))
+    s.layer(lambda d: d.polygon([(u - 21, y - 22), (u - 15, y - 34), (u, y - 41), (u + 15, y - 34), (u + 21, y - 22), (u + 14, y - 25), (u + 7, y - 21), (u, y - 25), (u - 7, y - 21), (u - 14, y - 25)], fill='#f0b048'))
+    s.land('#8c9ca4', '#56626c', '#b8d4dc')
+
+
+SCENES = {f.__name__: f for f in (forest, volcano, cat, machine, bird, water, monster, snow, desert, hoshioka, ameyado)}
 
 
 def pale(im, amount=0.42, tint=(246, 246, 240)):
@@ -259,10 +338,9 @@ def cutout(family, shape, night=False):
 
 if __name__ == '__main__':
     import sys
-    sheet = Image.new('RGB', (7 * 188, 188 * 2 + 4 * 0 + 170 * 2), (150, 176, 206))
+    sheet = Image.new('RGB', (max(7, len(SCENES)) * 188, 188 * 2 + 170 * 2), (150, 176, 206))
     for i, name in enumerate(SCENES):
         for r, night in enumerate((False, True)):
             im = cutout(name, 'square', night); sheet.paste(im, (i * 188, r * 188), im)
-        if i < 6:
-            im = cutout(name, 'wide', i > 2).convert('RGBA'); sheet.paste(im, (i % 3 * 350, 376 + i // 3 * 165), im)
+        im = cutout(name, 'wide', i % 2 > 0).convert('RGBA'); sheet.paste(im, (i % 6 * 345, 376 + i // 6 * 165), im)
     sheet.save(sys.argv[1])

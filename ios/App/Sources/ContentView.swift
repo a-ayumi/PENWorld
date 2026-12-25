@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var isAskingMove = false
     @State private var packs = PackStore()
     @State private var isShopOpen = false
+    @State private var isAlbumOpen = false
 
     private let store = VPetStore()
 
@@ -49,6 +50,10 @@ struct ContentView: View {
                             menuDrawerButton(title: "箱庭へ ひっこし", accent: pet.moveBlock == nil, id: "ios.moveButton") {
                                 refreshPet()
                                 if let block = pet.moveBlock { showToast(block) } else { isAskingMove = true }
+                            }
+                            menuDrawerButton(title: "なかまと すみか", accent: false, id: "ios.albumButton") {
+                                refreshPet()
+                                isAlbumOpen = true
                             }
                             if !packs.catalog.isEmpty {
                                 menuDrawerButton(title: "せかいパック", accent: false, id: "ios.shopButton") {
@@ -104,12 +109,29 @@ struct ContentView: View {
                 store: packs,
                 hasPet: pet.phase == .alive,
                 tryOn: { bridge.sendPacks(tryOn: $0.id) },
-                wear: { bridge.sendPacks(wear: $0.id) }
+                wear: { bridge.sendPacks(wear: $0.id) },
+                openAlbum: { swapSheet { isAlbumOpen = true } }
+            )
+        }
+        .sheet(isPresented: $isAlbumOpen) {
+            WidgetAlbumView(
+                pet: pet,
+                chooseNext: { family in changePet { $0.chooseNext(family) } },
+                chooseHome: { home in changePet { $0.chooseHome(home) } },
+                openShop: {
+                    isAlbumOpen = false
+                    swapSheet { isShopOpen = true }
+                }
             )
         }
         .onChange(of: packs.owned) { sharePacks() }
         .task {
             bridge.openShop = { isShopOpen = true }
+            bridge.goodsArrived = {
+                refreshPet()
+                WidgetCenter.shared.reloadAllTimelines()
+                showToast("ウィジェットに とどきました")
+            }
             await packs.start()
         }
         .onChange(of: scenePhase) { _, newPhase in
@@ -141,6 +163,14 @@ struct ContentView: View {
         guard let owned = packs.owned else { return }
         if store.load().packs != owned { changePet { $0.setPacks(owned) } }
         bridge.sendPacks()
+    }
+
+    /// 前の シートが とじきってから つぎを ひらく
+    private func swapSheet(_ open: @escaping () -> Void) {
+        Task {
+            try? await Task.sleep(for: .seconds(0.6))
+            open()
+        }
     }
 
     private func requestNotificationPermission() {

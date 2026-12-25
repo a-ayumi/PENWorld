@@ -36,8 +36,11 @@
 		<string>PulsarCareDenkyu.ttf</string>
 		<string>PulsarCareDokango.ttf</string>
 		<string>PulsarCareDorokabe.ttf</string>
+		<string>PulsarCareFenemo.ttf</string>
+		<string>PulsarCareFuburin.ttf</string>
 		<string>PulsarCareFuguru.ttf</string>
 		<string>PulsarCareFukuroo.ttf</string>
+		<string>PulsarCareGoroshiro.ttf</string>
 		<string>PulsarCareHanmaro.ttf</string>
 		<string>PulsarCareHappara.ttf</string>
 		<string>PulsarCareHasamiza.ttf</string>
@@ -46,6 +49,7 @@
 		<string>PulsarCareHinokoro.ttf</string>
 		<string>PulsarCareHinomijika.ttf</string>
 		<string>PulsarCareIwayoro.ttf</string>
+		<string>PulsarCareKamakuro.ttf</string>
 		<string>PulsarCareKasabon.ttf</string>
 		<string>PulsarCareKawaraneko.ttf</string>
 		<string>PulsarCareKedama.ttf</string>
@@ -57,25 +61,35 @@
 		<string>PulsarCareMoguma.ttf</string>
 		<string>PulsarCareMorinushi.ttf</string>
 		<string>PulsarCareNejikko.ttf</string>
+		<string>PulsarCareOarakuda.ttf</string>
+		<string>PulsarCareOkojon.ttf</string>
 		<string>PulsarCareOnagahime.ttf</string>
 		<string>PulsarCareOnigoro.ttf</string>
 		<string>PulsarCareOrugon.ttf</string>
 		<string>PulsarCarePowan.ttf</string>
+		<string>PulsarCareRanpurin.ttf</string>
+		<string>PulsarCareSasogon.ttf</string>
 		<string>PulsarCareSoraootori.ttf</string>
 		<string>PulsarCareSuzuko.ttf</string>
 		<string>PulsarCareToudaikujira.ttf</string>
 		<string>PulsarCareTourojishi.ttf</string>
+		<string>PulsarCareTsubokko.ttf</string>
+		<string>PulsarCareTsubomajiro.ttf</string>
 		<string>PulsarCareTsukikurage.ttf</string>
 		<string>PulsarCareTsumemaru.ttf</string>
 		<string>PulsarCareYakou.ttf</string>
 		<string>PulsarCareYanegami.ttf</string>
 		<string>PulsarCareYomineko.ttf</string>
 		<string>PulsarCareYougan.ttf</string>
+		<string>PulsarCareYukimanmo.ttf</string>
+		<string>PulsarCareYukiporo.ttf</string>
 		<string>PulsarSeedBird.ttf</string>
 		<string>PulsarSeedCat.ttf</string>
+		<string>PulsarSeedDesert.ttf</string>
 		<string>PulsarSeedForest.ttf</string>
 		<string>PulsarSeedMachine.ttf</string>
 		<string>PulsarSeedMonster.ttf</string>
+		<string>PulsarSeedSnow.ttf</string>
 		<string>PulsarSeedVolcano.ttf</string>
 		<string>PulsarSeedWater.ttf</string>
 		<string>PulsarWalkAwatama.ttf</string>
@@ -85,8 +99,11 @@
 		<string>PulsarWalkDenkyu.ttf</string>
 		<string>PulsarWalkDokango.ttf</string>
 		<string>PulsarWalkDorokabe.ttf</string>
+		<string>PulsarWalkFenemo.ttf</string>
+		<string>PulsarWalkFuburin.ttf</string>
 		<string>PulsarWalkFuguru.ttf</string>
 		<string>PulsarWalkFukuroo.ttf</string>
+		<string>PulsarWalkGoroshiro.ttf</string>
 		<string>PulsarWalkHanmaro.ttf</string>
 		<string>PulsarWalkHappara.ttf</string>
 		<string>PulsarWalkHasamiza.ttf</string>
@@ -95,6 +112,7 @@
 		<string>PulsarWalkHinokoro.ttf</string>
 		<string>PulsarWalkHinomijika.ttf</string>
 		<string>PulsarWalkIwayoro.ttf</string>
+		<string>PulsarWalkKamakuro.ttf</string>
 		<string>PulsarWalkKasabon.ttf</string>
 		<string>PulsarWalkKawaraneko.ttf</string>
 		<string>PulsarWalkKedama.ttf</string>
@@ -106,20 +124,28 @@
 		<string>PulsarWalkMoguma.ttf</string>
 		<string>PulsarWalkMorinushi.ttf</string>
 		<string>PulsarWalkNejikko.ttf</string>
+		<string>PulsarWalkOarakuda.ttf</string>
+		<string>PulsarWalkOkojon.ttf</string>
 		<string>PulsarWalkOnagahime.ttf</string>
 		<string>PulsarWalkOnigoro.ttf</string>
 		<string>PulsarWalkOrugon.ttf</string>
 		<string>PulsarWalkPowan.ttf</string>
+		<string>PulsarWalkRanpurin.ttf</string>
+		<string>PulsarWalkSasogon.ttf</string>
 		<string>PulsarWalkSoraootori.ttf</string>
 		<string>PulsarWalkSuzuko.ttf</string>
 		<string>PulsarWalkToudaikujira.ttf</string>
 		<string>PulsarWalkTourojishi.ttf</string>
+		<string>PulsarWalkTsubokko.ttf</string>
+		<string>PulsarWalkTsubomajiro.ttf</string>
 		<string>PulsarWalkTsukikurage.ttf</string>
 		<string>PulsarWalkTsumemaru.ttf</string>
 		<string>PulsarWalkYakou.ttf</string>
 		<string>PulsarWalkYanegami.ttf</string>
 		<string>PulsarWalkYomineko.ttf</string>
 		<string>PulsarWalkYougan.ttf</string>
+		<string>PulsarWalkYukimanmo.ttf</string>
+		<string>PulsarWalkYukiporo.ttf</string>
 	</array>
 </dict>
 </plist>

@@ -26,13 +26,15 @@ export interface Pack {
   /** ウィジェットの 子が 箱庭へ ひっこした 時の すがた（おとな 3 + ぬし） */
   movers: Record<string, MoverSpec>
 }
+/** ウィジェットだけの パック：箱庭の 着せかえは 無く、ひっこして くる 子の すがただけ */
+export type WidgetPack = Pick<Pack, 'id' | 'name' | 'movers'>
 /** えらんで いる 着せかえ（セーブする）。'' = もとの まま */
 export interface Theme { town: string; foe: string; castles: Record<number, string> }
 export const noTheme = (): Theme => ({ town: '', foe: '', castles: {} })
 
-export const PACKS: Pack[] = list
+export const PACKS: Pack[] = list.filter((p): p is Pack => 'town' in p)
 setFoeArt(PACKS.map((p) => p.foe))
-for (const p of PACKS) addMovers(p.movers)
+for (const p of list) addMovers(p.movers)
 
 const isPack = (v: unknown): v is string => typeof v === 'string' && PACKS.some((p) => p.id === v)
 /** セーブは 信用しない：知らない パックは もとの まま に もどす */

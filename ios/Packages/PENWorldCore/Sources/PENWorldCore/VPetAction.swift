@@ -233,6 +233,9 @@ public extension VPet {
         next.records = records
         next.moves = moves
         next.packs = packs
+        next.goods = goods
+        next.homeID = homeID
+        next.nextID = nextID == family.rawValue ? nil : nextID
         next.skin = skin
         next.colorMode = colorMode
         next.clock = now
