@@ -1,5 +1,6 @@
 /** World.ts から分けた「save」のメソッド。this は World（World.ts のクラスのつなぎの行から呼ばれる） */
 /** 中身：セーブと 読みこみ。読んだ 値は 信用せず isSpecies() / num() などで かならず 検査する */
+import { themeOf } from '../../packs'
 import { EGG_COLORS, SPECIES, familyOf, newSeed, type Care, type EggKind, type SpeciesId } from '../monsters'
 import type { Facts } from '../../journal'
 import { HALF, LAND_SIZES, STAGES, setLandSize } from '../stages'
@@ -41,6 +42,7 @@ export function save(this: World) {
     outposts: Object.fromEntries(this.outposts.map((o) => [o.tile, o.owner])),
     castles: Object.fromEntries(this.outposts.filter((o) => o.rooms > 0).map((o) => [o.tile, o.rooms])),
     roads: Object.fromEntries(Object.entries(this.roadLen).map(([k, v]) => [k, Math.round(v * 10) / 10])),
+    theme: this.theme,
     war: { siege: this.siegeHp === null ? undefined : Math.round(this.siegeHp), max: Math.round(this.siegeMax), peace: Math.round(this.warPeace), gone: this.foeGone || undefined, base: this.foeBase ?? undefined, freed: this.freed },
     foeRooms: this.foeRooms,
     foeHouses: this.foeHouses.map((h) => ({ stage: h.stage, x: h.x, z: h.z, mats: h.mats, hp: Math.round(h.hp), era: h.era, age: Math.round(h.age) })),
@@ -221,6 +223,7 @@ export function load(this: World): boolean {
       if (v && typeof v === 'object') for (const [k, n] of Object.entries(v as Record<string, unknown>)) if (/^[0-8]$/.test(k)) out[+k] = num(n as number, 0, max, 0)
       return out
     }
+    this.theme = themeOf(d.theme)
     this.savedRooms = byTile(d.castles, 8)
     for (const k in this.savedRooms) this.savedRooms[k] = Math.round(this.savedRooms[k])
     this.roadLen = byTile(d.roads, 400)

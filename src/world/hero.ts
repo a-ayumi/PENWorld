@@ -392,7 +392,7 @@ export class TravelerHero {
     for (const o of world.outposts) {
       if (!o.rooms || !CASTLES[o.tile]) continue
       const d = Math.hypot(o.x - this.x, o.z - this.z) - outpostR(o)
-      if (d < 2.4 && d < score) best = { kind: 'castle', tile: o.tile, x: o.x, z: o.z, label: `しらべる（${CASTLES[o.tile].name}）` }
+      if (d < 2.4 && d < score) best = { kind: 'castle', tile: o.tile, x: o.x, z: o.z, label: `しらべる（${world.castleSpec(o.tile).name}）` }
     }
     for (const f of world.freed) {
       const d = Math.hypot(f.x - this.x, f.z - this.z) - keepRadius(f.era as never, f.rooms)

@@ -12,6 +12,7 @@ import type { World } from '../World'
 import { Creature, type TownRing } from '../World'
 import { keepRadius } from './village'
 import { outpostR } from './castles'
+import { mergeStatic } from '../eras'
 import { buildRegionCastle, castleLv, CASTLE_ROOMS } from '../regioncastle'
 
 export type Side = 'ally' | 'foe' | 'none'
@@ -82,7 +83,11 @@ export function mountOutpost(this: World, op: Outpost) {
   this.castleObs = this.outposts.filter((o) => o.rooms > 0).map((o) => ({ x: o.x, z: o.z, r: outpostR(o), water: false }))
   this.wallVer++
   if (op.rooms > 0) {
-    const c = buildRegionCastle(op.tile, castleLv(op.rooms), op.owner === 'foe' ? '#c8404a' : '#4a8adf', (k) => this.sharedLam(k))
+    const flag = op.owner === 'foe' ? '#c8404a' : '#4a8adf'
+    const lam = (k: string) => this.sharedLam(k)
+    const pack = this.castlePack(op.tile)
+    const c = pack ? mergeStatic(pack.castle.build(castleLv(op.rooms), flag, lam)) : buildRegionCastle(op.tile, castleLv(op.rooms), flag, lam)
+    if (pack && op.tile === 8) c.scale.setScalar(0.72)
     c.position.set(op.x, this.stage.heightAt(op.x, op.z) - 0.05, op.z)
     c.rotation.y = op.rot
     this.scene.add(c)

@@ -6,7 +6,7 @@ import './life.css'
 import type { World } from './world/World'
 import { portraitFor, variantOf } from './world/monsters'
 import { LOOKS, LOOK_AT } from './world/character'
-import { CASTLES } from './world/regioncastle'
+import { PACKS } from './packs'
 import { FLAME, LAMPS, kindName, type LifeOpen, type LifeRec } from './world/parts/lights'
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) {
@@ -148,14 +148,42 @@ export function initLifePanel(world: World) {
     }
   }
 
+  /** せかいパック（もって いる 時だけ）：町と てきの 着せかえ */
+  function themes() {
+    for (const p of PACKS.filter((q) => world.ownPacks.includes(q.id))) {
+      const town = world.theme.town === p.id
+      const foe = world.theme.foe === p.id
+      body.append(el('h3', undefined, `せかいパック「${p.name}」`), el('p', 'lf-note', `${p.town.desc}。みためだけが かわり、つよさや めぐみは おなじ。`))
+      body.append(button(town ? 'まちを もとに もどす' : `まちを「${p.town.name}」に する`, () => {
+        world.setTheme({ town: town ? '' : p.id })
+        open({ kind: 'town' })
+      }, !town))
+      body.append(button(foe ? 'てきを もとに もどす' : 'てきも パックの すがたに する', () => {
+        world.setTheme({ foe: foe ? '' : p.id })
+        open({ kind: 'town' })
+      }))
+    }
+  }
+
   function castle(tile: number) {
     const c = world.castleList().find((o) => o.tile === tile)
     const op = world.outposts.find((o) => o.tile === tile)
     if (!c) return
-    const s = CASTLES[tile]
+    const s = world.castleSpec(tile)
     title.textContent = `${c.name} ${'◆'.repeat(c.lv)}${'◇'.repeat(4 - c.lv)}`
     if (op && s) body.append(el('p', 'lf-note', `${s.desc}。${op.owner === 'foe' ? 'いまは てきの もの。' : ''}`))
     body.append(el('p', 'lf-note', (c.lv === 4 ? 'かんせいした しろは てきに とられない。' : '') + (c.linked ? 'まちと みちで つながっている。めぐみが 2ばい とどき、なかまが たびに くる。' : c.lv ? `まちからの みちは あと ${c.left} マス。つながると めぐみが 2ばいに なる。` : '')))
+    // だれの 城でも えらべる（落とした てきの 城は かえられない）
+    if (op && s) for (const p of PACKS.filter((q) => world.ownPacks.includes(q.id))) {
+      const on = world.theme.castles[tile] === p.id
+      body.append(button(on ? 'もとの しろに もどす' : `「${p.castle.name}」に する`, () => {
+        const next = { ...world.theme.castles }
+        if (on) delete next[tile]
+        else next[tile] = p.id
+        world.setTheme({ castles: next })
+        open({ kind: 'castle', tile })
+      }))
+    }
     if (c.linked) body.append(button('まちへ もどる', () => {
       world.goCastle(-1)
       hide()
@@ -167,6 +195,7 @@ export function initLifePanel(world: World) {
     body.replaceChildren()
     if (o.kind === 'town') {
       town()
+      themes()
       castles()
     } else if (o.kind === 'castle') castle(o.tile)
     else if (o.kind === 'light') {

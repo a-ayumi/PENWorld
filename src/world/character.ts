@@ -28,9 +28,14 @@ export function glowMat(c: string) {
   if (!m) {
     m = psx(new THREE.MeshBasicMaterial({ color: c }), { soft: true })
     m.userData.shared = true
+    m.userData.base = new THREE.Color(c)
     glows.set(c, m)
   }
   return m
+}
+/** 夜（0〜1）ほど 光る 色を 明るく（仕上げで 暗く なる ぶんを もどす） */
+export function lightGlows(night: number) {
+  for (const m of glows.values()) (m as THREE.MeshBasicMaterial).color.copy(m.userData.base as THREE.Color).multiplyScalar(1 + night * 1.1)
 }
 
 /** 部品を ならべる 小さな 道具 */

@@ -182,6 +182,8 @@ export function describe(this: World, p: Pick): { title: string; sub: string; li
         lines.push('さいこうの じだいに たっした！')
       }
       const lk = this.life.look
+      const pk = this.townPack()
+      if (pk) lines.push(`きせかえ：${pk.name}`)
       if (lk.k >= 0) lines.push(`すがた：${LOOKS[lk.k].name}の まち ${'◆'.repeat(lk.lv)}${'◇'.repeat(3 - lk.lv)}`, `　${LOOKS[lk.k].effect}`)
       const cd = this.castleData[here] ?? { mats: 0, rooms: 0 }
       const outer = rings[rings.length - 1]

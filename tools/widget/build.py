@@ -347,36 +347,47 @@ def monster():
     return im
 
 
+HOMES = {'forest': forest, 'volcano': volcano, 'cat': cat, 'machine': machine, 'bird': bird, 'water': water, 'monster': monster}
+
+
+def save(name, data):
+    with open(os.path.join(OUT, 'Art', name), 'wb') as f:
+        f.write(data)
+
+
+def export(family):
+    """1 つの 系統の 絵と フォントを ぜんぶ つくる（`PETS` `FAMILIES` `HOMES` と `cutout.SCENES` に 入って いる 物）"""
+    for i, (name, _) in enumerate(PETS[family]):
+        f = pet_frames(family, i)
+        data = png(sheet(f), 32)
+        save(f'pet_{name}.png', data)
+        if i >= 2:
+            with open(os.path.join(WEB, f'{name}.png'), 'wb') as w:
+                w.write(data)
+        font(f'PulsarWalk{name.capitalize()}', walk_loop(f))
+        font(f'PulsarCare{name.capitalize()}', care_loop(f))
+    f = seed_frames(family)
+    save(f'seed_{family}.png', png(sheet(f), 32))
+    font(f'PulsarSeed{family.capitalize()}', seed_loop(f))
+    save(f'home_{family}.png', png(pale(HOMES[family]()).convert('RGB'), 64))
+    for shape in SIZES:
+        save(f'cut_{family}_{shape}.png', png(cutout(family, shape), 48))
+        save(f'cut_{family}_{shape}_night.png', png(cutout(family, shape, True), 48))
+
+
 def main():
-    for sub in ('Art', 'Fonts'):
-        os.makedirs(os.path.join(OUT, sub), exist_ok=True)
-    save = lambda name, data: open(os.path.join(OUT, 'Art', name), 'wb').write(data)
-    os.makedirs(WEB, exist_ok=True)
-    for family, line in PETS.items():
-        for i, (name, _) in enumerate(line):
-            f = pet_frames(family, i)
-            data = png(sheet(f), 32)
-            save(f'pet_{name}.png', data)
-            if i >= 2:
-                open(os.path.join(WEB, f'{name}.png'), 'wb').write(data)
-            font(f'PulsarWalk{name.capitalize()}', walk_loop(f))
-            font(f'PulsarCare{name.capitalize()}', care_loop(f))
-    homes = {'forest': forest, 'volcano': volcano, 'cat': cat, 'machine': machine, 'bird': bird, 'water': water, 'monster': monster}
+    for d in (os.path.join(OUT, 'Art'), os.path.join(OUT, 'Fonts'), WEB):
+        os.makedirs(d, exist_ok=True)
     for family in FAMILIES:
-        f = seed_frames(family)
-        save(f'seed_{family}.png', png(sheet(f), 32))
-        font(f'PulsarSeed{family.capitalize()}', seed_loop(f))
-        save(f'home_{family}.png', png(pale(homes[family]()).convert('RGB'), 64))
-        for shape in SIZES:
-            save(f'cut_{family}_{shape}.png', png(cutout(family, shape), 48))
-            save(f'cut_{family}_{shape}_night.png', png(cutout(family, shape, True), 48))
+        export(family)
     if len(sys.argv) > 1:  # 見本：すみかの 上に ペットと たね
         big = Image.new('RGB', (W * 2 + 8, (H + 8) * 4))
         for k, family in enumerate(PETS):
-            im = pale(homes[family]())
+            im = pale(HOMES[family]())
             im.alpha_composite(walk_loop(pet_frames(family, k % 6))[2], (90, 92)); im.alpha_composite(seed_frames(family)[1], (250, 92))
             big.paste(im.convert('RGB'), (k % 2 * (W + 8), k // 2 * (H + 8)))
         big.save(sys.argv[1])
 
 
-main()
+if __name__ == '__main__':
+    main()

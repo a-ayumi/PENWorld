@@ -35,6 +35,7 @@ import * as Sv from './parts/save'
 import * as Up from './parts/update'
 import * as Wa from './parts/war'
 import * as Ca from './parts/castles'
+import * as Pk from '../packs'
 import type { RoadPlan } from './roads'
 import * as Li from './parts/lights'
 import type { Outpost } from './parts/war'
@@ -629,6 +630,15 @@ export class World {
   linked = Ca.linked
   links = Ca.links
   castleList = Ca.castleList
+  townPack = Pk.townPack
+  castlePack = Pk.castlePack
+  foePack = Pk.foePack
+  townPaint = Pk.townPaint
+  lookId = Pk.lookId
+  castleSpec = Pk.castleSpec
+  setPacks = Pk.setPacks
+  setTheme = Pk.setTheme
+  applyTheme = Pk.applyTheme
   goCastle = Ca.goCastle
   tripThink = Ca.tripThink
   mountOutpost = Wa.mountOutpost
@@ -1540,6 +1550,10 @@ export class World {
   /** ほかの 地方の 城と 街道（parts/castles.ts）：できた 道の 長さ（地方の 番号 → マス）・描いた 形・旅の 時計 */
   roadLen: Record<number, number> = {}
   savedRooms: Record<number, number> = {}
+  /** せかいパック（packs.ts）：もって いる 番号（アプリが 知らせる・セーブしない）・えらんだ 着せかえ・いま あてて いる てきの 絵 */
+  ownPacks: string[] = []
+  theme = Pk.noTheme()
+  foeSkin = -1
   castleObs: { x: number; z: number; r: number; water: boolean }[] = []
   roadMeshes = new Map<string, THREE.Mesh>()
   roadCells = new Set<number>()
