@@ -126,6 +126,50 @@ struct PackStoreTests {
         session.clearTransactions()
     }
 
+    @Test("すける ウィジェット：ピンクの 場所の 壁紙だけ 切りとる")
+    func glass() throws {
+        let screen = CGSize(width: 430, height: 932)
+        func photo(_ widget: Color?) throws -> CGImage {
+            let wall = LinearGradient(colors: [.orange, .teal], startPoint: .top, endPoint: .bottom)
+            let view = ZStack(alignment: .topLeading) {
+                wall
+                if let widget {
+                    RoundedRectangle(cornerRadius: 26).fill(widget).frame(width: 376, height: 178).offset(x: 27, y: 88)
+                }
+            }
+            let renderer = ImageRenderer(content: view.frame(width: screen.width, height: screen.height))
+            renderer.scale = 3
+            return try #require(renderer.cgImage)
+        }
+        let empty = try photo(nil)
+        let pink = try photo(Color(red: 1, green: 0, blue: 1))
+        let walls = try GlassMaker.cut(pink: pink, empty: empty).get()
+        let part = try #require(walls["medium"].flatMap { UIImage(data: $0)?.cgImage })
+        #expect(walls.count == 1 && part.width == 1128 && part.height == 534)
+        for (first, second) in [(empty, empty), (pink, pink)] {
+            #expect(throws: GlassMaker.Problem.self) { try GlassMaker.cut(pink: first, empty: second).get() }
+        }
+        let view = GlassSetupView().content.padding(16).frame(width: 393).background(PackShopView.ground)
+        let data = try #require(ImageRenderer(content: view).uiImage?.pngData())
+        #expect(data.count > 20000)
+        // 切りとった 壁紙の 上に ウィジェットを のせた ところ
+        let folder = FileManager.default.temporaryDirectory
+        let file = folder.appendingPathComponent("glass-test.png")
+        try walls["medium"]?.write(to: file)
+        let entry = VPetEntry(date: Date(), pet: .sample, skin: .steelBlue, colorMode: .color, wall: file)
+        let home = Image(decorative: empty, scale: 3).overlay(alignment: .topLeading) {
+            VPetBody(entry: entry, family: .systemMedium).frame(width: 376, height: 178)
+                .background { VPetBackground(entry: entry) }
+                .clipShape(RoundedRectangle(cornerRadius: 26))
+                .offset(x: 27, y: 88)
+        }
+        let shown = try #require(ImageRenderer(content: home).uiImage?.pngData())
+        if let folder = ProcessInfo.processInfo.environment["GALLERY_DIR"].map({ URL(fileURLWithPath: $0) }) {
+            try data.write(to: folder.appendingPathComponent("38-glass-setup.png"))
+            try shown.write(to: folder.appendingPathComponent("39-glass-home.png"))
+        }
+    }
+
     @Test("なかまと すみかの 絵")
     func album() throws {
         var pet = VPet.sample

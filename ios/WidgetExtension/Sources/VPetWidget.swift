@@ -59,6 +59,10 @@ struct VPetEntry: TimelineEntry {
     let pet: VPet
     let skin: LcdShellSkin
     let colorMode: LcdColorMode
+    /// すける 時の うしろの 絵
+    var wall: URL?
+    /// 場所を はかる 間は ピンク 1 色
+    var marking = false
 }
 
 struct VPetProvider: AppIntentTimelineProvider {
@@ -69,16 +73,43 @@ struct VPetProvider: AppIntentTimelineProvider {
     func snapshot(for config: LcdWidgetConfigIntent, in context: Context) async -> VPetEntry {
         let now = Date()
         let pet = context.isPreview ? VPet.sample : VPetStore().load().advanced(to: now)
-        return entry(now, pet, config)
+        return entry(now, pet, config, VPetStore().wallURL(context.family.wallName))
     }
 
     func timeline(for config: LcdWidgetConfigIntent, in context: Context) async -> Timeline<VPetEntry> {
-        let entries = VPetStore().load().timeline(from: Date()).map { entry($0.date, $0.pet, config) }
+        let now = Date()
+        let store = VPetStore()
+        let glass = store.loadGlass()
+        let wall = store.wallURL(context.family.wallName)
+        // 描く まいすうが 多いほど キーの 返事が おそい。先は 4 時間ぶんだけに する
+        var entries = store.load().timeline(from: now, hours: 4, limit: 16).map { entry($0.date, $0.pet, config, wall) }
+        if let until = glass.markUntil, glass.isMarking(at: now), let first = entries.first {
+            var pink = first
+            pink.marking = true
+            entries = [pink, entry(until, first.pet.advanced(to: until), config, wall)]
+        }
         return Timeline(entries: entries, policy: .atEnd)
     }
 
-    private func entry(_ date: Date, _ pet: VPet, _ config: LcdWidgetConfigIntent) -> VPetEntry {
-        VPetEntry(date: date, pet: pet, skin: config.skin.resolved(pet.skin), colorMode: config.colorMode.resolved(pet.colorMode))
+    private func entry(_ date: Date, _ pet: VPet, _ config: LcdWidgetConfigIntent, _ wall: URL?) -> VPetEntry {
+        VPetEntry(
+            date: date,
+            pet: pet,
+            skin: config.skin.resolved(pet.skin),
+            colorMode: config.colorMode.resolved(pet.colorMode),
+            wall: wall
+        )
+    }
+}
+
+private extension WidgetFamily {
+    /// `VPetGlass.Spot.size` と 同じ 名前
+    var wallName: String {
+        switch self {
+        case .systemSmall: "small"
+        case .systemLarge: "large"
+        default: "medium"
+        }
     }
 }
 
@@ -87,9 +118,30 @@ struct VPetWidgetView: View {
     let entry: VPetEntry
 
     var body: some View {
-        VPetBody(entry: entry, family: family)
-            .widgetURL(PulsarConstants.deepLinkURL)
-            .containerBackground(for: .widget) { HomeScenery(entry: entry) }
+        Group {
+            if entry.marking { Color.clear } else { VPetBody(entry: entry, family: family) }
+        }
+        // ドット絵は ぱっと かわる ほうが 速く 感じる（iPhone の ふわっと かわる 動きを 切る）
+        .transaction { $0.animation = nil }
+        .widgetURL(PulsarConstants.deepLinkURL)
+        .containerBackground(for: .widget) { VPetBackground(entry: entry) }
+    }
+}
+
+/// いちばん うしろ：ピンク（場所を はかる 間）/ 切りとった 壁紙 / すみかの 景色
+struct VPetBackground: View {
+    let entry: VPetEntry
+
+    var body: some View {
+        if entry.marking {
+            Color(red: 1, green: 0, blue: 1)
+        } else if let wall = entry.wall.flatMap(PetArt.wall) {
+            GeometryReader { geo in
+                Image(uiImage: wall).resizable().frame(width: geo.size.width, height: geo.size.height)
+            }
+        } else {
+            HomeScenery(entry: entry)
+        }
     }
 }
 
@@ -121,7 +173,7 @@ struct VPetBody: View {
 
     /// 横長は キーを 右に たてに ならべる（たねを えらぶ 時は 下に よこ）
     private func layout(dot: CGFloat, key: CGFloat, gap: CGFloat, inset: CGFloat) -> some View {
-        let cut = floating || !hasScenery
+        let cut = floating || !hasScenery || entry.wall != nil
         let column = family == .systemMedium && entry.pet.phase == .alive
         let keys = entry.pet.keys(wide: family != .systemSmall)
         let stack = column ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))

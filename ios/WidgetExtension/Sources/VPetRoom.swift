@@ -86,8 +86,7 @@ struct VPetRoom: View {
             .frame(width: size.width, height: size.height, alignment: .bottom)
             .contentShape(Rectangle())
         if pet.phase == .alive {
-            Button(intent: VPetKeyIntent(pet.isUp ? .ladder : .pat)) { picture }
-                .buttonStyle(.plain)
+            PetButton(key: pet.isUp ? .ladder : .pat, pet: pet) { picture }
                 .accessibilityLabel(summary)
                 .accessibilityHint(pet.isUp ? "さわると よびもどします" : "さわると なでます")
         } else {
@@ -196,8 +195,7 @@ struct VPetRoom: View {
     private func ladderKey(_ size: CGSize) -> some View {
         let width = max(28, dot * (Ladder.columns + 4))
         // 下の ほうは ペットが 前に いるので、上の 半分だけ 押せる
-        return Button(intent: VPetKeyIntent(.ladder)) { Color.white.opacity(0.001).contentShape(Rectangle()) }
-            .buttonStyle(.plain)
+        return PetButton(key: .ladder, pet: pet) { Color.white.opacity(0.001).contentShape(Rectangle()) }
             .frame(width: width, height: size.height * 0.5 + inset)
             .offset(x: ladder(size.width) - width / 2, y: -inset)
             .accessibilityLabel(pet.title(of: .ladder))
@@ -277,7 +275,7 @@ struct VPetRoom: View {
         .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: dot * 4))
         .contentShape(Rectangle())
         .overlay {
-            Button(intent: VPetKeyIntent(.status)) { Color.white.opacity(0.001) }.buttonStyle(.plain).accessibilityLabel("ようす")
+            PetButton(key: .status, pet: pet) { Color.white.opacity(0.001) }.accessibilityLabel("ようす")
         }
     }
 

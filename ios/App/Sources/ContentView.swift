@@ -15,6 +15,7 @@ struct ContentView: View {
     @State private var packs = PackStore()
     @State private var isShopOpen = false
     @State private var isAlbumOpen = false
+    @State private var isGlassOpen = false
 
     private let store = VPetStore()
 
@@ -54,6 +55,9 @@ struct ContentView: View {
                             menuDrawerButton(title: "なかまと すみか", accent: false, id: "ios.albumButton") {
                                 refreshPet()
                                 isAlbumOpen = true
+                            }
+                            menuDrawerButton(title: "すける ウィジェット", accent: false, id: "ios.glassButton") {
+                                isGlassOpen = true
                             }
                             if !packs.catalog.isEmpty {
                                 menuDrawerButton(title: "せかいパック", accent: false, id: "ios.shopButton") {
@@ -124,6 +128,7 @@ struct ContentView: View {
                 }
             )
         }
+        .sheet(isPresented: $isGlassOpen) { GlassSetupView() }
         .onChange(of: packs.owned) { sharePacks() }
         .task {
             bridge.openShop = { isShopOpen = true }
@@ -143,7 +148,7 @@ struct ContentView: View {
                 }
             } else if newPhase == .background {
                 let current = store.load().advanced(to: Date())
-                Task { await VPetSync.scheduleAlerts(for: current) }
+                VPetSync.scheduleAlerts(for: current)
             }
         }
         .onAppear {
@@ -216,8 +221,7 @@ struct ContentView: View {
         }
         bridge.sendMoves()
         showToast("箱庭へ むかいました")
-        let current = pet
-        Task { await VPetSync.scheduleAlerts(for: current) }
+        VPetSync.scheduleAlerts(for: pet)
     }
 
     /// ペットが 屋根裏（Dynamic Island）へ のぼる・おりる
