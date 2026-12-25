@@ -34,6 +34,7 @@ import * as Ui from './parts/ui'
 import * as Sv from './parts/save'
 import * as Up from './parts/update'
 import * as Wa from './parts/war'
+import * as Li from './parts/lights'
 import type { Outpost } from './parts/war'
 import type { AlleyPiece } from './alleys'
 
@@ -154,6 +155,10 @@ export interface Creature {
   life: number
   /** じゅみょうで ねむりについた（たおれた時とちがう、しずかな消え方） */
   retired?: boolean
+  /** 一生の きろく（いのちの あかり：parts/lights.ts） */
+  bio?: Li.Bio
+  /** あかりから うまれた 子の しごと（やくわりを きめる 時に いちばん 先に えらぶ） */
+  calling?: Role
 }
 /** 進化の演出：t = 経過秒 / from = 元の種族 / h0 = 元の大きさ / shown = いま出している絵 */
 export interface Evo { t: number; from: SpeciesId; to: SpeciesId; h0: number; shown: 'old' | 'white-old' | 'white-new' | 'new'; said: boolean }
@@ -271,7 +276,7 @@ export const PLAN_DESC: Record<PetPlan, string> = {
 /** ペットの じゅみょう（あそんでいる時間・秒） */
 export const LIFESPAN = 120 * 60
 /** なかま・野生のおとなしい子の じゅみょう（秒）。1 匹ずつ この間でばらつく */
-export const FRIEND_LIFE: [number, number] = [12 * 60, 18 * 60]
+export const FRIEND_LIFE: [number, number] = [24 * 60, 34 * 60]
 /** ウィジェットで 何日も かけて 育てた 子は ずっと 長く いる（秒） */
 export const MOVER_LIFE = 90 * 60
 export const newLife = () => FRIEND_LIFE[0] + Math.random() * (FRIEND_LIFE[1] - FRIEND_LIFE[0])
@@ -292,7 +297,7 @@ export interface Item {
   tick: number
 }
 /** lucky = ふしぎなたまご（色ちがいがうまれやすい） */
-export interface Egg { x: number; z: number; t: number; anim: SpriteAnim; shadow: THREE.Mesh; parents: SpeciesId[]; kind: EggKind; wild: boolean; lucky: boolean; deco?: Season; /** うんだめしのたまご：1 = レア / 2 = スーパーレア */ luck?: number }
+export interface Egg { x: number; z: number; t: number; anim: SpriteAnim; shadow: THREE.Mesh; parents: SpeciesId[]; kind: EggKind; wild: boolean; lucky: boolean; deco?: Season; /** うんだめしのたまご：1 = レア / 2 = スーパーレア */ luck?: number; /** あかりから うまれた たまご */ light?: Li.Kindle }
 /** バトル予想（lucky.ts）に渡す、じゃれあいバトルの片方の情報 */
 export interface SparSide { name: string; fam: string; tier: number; hp: number; maxHp: number; atk: number; cheer: boolean; mine: boolean }
 export interface SparMatch { id: number; a: SparSide; b: SparSide }
@@ -533,6 +538,18 @@ export class World {
   camState = Cr.camState
   pickAutoSpot = Cr.pickAutoSpot
   retireFriend = Cr.retireFriend
+  lifeNote = Li.lifeNote
+  lifeStart = Li.lifeStart
+  lifeCount = Li.lifeCount
+  lifeRec = Li.lifeRec
+  leaveLight = Li.leaveLight
+  takeLight = Li.takeLight
+  lightLamp = Li.lightLamp
+  visitLamp = Li.visitLamp
+  lifeNear = Li.lifeNear
+  lifeLine = Li.lifeLine
+  updateLife = Li.updateLife
+  tickLights = Li.tickLights
   retirePet = Cr.retirePet
   rebirth = Cr.rebirth
   placeMemorial = Cr.placeMemorial
@@ -974,6 +991,17 @@ export class World {
   peaceT = 0
   /** 留守の早送り中は、なかまは としを とらない */
   noAging = false
+  /** いのちの あかり（parts/lights.ts）：待っている ひかり・ランタンの 中・5 つの だい・つぎの 子 */
+  life: Li.LifeState = Li.newLifeState()
+  /** なかよしの 時間（2 匹が そばに いた 秒） */
+  pals = new WeakMap<Creature, Map<Creature, number>>()
+  lifeT = 0
+  lampT = 0
+  firstT = 0
+  lifeKey = ''
+  lifeMesh: THREE.Group | null = null
+  /** ひかりや だいに ふれた 時（画面を ひらく） */
+  onLife: ((o: Li.LifeOpen) => void) | null = null
   roleT = 0
   /** ペットの 行動の ほうしん（セーブする） */
   petPlan: PetPlan = 'auto'

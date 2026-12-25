@@ -336,7 +336,7 @@ body.no-extras #lucky-panel, body.no-extras #road-panel, body.no-extras #mission
 #pad .pad-btns { display: none; }
 #side-stat { position: fixed; pointer-events: none; font: 700 calc(11px * var(--ts)) var(--font, system-ui), sans-serif; color: #e8e4d6; display: flex; gap: 4px; flex-wrap: wrap; }
 #side-stat span { background: rgba(22, 20, 18, 0.85); border: 1px solid rgba(243, 234, 216, 0.22); border-radius: 0; padding: 3px 7px; white-space: nowrap; }
-#side-stat span.goal-chip { flex: 1 1 100%; background: rgba(217, 149, 34, 0.16); border-color: rgba(217, 149, 34, 0.55); color: #ffd984; font-weight: 800; }
+#side-stat span.goal-chip { flex: 1 1 100%; background: rgba(52, 38, 16, 0.92); border-color: rgba(217, 149, 34, 0.55); color: #ffd984; font-weight: 800; }
 #order-queue { position: fixed; left: 12px; right: 12px; top: max(calc(env(safe-area-inset-top) + 104px), calc((100dvh - 100vw) / 2 + 24px));
   display: flex; flex-wrap: wrap; gap: 4px; pointer-events: auto; z-index: 4; }
 #order-queue[hidden] { display: none !important; }

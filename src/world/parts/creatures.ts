@@ -639,6 +639,11 @@ export function think(this: World, c: Creature) {
   const r = Math.random()
   // 町の 子は ときどき 大通りを さんぽする
   const road = this.stage.street
+  // 夜は ともった あかりの まわりに あつまる
+  if (road && this.night > 0.5 && this.ally(c) && Math.random() < 0.3) {
+    const on = this.life.lamps.map((l, i) => ({ l, i })).filter((o) => o.l.recs.length && Math.hypot(o.l.x - c.x, o.l.z - c.z) < 16)
+    if (on.length) return this.visitLamp(c, on[Math.floor(Math.random() * on.length)].i)
+  }
   if (r < 0.28 && road && this.ally(c) && Math.hypot(c.x - road.plaza.x, c.z - road.plaza.z) < 18) {
     const q = road.at(-road.west + Math.random() * (road.west + road.town))
     const o = (Math.random() - 0.5) * 1.8
@@ -757,6 +762,7 @@ export function defeat(this: World, loser: Creature, winner: Creature) {
     loser.hp = 1
     this.setState(loser, 'faint', 6)
     this.say(`${this.nm(loser)}は たおれてしまった…`)
+    this.lifeNote(loser, `${winner.sp.name}に やられて たおれた`)
     if (loser.team === 'pet') this.onSfx('lose')
     return
   }
@@ -773,7 +779,11 @@ export function defeat(this: World, loser: Creature, winner: Creature) {
     const p = this.pet
     this.stats.wins++
     this.stat('wins')
-    if (BOSSES.has(loser)) this.stat('bosses')
+    this.lifeCount(winner, 'wins')
+    if (BOSSES.has(loser)) {
+      this.stat('bosses')
+      this.lifeNote(winner, 'おおきな ボスを たおした')
+    }
     this.earn(10, loser.x, loser.z)
     this.say(`${this.nm(winner)}の かち！ ちから+1`)
     this.onSfx('win')
@@ -1049,6 +1059,7 @@ export function evolved(this: World, c: Creature, from: string) {
     this.say(`${c.nick ? `${c.nick}（${from}）` : (c.rare ? '★' : '') + from}は ${sp.name}に しんかした！`)
     if (!c.evo) this.onSfx('evolve')
     this.stat('evolves')
+    this.lifeNote(c, `${sp.name}に しんかした`)
     this.earn(c === this.pet ? 30 : 15)
   } else if (near) this.say(`やせいの ${from}が ${sp.name}に しんかした！`)
   if (isSecretId(sp.id) && this.ally(c)) this.foundSecretForm(c)
@@ -1203,7 +1214,8 @@ export function dexInfo(this: World) {
 
 /** 仲間を だいく・はたけがかり・みはりに わりふる（性格と、村に何が足りないかで決める） */
 export function assignRoles(this: World) {
-  const allies = this.creatures.filter((c) => c.team === 'friend' && c.grow === 0 && c.sp.tier >= 2 && this.alive(c))
+  // あかりから しごとを もらった 子が 先に えらぶ
+  const allies = this.creatures.filter((c) => c.team === 'friend' && c.grow === 0 && c.sp.tier >= 2 && this.alive(c)).sort((a, b) => (b.calling ? 1 : 0) - (a.calling ? 1 : 0))
   const done = (k: StructKind) => this.structs.filter((b) => b.stage === this.stageIndex && b.kind === k && this.structDone(b)).length
   const want: Record<Role, number> = {
     farmer: done('farm') + (this.townPlan === 'harvest' && done('farm') ? 1 : 0),
@@ -1221,6 +1233,7 @@ export function assignRoles(this: World) {
     // 性格ごとの希望順（だいくは何人でも入れる受け皿なので、ほかの役を先に並べる）
     const pref: Role[] =
       c.bias === 'power' ? ['guard', 'mason', 'seller', 'builder', 'carer', 'farmer', 'cook'] : c.bias === 'guard' ? ['carer', 'mason', 'cook', 'builder', 'guard', 'farmer', 'seller'] : ['farmer', 'cook', 'carer', 'seller', 'builder', 'mason', 'guard']
+    if (c.calling) pref.unshift(c.calling)
     const role = pref.find((r) => count[r] < want[r]) ?? 'free'
     count[role]++
     if (role !== c.role) {
@@ -1374,7 +1387,9 @@ export function retireFriend(this: World, c: Creature) {
   const near = Math.hypot(c.x - this.look.x, c.z - this.look.z) < 10
   if (c.team === 'friend' || near) this.say(`${this.nm(c)}は じゅみょうを むかえ… しずかに ねむりについた`)
   this.burst(c.x, this.ground(c) + 0.8, c.z, 'heart', 5, 1.6)
-  if (c.team === 'friend' && this.eggs.length < 5 && this.kidCount() < MAX_KIDS && this.friendCount() + this.eggs.filter((e) => !e.wild).length <= MAX_FRIENDS && Math.random() < 0.6) {
+  // ひかりを のこす（つぎの 子は その あかりから：parts/lights.ts）。しくみの 無い 箱庭は 今までどおり たまご
+  const lit = c.team === 'friend' && this.leaveLight(c)
+  if (!lit && c.team === 'friend' && this.eggs.length < 5 && this.kidCount() < MAX_KIDS && this.friendCount() + this.eggs.filter((e) => !e.wild).length <= MAX_FRIENDS && Math.random() < 0.6) {
     this.layEgg(c.x + 0.6, c.z + 0.3, [c.sp.id], 30)
     this.say(`${this.nm(c)}の いたところに たまごが のこっていた`)
   }
@@ -1398,6 +1413,7 @@ export function retirePet(this: World) {
   this.flash = 0.7
   this.setState(p, 'sleep', 4)
   this.placeMemorial(p.x, p.z)
+  this.leaveLight(p)
   this.burst(p.x, this.ground(p) + 0.8, p.z, 'heart', 8, 2)
   // 天に のぼる 光の柱と、のぼっていく 光の粒
   this.skyfx.ascend(p.x, this.stage.heightAt(p.x, p.z), p.z, 4.2)
@@ -1423,6 +1439,7 @@ export function rebirth(this: World, old: Species) {
   this.care = { power: this.care.power * 0.3, guard: this.care.guard * 0.3, spirit: this.care.spirit * 0.3 }
   this.xp = 0
   this.eatenOf.set(p, {})
+  this.lifeStart(p, `だい${this.stats.gen}せだいとして うまれた`)
   const legacy = 1 + Math.min(0.4, 0.05 * (this.stats.gen - 1))
   p.sp = sp
   // 次の代は見た目も新しく（もようのシード・3% で色ちがい）
@@ -1606,6 +1623,12 @@ export function updateEggs(this: World, dt: number) {
         }
       } else {
         this.stats.children++
+        if (e.light) {
+          // あかりから うまれた 子：ともした だいの 性格と しごとを もつ
+          if (e.light.bias) baby.bias = e.light.bias
+          if (e.light.role) baby.calling = e.light.role
+          this.lifeStart(baby, `${e.light.name}の あかりから うまれた`, e.light.name)
+        } else this.lifeStart(baby, 'たまごから うまれた')
         this.stat('hatched')
         if (e.deco) this.earn(10)
         this.say(e.deco ? `${SEASON_INFO[e.deco].egg}から ${star}${SPECIES[id].name}が うまれた！` : fam ? `${FAMILY_NAME[e.kind]}のたまごから ${star}${SPECIES[id].name}が うまれた！` : `たまごから ${star}${SPECIES[id].name}の こどもが うまれた！`)
@@ -1695,6 +1718,7 @@ export function updateSettlers(this: World, dt: number) {
   c.tx = t.x + (Math.random() - 0.5) * 4
   c.tz = t.z + 2 + Math.random() * 2
   this.setState(c, 'wander', 40)
+  this.lifeStart(c, `${FAMILY_NAME[fam]}の とちから ひっこしてきた`)
   this.updateDex()
   this.say(this.stage.start ? `${this.nm(c)}が しろの あいた へやに ひっこしてきた！` : `${this.nm(c)}が ${empty ? 'あきやを みつけて ' : ''}まちに ひっこしてきた！`)
   this.mark(p.x, p.z, 1)
@@ -1771,6 +1795,7 @@ export function castHeal(this: World, c: Creature): number {
   c.healCd = 18 - c.sp.tier * 2
   this.addCare(c, 'spirit', 1)
   this.gainXp(c, 1)
+  if (near.some((o) => o !== c)) this.lifeCount(c, 'heals')
   if (c === this.pet || Math.hypot(c.x - this.look.x, c.z - this.look.z) < 10) this.say(`${this.nm(c)}の ${sk.name}！ ${near.length > 1 ? `${near.length}ひき` : near[0] === c ? 'じぶん' : near[0].sp.name}を なおした`)
   this.onSfx('skill')
   return near.length

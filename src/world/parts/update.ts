@@ -172,6 +172,7 @@ export function update(this: World, dt: number) {
   this.updateFestival(dt)
   this.updateMarket(dt)
   this.updateAge(dt)
+  this.updateLife(dt)
   this.updateTreasures(dt)
   this.updateDecor(dt)
   this.updateArmy(dt)
@@ -295,6 +296,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
       c.life = newLife()
       this.giveNick(c)
       this.burst(c.x, this.ground(c) + this.size(c), c.z, 'heart', 6, 1.5)
+      this.lifeStart(c, 'のはらで であって なかまに なった')
       this.say(`${this.nm(c)}が なかまに なった！`)
       this.stat('friends')
       this.onSfx('friend')
@@ -736,6 +738,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
           if (to.food && to.food !== f && this.foods.includes(to.food)) to.food.taken = null
           f.taken = to
           to.food = f
+          this.lifeCount(c, 'meals')
           this.setState(to, 'eat', 2.2)
           this.popups.push({ pos: new THREE.Vector3(c.x, this.ground(c) + this.size(c) + 0.3, c.z), text: 'どうぞ！', color: '#ffd0a0', t: 0 })
           this.gainXp(c, 1)
@@ -1612,6 +1615,7 @@ export function updateLightPools(this: World, dt: number) {
       }
     }
     for (const p of (this.decor?.userData.lamps as { x: number; y: number; z: number }[] | undefined) ?? []) src.push({ ...p, k: 0.8 })
+    for (const l of this.life.lamps) if (l.recs.length) src.push({ x: l.x, y: this.stage.heightAt(l.x, l.z) + 1.5, z: l.z, k: 0.7 + Math.min(0.5, l.recs.length * 0.08) })
     for (const b of this.structs) {
       if (b.stage !== this.stageIndex || !this.structDone(b)) continue
       if (b.kind === 'diner' || b.kind === 'market' || b.kind === 'tower' || b.kind === 'fort') src.push({ x: b.x, y: this.stage.heightAt(b.x, b.z) + 1.4, z: b.z + 0.6, k: b.kind === 'diner' ? 1 : 0.8 })

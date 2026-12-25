@@ -90,6 +90,7 @@ export function describe(this: World, p: Pick): { title: string; sub: string; li
       if (c === this.pet) lines.push(`ほうしん：${PLAN_NAME[this.petPlan]}`, `　${PLAN_DESC[this.petPlan]}`)
       else if (this.ally(c)) lines.push(...(c.grow > 0 || c.sp.tier < 2 ? ['やくわり：まだ こども', '　あそんで そだつ'] : [`やくわり：${ROLE_NAME[c.role]}`, `　${ROLE_DESC[c.role]}`]))
       lines.push(`いま：${this.taskOf(c)}`)
+      if (c.bio?.ev.length && this.ally(c)) lines.push(`きろく：${c.bio.ev[c.bio.ev.length - 1][1]}`)
       if (this.ally(c) && c.sp.tier >= 2 && c.grow === 0) lines.push(`わざ：${SKILLS[c.sp.id]?.name ?? '-'}・${HEAL_SKILLS[familyOf(c.sp.id)].name}`)
       if (c.mover) lines.push('ウィジェットで そだった こ（とても ながいき）')
       if (c.fav) lines.push('♥ おし（すこし ながいき＆げんき）')

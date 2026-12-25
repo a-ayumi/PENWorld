@@ -203,7 +203,10 @@ export function updateWar(this: World, dt: number) {
       this.earn(20, op.x, op.z)
       // 部隊は 町へ かえる
       // 2026-11-17：とった 部隊は 1 分 ほど その 拠点に のこって まもる（すぐ 帰ると 敵に とりかえされて いた）
-      for (const c of allies) if (c.squad === this.outposts.indexOf(op)) c.garrison = this.time + 60
+      for (const c of allies) if (c.squad === this.outposts.indexOf(op)) {
+        c.garrison = this.time + 60
+        this.lifeNote(c, `${op.name}の きょてんを とった`)
+      }
     } else this.say(before === 'ally' ? `${op.name}の きょてんを てきに とられた…` : `てきが ${op.name}の きょてんを とった`)
   }
   // めぐみ：60 秒ごとに 味方の 拠点 1 つにつき 資材 1 つと 食べ物 1 つを 町の そばに。敵の 拠点は 敵の 城を 育てる
@@ -403,6 +406,7 @@ export function conquer(this: World) {
       this.creatures.splice(this.creatures.indexOf(c), 1)
     } else if (c.squad === SIEGE) {
       c.squad = -1
+      this.lifeNote(c, 'てきの しろを おとした')
       this.setState(c, 'happy', 2.5)
     }
   }
