@@ -46,16 +46,16 @@ public struct VPetGlass: Codable, Sendable, Equatable {
         guard columns > 0, rows > 0, pixels.count >= width * height * 4 else { return [] }
         func isMark(_ x: Int, _ y: Int, loose: Bool = false) -> Bool {
             guard x >= 0, y >= 0, x < width, y < height else { return false }
-            let i = (y * width + x) * 4
-            let (red, green, blue) = (Int(pixels[i]), Int(pixels[i + 1]), Int(pixels[i + 2]))
+            let index = (y * width + x) * 4
+            let (red, green, blue) = (Int(pixels[index]), Int(pixels[index + 1]), Int(pixels[index + 2]))
             return loose ? min(red, blue) > green + 80 : red > 190 && green < 110 && blue > 190
         }
         // まんなかから はしまで 1 ピクセルずつ。ふちの 光（うすい 1 ピクセル）も 中に 入れる
-        func reach(_ x: Int, _ y: Int, _ dx: Int, _ dy: Int) -> Int {
+        func reach(_ x: Int, _ y: Int, _ stepX: Int, _ stepY: Int) -> Int {
             var far = 0
-            while isMark(x + dx * (far + 1), y + dy * (far + 1)) { far += 1 }
+            while isMark(x + stepX * (far + 1), y + stepY * (far + 1)) { far += 1 }
             var rim = 0
-            while rim < 1, isMark(x + dx * (far + 1), y + dy * (far + 1), loose: true) { far += 1; rim += 1 }
+            while rim < 1, isMark(x + stepX * (far + 1), y + stepY * (far + 1), loose: true) { far += 1; rim += 1 }
             return far
         }
         var seen = [Bool](repeating: false, count: columns * rows)
@@ -67,14 +67,14 @@ public struct VPetGlass: Codable, Sendable, Equatable {
             while let cell = stack.popLast() {
                 let (x, y) = (cell % columns, cell / columns)
                 (left, right, top, bottom) = (min(left, x), max(right, x), min(top, y), max(bottom, y))
-                for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
-                    where nx >= 0 && ny >= 0 && nx < columns && ny < rows && !seen[ny * columns + nx] && isMark(
-                        nx * step,
-                        ny * step
+                for (nextX, nextY) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+                    where nextX >= 0 && nextY >= 0 && nextX < columns && nextY < rows && !seen[nextY * columns + nextX] && isMark(
+                        nextX * step,
+                        nextY * step
                     )
                 {
-                    seen[ny * columns + nx] = true
-                    stack.append(ny * columns + nx)
+                    seen[nextY * columns + nextX] = true
+                    stack.append(nextY * columns + nextX)
                 }
             }
             let (x, y) = ((left + right) / 2 * step, (top + bottom) / 2 * step)

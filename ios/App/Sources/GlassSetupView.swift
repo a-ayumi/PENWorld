@@ -97,9 +97,9 @@ struct GlassSetupView: View {
         }
     }
 
-    private func mark(_ on: Bool) {
-        marking = on
-        try? store.setMarking(on ? Date().addingTimeInterval(VPetGlass.markTime) : nil)
+    private func mark(_ pink: Bool) {
+        marking = pink
+        try? store.setMarking(pink ? Date().addingTimeInterval(VPetGlass.markTime) : nil)
         WidgetCenter.shared.reloadTimelines(ofKind: PulsarConstants.widgetKind)
     }
 

@@ -8,7 +8,7 @@ enum PetArt {
     static let columns = 8
 
     /// 1 回の 描きなおしで 同じ 絵を 何十回も つかうので、読んだ 物を おぼえて おく（NSCache は どの スレッドからでも よい）
-    private nonisolated(unsafe) static let cache = NSCache<NSString, UIImage>()
+    nonisolated(unsafe) static let cache = NSCache<NSString, UIImage>()
 
     private static func cached(_ key: String, _ make: () -> UIImage?) -> UIImage? {
         if let image = cache.object(forKey: key as NSString) { return image }

@@ -9,19 +9,19 @@ struct VPetGlassTests {
         var out = [UInt8](repeating: 255, count: width * height * 4)
         for y in 0 ..< height {
             for x in 0 ..< width {
-                let i = (y * width + x) * 4
-                (out[i], out[i + 1], out[i + 2]) = (UInt8(x * 200 / width), UInt8(y * 200 / height), 120)
+                let index = (y * width + x) * 4
+                (out[index], out[index + 1], out[index + 2]) = (UInt8(x * 200 / width), UInt8(y * 200 / height), 120)
             }
         }
         for spot in spots {
             let round = 40
             for y in 0 ..< spot.height {
                 for x in 0 ..< spot.width {
-                    let dx = max(0, round - min(x, spot.width - 1 - x)), dy = max(0, round - min(y, spot.height - 1 - y))
-                    guard dx * dx + dy * dy <= round * round else { continue }
+                    let outX = max(0, round - min(x, spot.width - 1 - x)), outY = max(0, round - min(y, spot.height - 1 - y))
+                    guard outX * outX + outY * outY <= round * round else { continue }
                     let edge = min(x, y, spot.width - 1 - x, spot.height - 1 - y) == 0
-                    let i = ((spot.y + y) * width + spot.x + x) * 4
-                    (out[i], out[i + 1], out[i + 2]) = edge ? (255, 150, 255) : (252, 4, 250)
+                    let index = ((spot.y + y) * width + spot.x + x) * 4
+                    (out[index], out[index + 1], out[index + 2]) = edge ? (255, 150, 255) : (252, 4, 250)
                 }
             }
         }
