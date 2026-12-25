@@ -1,12 +1,13 @@
 import { EGG_COLORS, type EggKind } from './monsters'
 import type { ItemKind } from './items'
 import type { StructKind } from './structures'
+import type { Good } from './goods'
 
 /**
  * ショップの商品・見た目（タブ・ドット絵アイコン・説明・買えない理由の色）。
  * 画面は 320×320 の HUD に描く。World.ts からは drawShop() / shopTap() を呼ぶだけ。
  */
-export type ShopCat = 'food' | 'item' | 'egg' | 'plan' | 'work' | 'land'
+export type ShopCat = 'food' | 'item' | 'egg' | 'plan' | 'work' | 'land' | 'widget'
 export type ShopFood = 'meat' | 'sweet' | 'nut'
 
 export interface ShopItem {
@@ -23,6 +24,8 @@ export interface ShopItem {
   kit?: boolean
   plan?: StructKind
   land?: 1 | 2
+  /** iOS の ウィジェットの たね・すみか */
+  good?: Good
 }
 
 export const SHOP_CATS: { id: ShopCat; name: string }[] = [
@@ -37,6 +40,10 @@ export function setShopLand(on: boolean) {
   const i = SHOP_CATS.findIndex((t) => t.id === 'land')
   if (!on && i >= 0) SHOP_CATS.splice(i, 1)
   if (on && i < 0) SHOP_CATS.push({ id: 'land', name: 'かいたく' })
+}
+/** ウィジェットの 品は iOS アプリの 中だけ（`World.openGoods()`） */
+export function setShopWidget() {
+  if (!SHOP_CATS.some((t) => t.id === 'widget')) SHOP_CATS.push({ id: 'widget', name: 'ウィジェット' })
 }
 /** いま 見せている タブの 品か */
 export const shownCat = (cat: ShopCat) => SHOP_CATS.some((t) => t.id === cat)
@@ -84,6 +91,10 @@ export const SHOP: ShopItem[] = [
 
   { id: 'land1', cat: 'land', icon: 'land', name: 'かいたく ①', price: 250, desc: 'はこにわが 64 → 80 に ひろがる。\n家や たてもの・置き物は そのまま', land: 1 },
   { id: 'land2', cat: 'land', icon: 'land', name: 'かいたく ②', price: 500, desc: 'はこにわが 80 → 96 に ひろがる。\nおおきな むらを つくれる', land: 2 },
+  { id: 'w-hoshioka', cat: 'widget', icon: 'w-star', name: 'すみか：星ふる おか', price: 500, desc: 'ウィジェットの けしきが ふえる。\nてんもんだいと ながれ星の 夜', good: 'hoshioka' },
+  { id: 'w-ameyado', cat: 'widget', icon: 'w-rain', name: 'すみか：あめの まちかど', price: 500, desc: 'ウィジェットの けしきが ふえる。\nあめの 日の みせさきと 水たまり', good: 'ameyado' },
+  { id: 'w-snow', cat: 'widget', icon: 'w-snow', name: 'たね：ゆきの なかま', price: 1200, desc: 'ウィジェットで そだつ なかまが 6しゅ\nふえる。ゆきの すみかつき', good: 'snow' },
+  { id: 'w-desert', cat: 'widget', icon: 'w-desert', name: 'たね：さばくの なかま', price: 1200, desc: 'ウィジェットで そだつ なかまが 6しゅ\nふえる。オアシスの すみかつき', good: 'desert' },
 ]
 
 /** 買えるか？ と、買えない理由（色で見せる） */
@@ -166,6 +177,10 @@ const PAL: Record<string, string> = {
   C: '#2f9fd0', p: '#ff8fb1', P: '#ffd0df', u: '#b48cff', k: '#2b2f4a', m: '#ff5ed9', e: '#8fd3ff',
 }
 const ICONS: Record<string, string[]> = {
+  'w-star': ['.nnnnnnn.', 'nn.nnnynn', 'nnnnnyyyn', 'nYnnnnynn', 'nnnnnnnnn', 'nnnnSSnnn', 'nnnSuuSnn', 'ggggggggg', '.ggggggg.'],
+  'w-rain': ['.sssssss.', 'sesrrrses', 'ssrrRrrss', 'srrrRrrrs', 'rrrrrrrrr', 'sssebssse', 'sesssbsss', 'sssssbses', '.sssbbss.'],
+  'w-snow': ['....e....', '.e..e..e.', '..e.w.e..', '...www...', 'eewwwwwee', '...www...', '..e.w.e..', '.e..e..e.', '....e....'],
+  'w-desert': ['...gg....', '...gl..g.', 'g..gl..g.', 'gl.gl.gg.', '.ggglgg..', '...gl....', '...gl....', 'tttttttt.', '.ttttttt.'],
   sweet: ['....g....', '...gg.g..', '..ppppp..', '.pPPpppp.', '.pPppppp.', '.ppppppp.', '.ppppppp.', '..ppppp..', '...ppp...'],
   nut: ['..bbbbb..', '.bBBBBBb.', 'bbbbbbbbb', '.BBBBBBB.', '.BtBBBtB.', '.BtBBBBB.', '..BBBBB..', '...BBB...', '....b....'],
   meat: ['..rrrr...', '.rRRrrr..', 'rRrrrrrr.', 'rrrrrrrr.', '.rrrrrr..', '..rrrr...', '.ww......', 'ww.......', 'w........'],
@@ -346,6 +361,7 @@ function keeperLine(it: ShopItem, ck: ShopCheck, coins: number): string {
   if (ck.tone === 'full') return 'それは もう じゅうぶん\nあるようじゃ'
   if (ck.tone === 'lock') return 'それは まだ はやいのう'
   if (ck.tone === 'done') return 'それは もう すんだ はなしじゃ'
+  if (it.cat === 'widget') return 'iPhoneの ホームがめんに\nとどける しなじゃ'
   if (it.cat === 'work') return 'まちの だいこうじじゃ！\nじっくり かかるが ええぞ'
   if (it.cat === 'plan') return 'せっけいずじゃな。\nしょくにんたちに つたえよう'
   if (it.cat === 'land') return 'あたらしい とちか…\nゆめが ひろがるのう'

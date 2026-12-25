@@ -111,6 +111,11 @@ public struct VPet: Codable, Sendable, Equatable {
     public internal(set) var records: [VPetRecord] = []
     /// もって いる せかいパック（アプリが StoreKit で たしかめて 入れる・`setPacks`）
     public internal(set) var packs: [String] = []
+    /// 箱庭の コインで ふやした 系統と すみか（`addGoods`）
+    public internal(set) var goods: [String] = []
+    /// えらんだ すみか（nil = その子の ふるさと）と、つぎの たねに ならべる 系統。読む 時は `home` / `nextFamily`
+    var homeID: String?
+    var nextID: String?
     /// 箱庭へ ひっこした 子の 記録。箱庭の セーブに 入ったと わかるまで のこす（`confirmMoves`）
     public internal(set) var moves: [VPetMove] = []
 

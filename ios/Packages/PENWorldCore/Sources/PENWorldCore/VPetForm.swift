@@ -1,6 +1,6 @@
 import Foundation
 
-/// 系統。はじめから 7 つ + 買った せかいパック（`VPetPack`）。絵は `tools/widget/pets.py`（ウィジェットだけの オリジナルの 子）
+/// 系統。はじめから 7 つ + 箱庭の コインで 2 つ（`VPetGoods`）+ 買った パック（`VPetPack`）。絵は `tools/widget/pets.py`（ウィジェットだけの オリジナルの 子）
 public struct VPetFamily: RawRepresentable, Codable, Sendable, Hashable, CaseIterable {
     typealias Line = [(id: String, name: String)]
 
@@ -29,11 +29,17 @@ public struct VPetFamily: RawRepresentable, Codable, Sendable, Hashable, CaseIte
     public static let bird = VPetFamily(known: "bird")
     public static let water = VPetFamily(known: "water")
     public static let monster = VPetFamily(known: "monster")
+    public static let snow = VPetFamily(known: "snow")
+    public static let desert = VPetFamily(known: "desert")
 
     /// はじめから いる 7 系統
     public static let allCases = builtin.map { VPetFamily(known: $0.id) }
+    /// 箱庭の お店で コインと こうかんする 系統（もって いるかは `VPet.goods`）
+    public static let coined = coin.map { VPetFamily(known: $0.id) }
     /// この ビルドに 入って いる パックの 系統（もって いるかは `VPet.packs`）
     public static let packed = VPetPack.all.map { VPetFamily(known: $0.id) }
+    /// この ビルドに 絵が ある ぜんぶ
+    public static let known = allCases + coined + packed
 
     /// うまれたて → こども → おとな（ちから / まもり / こころ）→ ぬし
     static let builtin = [
@@ -67,11 +73,22 @@ public struct VPetFamily: RawRepresentable, Codable, Sendable, Hashable, CaseIte
         ]),
     ]
 
+    static let coin = [
+        Kind(id: "snow", title: "ゆき", line: [
+            ("yukiporo", "ユキポロ"), ("okojon", "オコジョン"), ("goroshiro", "ゴロシロ"),
+            ("kamakuro", "カマクロ"), ("fuburin", "フブリン"), ("yukimanmo", "ユキマンモ"),
+        ]),
+        Kind(id: "desert", title: "さばく", line: [
+            ("tsubokko", "ツボッコ"), ("fenemo", "フェネモ"), ("sasogon", "サソゴン"),
+            ("tsubomajiro", "ツボマジロ"), ("ranpurin", "ランプリン"), ("oarakuda", "オアラクダ"),
+        ]),
+    ]
+
     private static let table: [String: Kind] = {
         let more = VPetPack.all.map { pack in
             Kind(id: pack.id, title: pack.family.title, line: pack.family.line.map { (id: $0[0], name: $0[1]) })
         }
-        return Dictionary((builtin + more).map { ($0.id, $0) }) { first, _ in first }
+        return Dictionary((builtin + coin + more).map { ($0.id, $0) }) { first, _ in first }
     }()
 
     public var title: String { Self.table[rawValue]?.title ?? "" }
@@ -93,12 +110,6 @@ public struct VPetFamily: RawRepresentable, Codable, Sendable, Hashable, CaseIte
     }
 
     public var seedImage: String { "seed_\(rawValue)" }
-    public var homeImage: String { "home_\(rawValue)" }
-    /// 背景が すける 時の 景色（空が 無い）
-    public func cutImage(wide: Bool, night: Bool) -> String {
-        "cut_\(rawValue)_\(wide ? "wide" : "square")\(night ? "_night" : "")"
-    }
-
     public var seedFont: String { "PulsarSeed\(rawValue.capitalized)" }
 }
 
@@ -125,7 +136,7 @@ public enum VPetGrade: Int, Codable, Sendable, Comparable {
     }
 }
 
-/// すがた（42 種 + パックの 6 種ずつ）。箱庭の `movers.ts` も 同じ 番号なので、ひっこしても おなじ 姿の まま
+/// すがた（42 種 + コインの 12 種 + パックの 6 種ずつ）。箱庭の `movers.ts` も 同じ 番号なので、ひっこしても おなじ 姿の まま
 public struct VPetForm: RawRepresentable, Codable, Sendable, Hashable {
     public let rawValue: String
     public let family: VPetFamily
@@ -133,7 +144,7 @@ public struct VPetForm: RawRepresentable, Codable, Sendable, Hashable {
 
     /// 知らない 名前なら nil（セーブは 信用しない）
     public init?(rawValue: String) {
-        for family in VPetFamily.allCases + VPetFamily.packed {
+        for family in VPetFamily.known {
             if let index = family.line.firstIndex(where: { $0.id == rawValue }) {
                 self.init(family, index)
                 return
@@ -151,7 +162,7 @@ public struct VPetForm: RawRepresentable, Codable, Sendable, Hashable {
     /// はじめから いる 42 種
     public static let all = forms(VPetFamily.allCases)
     /// この ビルドに 絵が ある ぜんぶ
-    public static let known = all + forms(VPetFamily.packed)
+    public static let known = forms(VPetFamily.known)
 
     private static func forms(_ families: [VPetFamily]) -> [VPetForm] {
         families.flatMap { family in family.line.indices.map { VPetForm(family, $0) } }

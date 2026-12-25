@@ -8,7 +8,7 @@ enum PixelIconKind {
     case wave, spike, block, heart, sleep, star, home, miss, hidden, seed
     case rise, next, good, eye, sun, face, alert
     case ladder
-    case leaf, flame, cat, gear, wing, drop, ghost
+    case leaf, flame, cat, gear, wing, drop, ghost, flake, cactus
     /// せかいパックの しるし
     case pack([String])
 
@@ -49,6 +49,8 @@ enum PixelIconKind {
         case .bird: self = .wing
         case .water: self = .drop
         case .monster: self = .ghost
+        case .snow: self = .flake
+        case .desert: self = .cactus
         default: self = family.pack.map { .pack($0.family.icon) } ?? .seed
         }
     }
@@ -151,6 +153,28 @@ enum PixelIconKind {
         case .wing: ["#######..", ".#######.", "..#######", "#.#######", ".########", "..######.", "...####..", "....#...."]
         case .drop: ["....#....", "...###...", "...###...", "..#####..", ".#######.", ".##.####.", ".##.####.", "..#####.."]
         case .ghost: ["..#####..", ".#######.", ".#.###.#.", ".#.###.#.", ".#######.", ".#######.", ".#######.", ".#.#.#.#."]
+        case .flake: [
+                "....#....",
+                ".#..#..#.",
+                "..#.#.#..",
+                "...###...",
+                "#########",
+                "...###...",
+                "..#.#.#..",
+                ".#..#..#.",
+                "....#....",
+            ]
+        case .cactus: [
+                "...##....",
+                "...##..#.",
+                "#..##..#.",
+                "#..##..#.",
+                "#..#####.",
+                "#####....",
+                "...##....",
+                "...##....",
+                "..####...",
+            ]
         case let .pack(rows): rows
         case .seed: ["...###..#", "..#####.#", ".######.#", ".######.#", ".#####.#.", "#.##..#..", "#....##..", ".####...."]
         }

@@ -122,8 +122,11 @@ targets:
           - PulsarCareDenkyu.ttf
           - PulsarCareDokango.ttf
           - PulsarCareDorokabe.ttf
+          - PulsarCareFenemo.ttf
+          - PulsarCareFuburin.ttf
           - PulsarCareFuguru.ttf
           - PulsarCareFukuroo.ttf
+          - PulsarCareGoroshiro.ttf
           - PulsarCareHanmaro.ttf
           - PulsarCareHappara.ttf
           - PulsarCareHasamiza.ttf
@@ -132,6 +135,7 @@ targets:
           - PulsarCareHinokoro.ttf
           - PulsarCareHinomijika.ttf
           - PulsarCareIwayoro.ttf
+          - PulsarCareKamakuro.ttf
           - PulsarCareKasabon.ttf
           - PulsarCareKawaraneko.ttf
           - PulsarCareKedama.ttf
@@ -143,25 +147,35 @@ targets:
           - PulsarCareMoguma.ttf
           - PulsarCareMorinushi.ttf
           - PulsarCareNejikko.ttf
+          - PulsarCareOarakuda.ttf
+          - PulsarCareOkojon.ttf
           - PulsarCareOnagahime.ttf
           - PulsarCareOnigoro.ttf
           - PulsarCareOrugon.ttf
           - PulsarCarePowan.ttf
+          - PulsarCareRanpurin.ttf
+          - PulsarCareSasogon.ttf
           - PulsarCareSoraootori.ttf
           - PulsarCareSuzuko.ttf
           - PulsarCareToudaikujira.ttf
           - PulsarCareTourojishi.ttf
+          - PulsarCareTsubokko.ttf
+          - PulsarCareTsubomajiro.ttf
           - PulsarCareTsukikurage.ttf
           - PulsarCareTsumemaru.ttf
           - PulsarCareYakou.ttf
           - PulsarCareYanegami.ttf
           - PulsarCareYomineko.ttf
           - PulsarCareYougan.ttf
+          - PulsarCareYukimanmo.ttf
+          - PulsarCareYukiporo.ttf
           - PulsarSeedBird.ttf
           - PulsarSeedCat.ttf
+          - PulsarSeedDesert.ttf
           - PulsarSeedForest.ttf
           - PulsarSeedMachine.ttf
           - PulsarSeedMonster.ttf
+          - PulsarSeedSnow.ttf
           - PulsarSeedVolcano.ttf
           - PulsarSeedWater.ttf
           - PulsarWalkAwatama.ttf
@@ -171,8 +185,11 @@ targets:
           - PulsarWalkDenkyu.ttf
           - PulsarWalkDokango.ttf
           - PulsarWalkDorokabe.ttf
+          - PulsarWalkFenemo.ttf
+          - PulsarWalkFuburin.ttf
           - PulsarWalkFuguru.ttf
           - PulsarWalkFukuroo.ttf
+          - PulsarWalkGoroshiro.ttf
           - PulsarWalkHanmaro.ttf
           - PulsarWalkHappara.ttf
           - PulsarWalkHasamiza.ttf
@@ -181,6 +198,7 @@ targets:
           - PulsarWalkHinokoro.ttf
           - PulsarWalkHinomijika.ttf
           - PulsarWalkIwayoro.ttf
+          - PulsarWalkKamakuro.ttf
           - PulsarWalkKasabon.ttf
           - PulsarWalkKawaraneko.ttf
           - PulsarWalkKedama.ttf
@@ -192,20 +210,28 @@ targets:
           - PulsarWalkMoguma.ttf
           - PulsarWalkMorinushi.ttf
           - PulsarWalkNejikko.ttf
+          - PulsarWalkOarakuda.ttf
+          - PulsarWalkOkojon.ttf
           - PulsarWalkOnagahime.ttf
           - PulsarWalkOnigoro.ttf
           - PulsarWalkOrugon.ttf
           - PulsarWalkPowan.ttf
+          - PulsarWalkRanpurin.ttf
+          - PulsarWalkSasogon.ttf
           - PulsarWalkSoraootori.ttf
           - PulsarWalkSuzuko.ttf
           - PulsarWalkToudaikujira.ttf
           - PulsarWalkTourojishi.ttf
+          - PulsarWalkTsubokko.ttf
+          - PulsarWalkTsubomajiro.ttf
           - PulsarWalkTsukikurage.ttf
           - PulsarWalkTsumemaru.ttf
           - PulsarWalkYakou.ttf
           - PulsarWalkYanegami.ttf
           - PulsarWalkYomineko.ttf
           - PulsarWalkYougan.ttf
+          - PulsarWalkYukimanmo.ttf
+          - PulsarWalkYukiporo.ttf
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
