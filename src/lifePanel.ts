@@ -6,6 +6,7 @@ import './life.css'
 import type { World } from './world/World'
 import { portraitFor, variantOf } from './world/monsters'
 import { LOOKS, LOOK_AT } from './world/character'
+import { CASTLES } from './world/regioncastle'
 import { FLAME, LAMPS, kindName, type LifeOpen, type LifeRec } from './world/parts/lights'
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) {
@@ -120,9 +121,54 @@ export function initLifePanel(world: World) {
     body.append(gauges(), el('p', 'lf-note', 'いのちの あかりを ともした だいと、すんでいる 子の しごとで、まちの やねや かざりが かわっていく。ちがう だいに ともしつづけると、べつの すがたに なる。'))
   }
 
+  /** ほかの 地方の 城の 一覧：だんかい・街道の できぐあい。つながって いれば 旅人が 行ける */
+  function castles() {
+    const list = world.castleList()
+    if (!list.length) return
+    body.append(el('h3', undefined, 'みちで つながる しろ'))
+    for (const c of list) {
+      const b = button('', () => {
+        world.goCastle(c.tile)
+        hide()
+      })
+      b.classList.add('lf-place')
+      b.disabled = !c.linked
+      const state = c.owner === 'foe' ? 'てきの ものに なっている' : c.owner === 'none' ? 'まだ きょてんを とっていない' : !c.lv ? 'きょてんを とった。もうすぐ しろが たつ' : c.linked ? 'みちが つながっている' : `みちを つくっている（あと ${c.left} マス）`
+      b.append(el('b', undefined, `${c.place}${c.lv ? `「${c.name}」` : ''}`), el('span', undefined, `${c.lv ? '◆'.repeat(c.lv) + '◇'.repeat(4 - c.lv) + ' ' : ''}${state}`))
+      if (c.linked) b.append(el('span', undefined, '→ みに いく'))
+      else if (c.lv) {
+        const bar = el('i')
+        bar.style.width = `${c.road * 100}%`
+        bar.style.background = '#d8c08a'
+        const track = el('span', 'lf-bar')
+        track.append(bar)
+        b.append(track)
+      }
+      body.append(b)
+    }
+  }
+
+  function castle(tile: number) {
+    const c = world.castleList().find((o) => o.tile === tile)
+    const op = world.outposts.find((o) => o.tile === tile)
+    if (!c) return
+    const s = CASTLES[tile]
+    title.textContent = `${c.name} ${'◆'.repeat(c.lv)}${'◇'.repeat(4 - c.lv)}`
+    if (op && s) body.append(el('p', 'lf-note', `${s.desc}。${op.owner === 'foe' ? 'いまは てきの もの。' : ''}`))
+    body.append(el('p', 'lf-note', (c.lv === 4 ? 'かんせいした しろは てきに とられない。' : '') + (c.linked ? 'まちと みちで つながっている。めぐみが 2ばい とどき、なかまが たびに くる。' : c.lv ? `まちからの みちは あと ${c.left} マス。つながると めぐみが 2ばいに なる。` : '')))
+    if (c.linked) body.append(button('まちへ もどる', () => {
+      world.goCastle(-1)
+      hide()
+    }, true))
+    castles()
+  }
+
   function open(o: LifeOpen) {
     body.replaceChildren()
-    if (o.kind === 'town') town()
+    if (o.kind === 'town') {
+      town()
+      castles()
+    } else if (o.kind === 'castle') castle(o.tile)
     else if (o.kind === 'light') {
       const l = world.life.wait[o.i]
       if (!l) return

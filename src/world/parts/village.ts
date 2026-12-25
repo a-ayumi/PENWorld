@@ -1294,7 +1294,7 @@ export function smoke(this: World, x: number, y: number, z: number) {
   this.fx.push({ sprite: a.sprite, vx: 0.12 + Math.random() * 0.1, vy: 0.45, vz: 0, life: 1.6, max: 1.6, grav: 0 })
 }
 
-export function towerShot(this: World, b: Struct, foe: Creature) {
+export function towerShot(this: World, b: { x: number; z: number }, foe: Creature, power = 0) {
   const top = this.stage.heightAt(b.x, b.z) + 2.3 * BUILD_SCALE
   const ty = this.ground(foe) + this.size(foe) * 0.6
   const a = new SpriteAnim(this.orb('#ffe27a'), 0.22)
@@ -1304,7 +1304,7 @@ export function towerShot(this: World, b: Struct, foe: Creature) {
   const T = 0.22
   if (Math.hypot(b.x - this.look.x, b.z - this.look.z) < 12) this.onSfx('tower')
   this.fx.push({ sprite: a.sprite, vx: (foe.x - b.x) / T, vy: (ty - top) / T + 0.5 * 9 * T, vz: (foe.z - b.z) / T, life: T, max: T, grav: 9 })
-  const dmg = 4 + this.structs.filter((o) => o.kind === 'castle' && o.stage === this.stageIndex && this.structDone(o)).length * 2
+  const dmg = power || 4 + this.structs.filter((o) => o.kind === 'castle' && o.stage === this.stageIndex && this.structDone(o)).length * 2
   this.after(T, () => {
     if (!this.alive(foe)) return
     foe.hp -= dmg
@@ -1429,6 +1429,7 @@ export function wallSegs(this: World, ring: TownRing, inner: boolean) {
     const z = ring.cz + Math.sin(a) * ring.r
     if (Math.abs(x) > HALF - 0.6 || Math.abs(z) > HALF - 0.6) continue
     if (this.stage.street && this.stage.street.sd(x, z) < 0.5) continue
+    if ((this.stage.roads?.sd(x, z) ?? 9) < 0.8) continue
     if (Math.max(Math.abs(h(x + 0.5, z) - h(x - 0.5, z)), Math.abs(h(x, z + 0.5) - h(x, z - 0.5))) > 0.5) continue
     if (this.stage.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.5)) continue
     if ([...this.houses, ...this.foeHouses].some((o) => o.stage === here && Math.hypot(o.x - x, o.z - z) < 1.3 * BUILD_SCALE)) continue
@@ -2251,7 +2252,7 @@ export function settle(this: World) {
   // 大通りが できる 前の セーブ：道の 上の 物は となりへ、ふんすいは 広場へ
   const street = this.stage.street
   const st = this.stage.start
-  const onRoad = (x: number, z: number, r: number) => !!street && street.sd(x, z) < r + 0.1
+  const onRoad = (x: number, z: number, r: number) => (!!street && street.sd(x, z) < r + 0.1) || (this.stage.roads?.sd(x, z) ?? 9) < r + 0.1
   const nearTown = (x: number, z: number, r: number) => {
     if (!street || !st) return false
     const d = Math.hypot(x - st.x, z - st.z)
@@ -2579,7 +2580,7 @@ export function updateTreasures(this: World, dt: number) {
 export function wantTreasure(this: World, c: Creature) {
   const list = this.stage.treasures
   if (!list || Math.random() > 0.12) return false
-  const shut = list.map((t, i) => ({ t, i })).filter((e) => !this.chestOpen.has(e.i))
+  const shut = list.map((t, i) => ({ t, i })).filter((e) => !this.chestOpen.has(e.i) && Math.hypot(e.t.x - c.x, e.t.z - c.z) < 45) // 遠すぎると 道が 見つからず 何度も さがして 重い
   if (!shut.length) return false
   // 近い はこほど えらばれやすい
   shut.sort((a, b) => Math.hypot(a.t.x - c.x, a.t.z - c.z) - Math.hypot(b.t.x - c.x, b.t.z - c.z))
@@ -2622,6 +2623,7 @@ export function updateDecor(this: World, dt: number) {
   // 大通りの 石だたみ：町の 時代が かわると しきなおす
   const road = this.stage.street
   this.paths.street = road
+  this.paths.road = (x, z) => this.onRoad(x, z)
   const rk = road ? this.stageIndex + '|' + this.townEra() + '|' + lookKey(this.life.look) : ''
   if (rk !== this.streetKey) {
     this.streetKey = rk

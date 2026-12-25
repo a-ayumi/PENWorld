@@ -95,7 +95,7 @@ export function townStreet(start: { x: number; z: number }): Street {
 }
 
 /** 時代ごとの 石の 色と、石の 多さ（はじめは 土の 道に 石が まばら） */
-const PAVE: { stone: string[]; bed: string; fill: number }[] = [
+export const PAVE: { stone: string[]; bed: string; fill: number }[] = [
   { stone: ['#93825f', '#a08d68'], bed: '#806743', fill: 0.22 },
   { stone: ['#93825f', '#a08d68', '#867a5e'], bed: '#7a6444', fill: 0.62 },
   { stone: ['#928873', '#857c6a', '#9c917a'], bed: '#5f5548', fill: 0.97 },

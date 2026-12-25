@@ -5,6 +5,8 @@ import { footY } from './parts/creatures'
 import { keepRadius } from './parts/village'
 import { LAMPS, type LifeOpen } from './parts/lights'
 import { STRUCTS } from './structures'
+import { CASTLES } from './regioncastle'
+import { outpostR } from './parts/castles'
 
 export type HeroPose = 'idle' | 'walk1' | 'walk2' | 'dash' | 'wave' | 'inspect'
 
@@ -38,6 +40,7 @@ export type HeroTarget =
   | { kind: 'struct'; b: Struct; label: string }
   | { kind: 'keep'; x: number; label: string }
   | { kind: 'life'; open: LifeOpen; x: number; z: number; label: string }
+  | { kind: 'castle'; tile: number; x: number; z: number; label: string }
   | { kind: 'call'; label: string }
 
 /** 土けむりの 1 つぶ（使い回す） */
@@ -386,6 +389,16 @@ export class TravelerHero {
       const d = Math.hypot(st.x - this.x, st.z - this.z) - keepRadius(world.townEra(), world.castleRooms())
       if (d < 2.4 && d < score) best = { kind: 'keep', x: st.x, label: 'しらべる（おしろ）' }
     }
+    for (const o of world.outposts) {
+      if (!o.rooms || !CASTLES[o.tile]) continue
+      const d = Math.hypot(o.x - this.x, o.z - this.z) - outpostR(o)
+      if (d < 2.4 && d < score) best = { kind: 'castle', tile: o.tile, x: o.x, z: o.z, label: `しらべる（${CASTLES[o.tile].name}）` }
+    }
+    for (const f of world.freed) {
+      const d = Math.hypot(f.x - this.x, f.z - this.z) - keepRadius(f.era as never, f.rooms)
+      const tile = world.tileAt(f.x, f.z)
+      if (d < 2.4 && d < score && world.linked(tile)) best = { kind: 'castle', tile, x: f.x, z: f.z, label: 'しらべる（もと てきの しろ）' }
+    }
     // ひかりと だい：ひかりと、はこんで いる 時の だいは ほかの 物より 先
     const l = world.lifeNear(this.x, this.z)
     if (l?.kind === 'light') best = { kind: 'life', open: l, ...world.life.wait[l.i], label: `ひかりに ふれる（${world.life.wait[l.i].rec.name}）` }
@@ -457,6 +470,11 @@ export class TravelerHero {
     if (t.kind === 'life') {
       this.faceTo(t.x, t.z)
       world.onLife?.(t.open)
+      return
+    }
+    if (t.kind === 'castle') {
+      this.faceTo(t.x, t.z)
+      world.onLife?.({ kind: 'castle', tile: t.tile })
       return
     }
     if (t.kind === 'struct') {

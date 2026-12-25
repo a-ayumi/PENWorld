@@ -39,6 +39,8 @@ export function save(this: World) {
     townWalls: this.townWalls,
     castle: this.castleData,
     outposts: Object.fromEntries(this.outposts.map((o) => [o.tile, o.owner])),
+    castles: Object.fromEntries(this.outposts.filter((o) => o.rooms > 0).map((o) => [o.tile, o.rooms])),
+    roads: Object.fromEntries(Object.entries(this.roadLen).map(([k, v]) => [k, Math.round(v * 10) / 10])),
     war: { siege: this.siegeHp === null ? undefined : Math.round(this.siegeHp), max: Math.round(this.siegeMax), peace: Math.round(this.warPeace), gone: this.foeGone || undefined, base: this.foeBase ?? undefined, freed: this.freed },
     foeRooms: this.foeRooms,
     foeHouses: this.foeHouses.map((h) => ({ stage: h.stage, x: h.x, z: h.z, mats: h.mats, hp: Math.round(h.hp), era: h.era, age: Math.round(h.age) })),
@@ -213,6 +215,15 @@ export function load(this: World): boolean {
     this.savedOutposts = {}
     if (d.outposts && typeof d.outposts === 'object')
       for (const [k, v] of Object.entries(d.outposts as Record<string, unknown>)) if (Number.isInteger(+k) && +k >= 0 && +k < 9 && (v === 'ally' || v === 'foe')) this.savedOutposts[k] = v
+    // ほかの 地方の 城の 部屋と、街道の できた 長さ（地方の 番号 → 数）
+    const byTile = (v: unknown, max: number) => {
+      const out: Record<number, number> = {}
+      if (v && typeof v === 'object') for (const [k, n] of Object.entries(v as Record<string, unknown>)) if (/^[0-8]$/.test(k)) out[+k] = num(n as number, 0, max, 0)
+      return out
+    }
+    this.savedRooms = byTile(d.castles, 8)
+    for (const k in this.savedRooms) this.savedRooms[k] = Math.round(this.savedRooms[k])
+    this.roadLen = byTile(d.roads, 400)
     // 戦争の 決着：城攻めの 体力・平和の のこり・新しい 敵の 城の 場所・味方の 町に なった 昔の 敵の 町
     {
       const wr = (d.war && typeof d.war === 'object' ? d.war : {}) as Record<string, unknown>
