@@ -7,8 +7,23 @@ enum PetArt {
     static let cell = CGSize(width: 72, height: 68)
     static let columns = 8
 
+    /// 1 回の 描きなおしで 同じ 絵を 何十回も つかうので、読んだ 物を おぼえて おく（NSCache は どの スレッドからでも よい）
+    private nonisolated(unsafe) static let cache = NSCache<NSString, UIImage>()
+
+    private static func cached(_ key: String, _ make: () -> UIImage?) -> UIImage? {
+        if let image = cache.object(forKey: key as NSString) { return image }
+        guard let image = make() else { return nil }
+        cache.setObject(image, forKey: key as NSString)
+        return image
+    }
+
     static func image(_ name: String) -> UIImage? {
-        Bundle.main.url(forResource: name, withExtension: "png").flatMap { UIImage(contentsOfFile: $0.path) }
+        cached(name) { Bundle.main.url(forResource: name, withExtension: "png").flatMap { UIImage(contentsOfFile: $0.path) } }
+    }
+
+    /// すける ウィジェットの うしろ（切りとった 壁紙）
+    static func wall(_ url: URL) -> UIImage? {
+        cached(url.path) { UIImage(contentsOfFile: url.path) }
     }
 
     /// 1 コマだけ 切りだす
@@ -17,8 +32,9 @@ enum PetArt {
             x: CGFloat(frame.rawValue % columns) * cell.width,
             y: CGFloat(frame.rawValue / columns) * cell.height
         )
-        guard let part = image(sheet)?.cgImage?.cropping(to: CGRect(origin: origin, size: cell)) else { return nil }
-        return UIImage(cgImage: part)
+        return cached("\(sheet)#\(frame.rawValue)") {
+            image(sheet)?.cgImage?.cropping(to: CGRect(origin: origin, size: cell)).map { UIImage(cgImage: $0) }
+        }
     }
 }
 

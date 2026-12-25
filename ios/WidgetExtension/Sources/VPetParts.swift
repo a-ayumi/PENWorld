@@ -254,7 +254,7 @@ struct FloatingKey: View {
         let wanted = pet.isWanted(key)
         // する ことが ない「おせわ」は うすく
         let idle = key == .care && !wanted
-        Button(intent: VPetKeyIntent(key)) {
+        PetButton(key: key, pet: pet) {
             PixelIcon(
                 kind: PixelIconKind(key, pet: pet),
                 dot: dot,
@@ -265,7 +265,6 @@ struct FloatingKey: View {
             .background(wanted ? palette.mark : palette.base.opacity(0.62), in: RoundedRectangle(cornerRadius: 16))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(pet.title(of: key))
     }
 }

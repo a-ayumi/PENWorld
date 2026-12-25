@@ -186,14 +186,15 @@ body:has(#dress-panel:not([hidden]), #dex-panel:not([hidden]), #map-panel:not([h
 
 /* ===== 画面に 入っている 時の まわり：deslop-ui 適用（余分な枠・左縦線を撤廃し箱庭を主役に） ===== */
 #pad .pad-btns { display: none; }
-#side-stat { position: fixed; pointer-events: none; font: 700 calc(11px * var(--ts)) var(--font, system-ui), sans-serif; color: #e8e4d6;
+/* 液晶の すぐ 上に つむ（下を そろえて 上へ のびるので、行が ふえても 液晶に かさならない） */
+#side-top { position: fixed; display: flex; flex-direction: column; gap: 4px; pointer-events: none; z-index: 4; }
+#side-stat { pointer-events: none; font: 700 calc(11px * var(--ts)) var(--font, system-ui), sans-serif; color: #e8e4d6;
   display: flex; gap: 0; flex-wrap: wrap; background: rgba(18, 17, 15, 0.86); border: 1px solid rgba(243, 234, 216, 0.2); }
 #side-stat span { background: transparent; border: 0; border-right: 1px solid rgba(243, 234, 216, 0.14); border-radius: 0; padding: 3px 8px; white-space: nowrap; }
 #side-stat span.goal-chip { flex: 1 1 100%; border-right: 0; border-top: 1px solid rgba(217, 149, 34, 0.35); background: rgba(44, 32, 14, 0.88); color: #ffd984; font-weight: 800; }
-#order-queue { position: fixed; left: 12px; right: 12px; top: max(calc(env(safe-area-inset-top) + 104px), calc((100dvh - 100vw) / 2 + 24px));
-  display: flex; flex-wrap: wrap; gap: 4px; pointer-events: auto; z-index: 4; }
+#order-queue { display: flex; gap: 4px; pointer-events: auto; overflow-x: auto; scrollbar-width: none; }
 #order-queue[hidden] { display: none !important; }
-.oq-item { display: inline-flex; align-items: center; gap: 4px; background: rgba(18, 17, 15, 0.88);
+.oq-item { flex: none; display: inline-flex; align-items: center; gap: 4px; background: rgba(18, 17, 15, 0.88);
   border: 1px solid rgba(243, 234, 216, 0.24); padding: 2px 5px; font: 700 11px system-ui, sans-serif; color: #f3ead8; }
 .oq-item button { border: 1px solid rgba(243, 234, 216, 0.24); background: rgba(255, 255, 255, 0.08);
   color: #ffd984; font: 800 10px system-ui, sans-serif; padding: 1px 5px; cursor: pointer; border-radius: 0; }
@@ -245,16 +246,23 @@ body:has(#dress-panel:not([hidden]), #dex-panel:not([hidden]), #map-panel:not([h
 .map-cell:active { background: #d99522; color: #1b1304; }
 /* たて長（スマホ）：上にステータス、下にログ、最下部に2段コンソール（カメラ＋アクション）を密着集約 */
 @media (max-aspect-ratio: 1/1) {
-  #side-stat { left: 12px; right: 12px; top: max(calc(env(safe-area-inset-top) + 48px), calc((100dvh - 100vw) / 2 - 34px)); }
+  #side-top { left: 12px; right: 12px; bottom: calc((100dvh + 100vw) / 2 + 6px); }
   #hero-controls { bottom: calc((100dvh - 100vw) / 2 + 10px); }
   #side-log { left: 12px; right: 12px; top: calc((100dvh + 100vw) / 2 + 6px); bottom: calc(env(safe-area-inset-bottom) + 94px); }
   #pad .cam-bar { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 52px); max-width: none; flex-wrap: nowrap; }
   .act-bar { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 10px); }
   .act-bar button { flex: 1; }
 }
+/* 背の ひくい iPhone（SE など）は 上の すきまが せまい：1 行だけに して、予約は 液晶の 中へ */
+@media (min-aspect-ratio: 3/5) and (max-aspect-ratio: 1/1) {
+  #side-top { bottom: calc((100dvh + 100vw) / 2 + 2px); }
+  #side-stat { flex-wrap: nowrap; overflow: hidden; }
+  #side-stat span.goal-chip { display: none; }
+  #order-queue { position: absolute; left: 0; right: 0; top: calc(100% + 12px); }
+}
 /* よこ長（パソコン）：左の 黒い 所に ようす と ログ、右下に ボタン */
 @media (min-aspect-ratio: 1/1) {
-  #side-stat { left: 12px; top: 60px; width: calc((100vw - 100dvh) / 2 - 24px); }
+  #side-top { left: 12px; top: 60px; width: calc((100vw - 100dvh) / 2 - 24px); }
   #side-log { left: 10px; top: 120px; width: calc((100vw - 100dvh) / 2 - 20px); bottom: 130px; }
   .act-bar { right: calc(env(safe-area-inset-right) + 12px); bottom: calc(env(safe-area-inset-bottom) + 30px); flex-direction: column; width: calc((100vw - 100dvh) / 2 - 24px); max-width: 160px; }
   .cam-bar { max-width: calc((100vw - 100dvh) / 2 - 20px); flex-wrap: wrap; }

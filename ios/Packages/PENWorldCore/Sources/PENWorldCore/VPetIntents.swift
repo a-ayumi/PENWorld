@@ -5,7 +5,8 @@
     import UserNotifications
     import WidgetKit
 
-    /// ウィジェットの キー・ペットに さわる
+    /// ロック画面・Dynamic Island の キーと、はしご。`LiveActivityIntent` は アプリを うらで 起こしてから 動くので おそい。
+    /// ウィジェットの ふだんの キーは `VPetTapIntent`（ウィジェットの 中だけで すむ）
     public struct VPetKeyIntent: LiveActivityIntent {
         public static let title: LocalizedStringResource = "PULSAR の お世話"
         public static let description = IntentDescription("ごはん・とっくん・なでる などの お世話を します。")
@@ -39,8 +40,20 @@
                 pet = (try? store.update(now: now) { $0.returnFromAttic(now: now) }) ?? pet
             }
             WidgetCenter.shared.reloadTimelines(ofKind: PulsarConstants.widgetKind)
-            await scheduleAlerts(for: pet, now: now)
+            scheduleAlerts(for: pet, now: now)
             return pet
+        }
+
+        /// ウィジェットの ふだんの キー：保存だけ して すぐ もどる（待つ ことを しない。さわった ウィジェットは iPhone が 描きなおす）
+        public static func tap(_ key: VPetKey) {
+            let now = Date()
+            guard let pet = try? VPetStore().update(now: now, { $0.press(key, now: now) }) else { return }
+            scheduleAlerts(for: pet, now: now)
+            // ほかの 大きさも おいて いる 時だけ、そちらも そろえる
+            WidgetCenter.shared.getCurrentConfigurations { result in
+                let mine = (try? result.get())?.filter { $0.kind == PulsarConstants.widgetKind } ?? []
+                if mine.count > 1 { WidgetCenter.shared.reloadTimelines(ofKind: PulsarConstants.widgetKind) }
+            }
         }
 
         /// アプリを ひらいた 時：屋根裏が もう しまわれて いたら、ペットを 下に もどす
@@ -84,12 +97,15 @@
 
         private static let alertIDs = (0 ..< 5).map { "pulsar.vpet.\($0)" }
 
-        /// このまま ほうっておくと おきる ことを、先に 予約して おく（端末の 中だけの 通知）
-        public static func scheduleAlerts(for pet: VPet, now: Date = Date()) async {
+        /// このまま ほうっておくと おきる ことを、先に 予約して おく（端末の 中だけの 通知・返事は 待たない）
+        public static func scheduleAlerts(for pet: VPet, now: Date = Date()) {
             let center = UNUserNotificationCenter.current()
-            // まえの 版の 予約も けす
-            center.removePendingNotificationRequests(withIdentifiers: alertIDs + ["pulsar.care.hunger", "pulsar.care.clean"])
-            for (id, alert) in zip(alertIDs, pet.alerts(from: now, limit: alertIDs.count)) {
+            let alerts = pet.alerts(from: now, limit: alertIDs.count)
+            // 同じ 番号は 上書きに なるので、あまった 分と まえの 版の 予約だけ けす
+            center.removePendingNotificationRequests(
+                withIdentifiers: Array(alertIDs.dropFirst(alerts.count)) + ["pulsar.care.hunger", "pulsar.care.clean"]
+            )
+            for (id, alert) in zip(alertIDs, alerts) {
                 let content = UNMutableNotificationContent()
                 content.title = pet.name
                 content.body = alert.kind.body
@@ -98,7 +114,7 @@
                     timeInterval: max(1, alert.at.timeIntervalSince(now)),
                     repeats: false
                 )
-                try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+                center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
             }
         }
     }
