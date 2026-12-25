@@ -1,5 +1,5 @@
 @testable import PENWorld
-import PENWorldCore
+@testable import PENWorldCore
 import StoreKit
 import StoreKitTest
 import SwiftUI
