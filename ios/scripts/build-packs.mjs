@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 const ios = join(dirname(fileURLToPath(import.meta.url)), '..')
 const out = join(ios, 'Packs')
 rmSync(out, { recursive: true, force: true })
+// からっぽでも 目録と フォルダは いつも おく（XcodeGen の optional は、無い ファイルの 参照を のこす）
+for (const d of ['Art', 'Fonts', 'Shop']) mkdirSync(join(out, d), { recursive: true })
 const root = process.env.PACKS_DIR ? resolve(join(ios, '..'), process.env.PACKS_DIR) : ''
 const packs = []
 if (root) {
@@ -15,16 +17,15 @@ if (root) {
     if (!d.isDirectory() || !existsSync(file)) continue
     packs.push(JSON.parse(readFileSync(file, 'utf8')))
     for (const [from, to] of [['widget/out/Art', 'Art'], ['widget/out/Fonts', 'Fonts'], ['shop', 'Shop']]) {
-      mkdirSync(join(out, to), { recursive: true })
       cpSync(join(root, d.name, from), join(out, to), { recursive: true })
     }
   }
   if (!packs.length) throw new Error(`せかいパックが 見つからない: ${root}`)
   for (const p of packs) for (const i of p.items) if (!existsSync(join(out, 'Shop', `${i.image}.png`))) throw new Error(`お店の 絵が 無い: ${i.image}`)
-  writeFileSync(join(out, 'packs.json'), JSON.stringify(packs))
 }
+writeFileSync(join(out, 'packs.json'), JSON.stringify(packs))
 // ウィジェットの フォントは Info.plist に 名前が いる
-const fonts = root ? readdirSync(join(out, 'Fonts')).sort() : []
+const fonts = readdirSync(join(out, 'Fonts')).sort()
 const spec = readFileSync(join(ios, 'project.yml'), 'utf8')
 const key = '        UIAppFonts:\n'
 if (!spec.includes(key)) throw new Error('project.yml に UIAppFonts が 無い')
