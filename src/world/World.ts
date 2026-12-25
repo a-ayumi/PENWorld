@@ -14,6 +14,8 @@ import { NavGrid } from './nav'
 import { Paths } from './paths'
 import { SkyFx } from './sky'
 import { TravelerHero } from './hero'
+import type { MazeSite } from './mazes'
+import * as Mz from './parts/mazes'
 import { SpriteAnim, iconSheet } from './sprites'
 import { EGG_COLORS, NEW_SKILLS, SPECIES, enemyFor, newSeed, type Care, type EggKind, type MonsterView, type Species, type SpeciesId } from './monsters'
 import { WeatherFx, fxLod } from './fxprops'
@@ -48,7 +50,7 @@ import type { AlleyPiece } from './alleys'
  * 描画は 320×240 の RenderTarget → PS1 風の仕上げ → 本体の液晶 / 全画面 に使う。
  */
 
-export type Sfx = 'select' | 'ok' | 'cancel' | 'hit' | 'crit' | 'win' | 'lose' | 'eat' | 'warp' | 'evolve' | 'train' | 'coin' | 'friend' | 'egg' | 'skill' | 'boom'
+export type Sfx = 'jump' | 'splash' | 'select' | 'ok' | 'cancel' | 'hit' | 'crit' | 'win' | 'lose' | 'eat' | 'warp' | 'evolve' | 'train' | 'coin' | 'friend' | 'egg' | 'skill' | 'boom'
   | 'chime' | 'build' | 'built' | 'hatch' | 'dex' | 'role' | 'generation' | 'alarm' | 'boss' | 'tower' | 'demolish' | 'buy' | 'expand' | 'victory'
 export type Team = 'pet' | 'friend' | 'wild'
 export type State =
@@ -519,6 +521,37 @@ export class World {
   ageUp = Cr.ageUp
   updateAge = Cr.updateAge
   updateTreasures = Vi.updateTreasures
+  mountMazes = Mz.mountMazes
+  updateMazes = Mz.updateMazes
+  mazeLine = Mz.mazeLine
+  mazeList = Mz.mazeList
+  goMaze = Mz.goMaze
+  /** 建って いる まよいの みや・形・いまの 1 回・記録（セーブ） */
+  mazes: MazeSite[] = []
+  mazeMesh = new Map<number, THREE.Object3D>()
+  /** このフレームの ほんとうの 秒 */
+  realDt = 0
+  mazeRun: { tile: number; t: number; done: boolean } | null = null
+  mazeLog: Record<number, Mz.MazeLog> = {}
+  private readonly mazeGlows = new Map<string, THREE.Material>()
+  /** 宮の あかり（夜も 昼も ひかる 色・使い回す） */
+  mazeGlow(c: string) {
+    let m = this.mazeGlows.get(c)
+    if (!m) {
+      m = psx(new THREE.MeshBasicMaterial({ color: c }))
+      m.userData.shared = true
+      this.mazeGlows.set(c, m)
+    }
+    return m
+  }
+  /** 旅人の ふく（wardrobe.ts・セーブ） */
+  suit = 'plain'
+  /** ふくの 入った パックで もって いる 物 */
+  ownSuits: string[] = []
+  wearSuit(id: string) {
+    this.suit = id
+    this.save()
+  }
   wantTreasure = Vi.wantTreasure
   updateDecor = Vi.updateDecor
   goToChest = Vi.goToChest
@@ -642,6 +675,7 @@ export class World {
   viewTown = Cr.viewTown
   applyTheme = Pk.applyTheme
   goCastle = Ca.goCastle
+  heroTo = Ca.heroTo
   tripThink = Ca.tripThink
   mountOutpost = Wa.mountOutpost
   updateWar = Wa.updateWar
@@ -1174,6 +1208,7 @@ export class World {
     for (const st of this.structs) if (st.stage === i) this.mountStruct(st)
     // 戦争の 決着の あと：敵の 城の 場所を セーブの とおりに（mountWalls が 敵の 城を 置く 前に）
     this.applyWarSave()
+    this.mountMazes()
     this.mountWalls()
     // 戦争の 拠点（大きな 世界だけ。持ち主は セーブから）
     this.setupWar(this.savedOutposts ?? undefined)

@@ -12,6 +12,7 @@ export interface Circle {
   z: number
   r: number
   water?: boolean
+  low?: boolean
 }
 
 /** 隣の升目（0.5 マス）へ のぼれる高さの差。これより高い段差は のぼれない（崖） */
@@ -20,6 +21,9 @@ export const CLIFF = 0.75
 export const DROP = 1.7
 const SOLID = 1
 const WATER = 2
+const LOW = 4
+/** ひくい 物の 上に 立つ 高さ */
+export const LOW_H = 0.45
 
 export class NavGrid {
   readonly cell = 0.5
@@ -75,18 +79,39 @@ export class NavGrid {
       for (let j = a.j; j <= b.j; j++)
         for (let i = a.i; i <= b.i; i++) {
           const c = this.center(i, j)
-          if (Math.hypot(c.x - o.x, c.z - o.z) <= r) this.flags[j * this.n + i] |= o.water ? WATER : SOLID
+          if (Math.hypot(c.x - o.x, c.z - o.z) <= r) this.flags[j * this.n + i] |= o.water ? WATER : o.low ? LOW : SOLID
         }
     }
   }
 
   private open(k: number, swim: boolean) {
     const f = this.flags[k]
-    return !(f & SOLID) && (swim || !(f & WATER))
+    return !(f & (SOLID | LOW)) && (swim || !(f & WATER))
   }
   /** その点に立てるか */
   standable(x: number, z: number, swim: boolean) {
     return this.open(this.cellOf(x, z).k, swim)
+  }
+  /** 旅人が 足を おく 高さ（ひくい 物の 上も）と、水の 上か */
+  floor(k: number) {
+    return this.h[k] + (this.flags[k] & LOW ? LOW_H : 0)
+  }
+  wet(k: number) {
+    const f = this.flags[k]
+    return !!(f & WATER) && !(f & LOW)
+  }
+  low(k: number) {
+    return (this.flags[k] & (LOW | SOLID)) === LOW
+  }
+  /** 旅人（足の 高さ y）が その 升目へ 入れるか。`air` = とんで いる：水の 上も 通れて、足より 低い 所なら どこへでも */
+  heroCan(from: number, k: number, y: number, air: boolean) {
+    const f = this.flags[k]
+    if (f & SOLID) return false
+    if (air) return this.floor(k) <= y + 0.12
+    if (this.wet(k)) return false
+    if (f & LOW) return this.floor(k) <= y + 0.12
+    const d = this.h[k] - Math.max(this.h[from], y - 0.1)
+    return d <= CLIFF && d >= -DROP - LOW_H
   }
   /** その点から いちばん近い 立てる 所（まわりが ぜんぶ ふさがっていれば null） */
   nearestStand(x: number, z: number, swim: boolean) {

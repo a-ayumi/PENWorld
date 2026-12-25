@@ -10,6 +10,7 @@ import type { World } from './world/World'
 import { LOOKS, lookKey, roofMix } from './world/character'
 import { CASTLES } from './world/regioncastle'
 import { setFoeArt, type FoeArt } from './world/monsters'
+import type { Suit } from './world/wardrobe'
 import { addMovers, type MoverSpec } from './world/movers'
 
 export type Lam = (c: string) => THREE.Material
@@ -23,18 +24,24 @@ export interface Pack {
   castle: { name: string; desc: string; build: (lv: number, flag: string, lam: Lam) => THREE.Group }
   /** てき：もとの 種族ごとの 絵。無い 種族は null */
   foe: FoeArt
+  /** 旅人の ふく（番号は `<パック>:<ふく>`） */
+  suits?: Suit[]
   /** ウィジェットの 子が 箱庭へ ひっこした 時の すがた（おとな 3 + ぬし） */
   movers: Record<string, MoverSpec>
 }
 /** ウィジェットだけの パック：箱庭の 着せかえは 無く、ひっこして くる 子の すがただけ */
-export type WidgetPack = Pick<Pack, 'id' | 'name' | 'movers'>
+export type WidgetPack = Pick<Pack, 'id' | 'name' | 'movers' | 'suits'>
+/** 旅人の ふく だけの パック */
+export type SuitPack = Required<Pick<Pack, 'id' | 'name' | 'suits'>>
 /** えらんで いる 着せかえ（セーブする）。'' = もとの まま */
 export interface Theme { town: string; foe: string; castles: Record<number, string> }
 export const noTheme = (): Theme => ({ town: '', foe: '', castles: {} })
 
 export const PACKS: Pack[] = list.filter((p): p is Pack => 'town' in p)
+/** ふくの 入って いる パック（ウィジェットだけの パックも） */
+export const SUIT_PACKS: { id: string; suits?: Suit[] }[] = list
 setFoeArt(PACKS.map((p) => p.foe))
-for (const p of list) addMovers(p.movers)
+for (const p of list) if ('movers' in p) addMovers(p.movers)
 
 const isPack = (v: unknown): v is string => typeof v === 'string' && PACKS.some((p) => p.id === v)
 /** セーブは 信用しない：知らない パックは もとの まま に もどす */
@@ -100,6 +107,7 @@ export function castleSpec(this: World, tile: number) {
 
 /** アプリから：もって いる パック */
 export function setPacks(this: World, ids: unknown) {
+  this.ownSuits = Array.isArray(ids) ? SUIT_PACKS.map((p) => p.id).filter((id) => ids.includes(id)) : []
   const next = Array.isArray(ids) ? PACKS.map((p) => p.id).filter((id) => ids.includes(id)) : []
   if (next.join() === this.ownPacks.join()) return
   this.ownPacks = next
@@ -133,6 +141,8 @@ export function tickFit(this: World, dt: number) {
 /** 町・てき・ぜんぶの 城を ひとつの パックに する（もって いる 時だけ） */
 export function wearPack(this: World, id: unknown) {
   if (!isPack(id) || !this.ownPacks.includes(id)) return
+  const suit = PACKS.find((p) => p.id === id)?.suits?.[0]
+  if (suit) this.suit = suit.id
   this.setTheme({ town: id, foe: id, castles: Object.fromEntries(this.outposts.map((o) => [o.tile, id])) })
 }
 export function setTheme(this: World, patch: Partial<Theme>) {

@@ -1,5 +1,6 @@
 /** World.ts から分けた「update」のメソッド。this は World（World.ts のクラスのつなぎの行から呼ばれる） */
 /** 中身：毎コマの 更新：update() → 生き物ごとの updateCreature()（moveTo で 歩く・食べる・建てる）・エフェクト */
+import { inMaze } from '../mazes'
 import { lightGlows } from '../character'
 import * as THREE from 'three'
 import { BUILD_SCALE } from '../eras'
@@ -15,7 +16,9 @@ import { pickChatPair } from '../chat'
 import type { World } from '../World'
 import { Creature, FOODS, CARE_NAME, FX_SHEETS, CAM_OFF, HOUSE_STEPS, MAX_FRIENDS, newLife } from '../World'
 
-export function update(this: World, dt: number) {
+/** `real` = ほんとうの 秒（箱庭は ゆっくり すすむが、旅人と 旅人の カメラは ふつうの 速さ） */
+export function update(this: World, dt: number, real = dt) {
+  this.realDt = real
   this.obsFrame++
   this.pathBudget = 4
   this.faceR = this.moveAxes().r
@@ -34,7 +37,7 @@ export function update(this: World, dt: number) {
   this.stage.cull?.(this.look.x, this.look.z, 18 + 16 * Math.max(1, this.camZoom))
   this.cullSmall(dt)
   this.updateLightPools(dt)
-  this.hero.update(dt, this)
+  this.hero.update(real, this)
   for (const c of this.creatures) {
     if (c.anim.sprite.visible) (c.anim as { material?: THREE.SpriteMaterial }).material?.color.copy(this.creatureTint)
   }
@@ -175,6 +178,7 @@ export function update(this: World, dt: number) {
   this.updateAge(dt)
   this.updateLife(dt)
   this.updateTreasures(dt)
+  this.updateMazes(real)
   this.updateDecor(dt)
   this.updateArmy(dt)
   this.updateItems(dt)
@@ -1234,7 +1238,7 @@ export function updateCamera(this: World, dt: number) {
     target.z = THREE.MathUtils.clamp(target.z, -lim, lim + 1)
     // 起伏に合わせて見る高さも変える
     target.y = this.stage.heightAt(target.x, target.z) + (this.heroFollow ? 0.65 : 0.4)
-    this.look.lerp(target, 1 - Math.exp(-dt * (this.heroFollow ? 7 : 3)))
+    this.look.lerp(target, 1 - Math.exp(-(this.heroFollow ? this.realDt * 7 : dt * 3)))
     this.camera.position.copy(this.look).addScaledVector(CAM_OFF, this.camZoom)
     this.camera.lookAt(this.look)
     if (this.diorama) {
@@ -1249,7 +1253,7 @@ export function updateCamera(this: World, dt: number) {
     return
   }
   if (this.view === 'walk') {
-    this.walkCamera(dt)
+    this.walkCamera(this.realDt)
     jolt()
     return
   }
@@ -1323,7 +1327,9 @@ export function walkCamera(this: World, dt: number) {
   // 手前の 山：主人公が 見えて、カメラが 地面より 上に なる いちばん 低い 角度
   const sx = Math.sin(w.yaw)
   const sz = Math.cos(w.yaw)
-  let need = w.pitch
+  // まよいの みやの 中は 上から のぞく（道が 見える）。自分で かたむけた 時は そのまま
+  const base = !w.moved && this.mazes.some((m) => inMaze(m, h.x, h.z)) ? Math.max(w.pitch, 50) : w.pitch
+  let need = base
   const lim = this.nav.half - 0.5
   const ground = (x: number, z: number) => this.nav.h[this.nav.cellOf(x, z).k]
   for (let d = 1; d <= w.near; d += 0.5) {
@@ -1501,6 +1507,7 @@ export function farPos(this: World, min: number) {
     const [x, z] = Math.random() < 0.5 ? [edge, along] : [along, edge]
     if (allies.some((a) => Math.hypot(a.x - x, a.z - z) < (a === this.pet ? min : min - 2))) continue
     if (this.obstacles().some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.6)) continue
+    if (this.mazes.some((m) => inMaze(m, x, z, 1))) continue
     // 山・崖・壁の急な坂は えらばない（家や建物が平らな所に建つように。歩く先も）
     const h = this.stage.heightAt
     if (Math.max(Math.abs(h(x + 0.6, z) - h(x - 0.6, z)), Math.abs(h(x, z + 0.6) - h(x, z - 0.6))) > 0.45) continue
