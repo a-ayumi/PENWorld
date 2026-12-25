@@ -912,7 +912,7 @@ export function addStructMaterial(this: World, b: Struct, by: Creature) {
   b.hp = Math.min(this.structMaxHp(b), b.hp + spec.hp * 0.25)
   this.burst(b.x, this.stage.heightAt(b.x, b.z) + 0.8, b.z, 'spark', 4, 1.5)
   if (by === this.pet && !this.structDone(b))
-    this.say(`${this.nm(by)}は しざいを はこんだ（${spec.name} ${b.mats}/${spec.need}${b.mats - m0 > 1 ? ' どうぐで 2ばい' : ''}） まもり+1`)
+    this.murmur(`${this.nm(by)}は しざいを はこんだ（${spec.name} ${b.mats}/${spec.need}${b.mats - m0 > 1 ? ' どうぐで 2ばい' : ''}） まもり+1`)
   const q = this.structDone(b) ? 4 : Math.floor((b.mats / spec.need) * 4)
   if (q !== b.q) this.refreshStruct(b)
   if (this.structDone(b) && !was) {
@@ -1388,7 +1388,7 @@ export function updateTownEra(this: World, dt: number) {
   this.refreshHouse(h, true)
   this.burst(h.x, this.stage.heightAt(h.x, h.z) + 1.2, h.z, 'spark', 10, 2.4)
   this.mark(h.x, h.z, 2)
-  if (was !== era) this.say(`${h.owner?.sp.name ?? 'あきや'}の いえが あたらしく たてかわった`)
+  if (was !== era) this.murmur(`${h.owner?.sp.name ?? 'あきや'}の いえが あたらしく たてかわった`)
 }
 
 /** 城壁の 区切り 1 つの 長さ（ワールド） */
@@ -1958,39 +1958,6 @@ export function foeWorkers(this: World) {
   return this.creatures.filter((c) => c.team === 'wild' && c.sp.temper === 'wild' && c.state !== 'dead' && c.state !== 'faint').length
 }
 
-/** 敵の 町の 区画：中心から 外へ 輪を ひろげて 空いた 平らな 所（味方の 町からは はなれる） */
-export function foeLot(this: World): { x: number; z: number } | null {
-  const fs = this.stage.foeStart
-  if (!fs) return null
-  const here = this.stageIndex
-  const h = this.stage.heightAt
-  const GAP = 3.0 * BUILD_SCALE
-  const all = [...this.houses, ...this.foeHouses].filter((o) => o.stage === here)
-  const bs = this.structs.filter((b) => b.stage === here && b.kind !== 'wall' && b.kind !== 'bridge')
-  const ac = this.townCenter()
-  const allyR = ((this.townWalls[here] ?? []).slice(-1)[0]?.r ?? 8 * BUILD_SCALE) + 2 * BUILD_SCALE
-  const rings = this.foeWalls[here] ?? []
-  for (let n = 2; n < 10; n++) {
-    const r = n * GAP * 0.9
-    const cnt = Math.max(5, Math.round((Math.PI * 2 * r) / 3.1))
-    for (let i = 0; i < cnt; i++) {
-      const a = n * 1.7 + ((i * 2) % cnt) * ((Math.PI * 2) / cnt)
-      const x = fs.x + Math.cos(a) * r
-      const z = fs.z + Math.sin(a) * r
-      if (Math.abs(x) > HALF - 1.4 || Math.abs(z) > HALF - 1.4) continue
-      if (Math.max(Math.abs(h(x + 0.6, z) - h(x - 0.6, z)), Math.abs(h(x, z + 0.6) - h(x, z - 0.6))) > 0.45) continue
-      if (Math.hypot(x - ac.x, z - ac.z) < allyR) continue
-      if (all.some((o) => Math.hypot(o.x - x, o.z - z) < 2.6 * BUILD_SCALE)) continue
-      if (bs.some((o) => Math.hypot(o.x - x, o.z - z) < STRUCTS[o.kind].r + 1.6 * BUILD_SCALE)) continue
-      if (this.stage.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 1.3)) continue
-      const d0 = Math.hypot(x - fs.x, z - fs.z)
-      if (rings.some((rg) => Math.abs(d0 - rg.r) < 1.9 * BUILD_SCALE)) continue
-      return { x, z }
-    }
-  }
-  return null
-}
-
 /**
  * 敵の 町（計画 B6）：`Stage.foeStart`（森は 北東の 高台）で、敵が 勝手に 家を 建てて 町と 城を そだてる。12 秒ごと。
  * 形は 味方と 同じ（`eraHouse` / `eraKeep` / `eraWall`）、枝は 味方と 反対。のんびりでも 建てるだけは する
@@ -2169,7 +2136,6 @@ export function showEras(this: World, wear: Wear = 0, from = 1, to = 9, scale = 
 /** ちゅうもん（計画 B1）：買った物は 列に ならぶ。だいくたちが 順番に 取りかかる */
 export function addOrder(this: World, s: ShopItem) {
   this.orders.push({ id: s.id, stage: this.stageIndex })
-  this.grantWish(s)
   this.orderT = Math.min(this.orderT, 0.6)
 }
 
@@ -2319,7 +2285,7 @@ export function startFestival(this: World) {
   this.mark(x, z, 4)
   this.festivalCd = 300 + Math.random() * 180
   this.say(`${this.villageName()}の おまつりが はじまった！`)
-  this.say('みんなが ひろばに あつまる')
+  this.murmur('みんなが ひろばに あつまる')
   this.onSfx('win')
   this.ring(x, z, '#ff9ecb', 4.2, 0.9)
   this.popups.push({ pos: new THREE.Vector3(x, this.stage.heightAt(x, z) + 2.3, z), text: 'おまつり！', color: '#ffd23f', t: 0, big: true })
@@ -2547,9 +2513,12 @@ export function frolicSlot(this: World, b: Struct) {
   return { x: b.x + s[0] * cs + s[1] * sn + (Math.random() - 0.5) * 0.2, z: b.z + s[1] * cs - s[0] * sn + (Math.random() - 0.5) * 0.2 }
 }
 
+/** たからばこの 中身が もどるまで（秒） */
+export const CHEST_BACK = 1500
+
 /**
- * たからばこ（ステージの treasures）：なかまが そばに来たら あく（コイン・ときどき たまご）。
- * 8 分たつと 中身がもどって ふたが しまる。ふたは 毎フレーム ゆっくり動かす
+ * たからばこ（ステージの treasures）：なかまが そばに来たら あく（たまご・ごちそう・しざいの どれか。コインは 出ない）。
+ * 25 分たつと 中身がもどって ふたが しまる。ふたは 毎フレーム ゆっくり動かす
  */
 export function updateTreasures(this: World, dt: number) {
   const list = this.stage.treasures
@@ -2558,7 +2527,7 @@ export function updateTreasures(this: World, dt: number) {
     const lid = t.mesh.getObjectByName('lid')
     const glow = t.mesh.getObjectByName('glow')
     const at = this.chestOpen.get(i)
-    const open = at !== undefined && this.time - at < 480
+    const open = at !== undefined && this.time - at < CHEST_BACK
     if (at !== undefined && !open) this.chestOpen.delete(i)
     if (lid) lid.rotation.x += ((open ? -1.9 : 0) - lid.rotation.x) * Math.min(1, dt * 4)
     if (glow) glow.visible = !open
@@ -2567,15 +2536,22 @@ export function updateTreasures(this: World, dt: number) {
     const byHero = !finder && this.hero.userMoved && Math.hypot(this.hero.x - t.x, this.hero.z - t.z) < 1.35
     if (!finder && !byHero) return
     this.chestOpen.set(i, this.time)
-    const coins = 30 + Math.floor(Math.random() * 30)
-    this.earn(coins, t.x, t.z)
+    const who = finder ? this.nm(finder) : 'たびびと'
     this.burst(t.x, this.stage.heightAt(t.x, t.z) + 0.6, t.z, 'spark', 16, 2.5)
     this.mark(t.x, t.z, 3)
     this.onSfx('win')
-    this.say(`${finder ? this.nm(finder) : 'たびびと'}が たからばこを みつけた！ コイン+${coins}`)
-    if (this.eggs.length < 5 && Math.random() < 0.35) {
-      this.layEgg(t.x + 0.7, t.z + 0.4, [], 45, this.stageEggKind(t.x, t.z), true)
-      this.say('たからばこの なかに めずらしい たまごが はいっていた')
+    const r = Math.random()
+    if (r < 0.45 && this.eggs.length < 5) {
+      // 5 つに 1 つは「ふしぎな たまご」（色ちがいが うまれやすい）
+      const lucky = Math.random() < 0.2
+      this.layEgg(t.x + 0.7, t.z + 0.4, [], 45, this.stageEggKind(t.x, t.z), true, lucky)
+      this.say(`${who}が たからばこを あけた！ ${lucky ? '★ ふしぎな' : 'めずらしい'} たまごが はいっていた`)
+    } else if (r < 0.75) {
+      for (const [k, kind] of (['meat', 'sweet', 'nut'] as const).entries()) this.dropFood(t.x + Math.cos(k * 2.1) * 0.9, t.z + Math.sin(k * 2.1) * 0.9, 1.2, kind)
+      this.say(`${who}が たからばこを あけた！ ごちそうが はいっていた`)
+    } else {
+      for (let k = 0; k < 4; k++) this.spawnResource(t.x + Math.cos(k * 1.6) * 0.9, t.z + Math.sin(k * 1.6) * 0.9, k % 2 ? 'stone' : 'wood', true)
+      this.say(`${who}が たからばこを あけた！ しざいが どっさり はいっていた`)
     }
   })
 }
@@ -2727,8 +2703,8 @@ export function layWall(this: World, ring: TownRing, n: number) {
   if (ring.built >= segs.length && ring.segEra!.every((e) => e >= era)) {
     if (ring.era < era) this.say('へいが ぐるりと あたらしい じだいに かわった！')
     ring.era = era
-  } else if (didRepair && Math.random() < 0.35) this.say('いしくが へいを なおした')
-  else if (didUpgrade && Math.random() < 0.25) this.say('へいを すこしずつ あたらしい じだいに つみなおしている')
+  } else if (didRepair && Math.random() < 0.35) this.murmur('いしくが へいを なおした')
+  else if (didUpgrade && Math.random() < 0.25) this.murmur('へいを すこしずつ あたらしい じだいに つみなおしている')
   this.burst(lastSg.x, this.stage.heightAt(lastSg.x, lastSg.z) + 1, lastSg.z, 'spark', 5, 1.6)
   if (ring.built % 6 === 1) this.mark(lastSg.x, lastSg.z, 1)
   this.wallDirty = true
@@ -2766,76 +2742,6 @@ export function releaseFoods(this: World) {
     f.landed = false
     f.vy = 0
   }
-}
-
-/**
- * 住民の おねがい：4〜7 分に 1 回、なかまの 1 匹が 町に ほしい 物を つぶやく（夜なら ランタン、
- * こどもが いれば ぬいぐるみ、おなかが すいていれば はたけ や ごはんや …）。人が 8 分の あいだに
- * ショップで たのむと、その子は 大よろこびして 値段の 3 わりの コインが もどる（`addOrder()` で かなえる）
- */
-export function updateWish(this: World, dt: number) {
-  const w = this.wish
-  if (w) {
-    w.t -= dt
-    w.say -= dt
-    if (w.t <= 0 || !this.alive(w.who)) {
-      if (this.alive(w.who) && w.t <= 0) this.say(`${this.nm(w.who)}は ${SHOP.find((s) => s.id === w.id)?.name ?? ''}を あきらめた…`)
-      this.wish = null
-      this.wishT = 240 + Math.random() * 180
-      return
-    }
-    // ときどき 頭の 上で つぶやく
-    if (w.say <= 0) {
-      w.say = 18
-      const name = SHOP.find((s) => s.id === w.id)?.name ?? ''
-      this.popups.push({ pos: new THREE.Vector3(w.who.x, this.ground(w.who) + this.size(w.who) + 0.35, w.who.z), text: `${name}…ほしいな`, color: '#ffd0e6', t: 0 })
-    }
-    return
-  }
-  if ((this.wishT -= dt) > 0) return
-  this.wishT = 240 + Math.random() * 180
-  const folks = this.creatures.filter((c) => c.team === 'friend' && c.grow === 0 && this.alive(c))
-  if (!folks.length) return
-  const who = folks[Math.floor(Math.random() * folks.length)]
-  // ほしがる 物：いまの 町の ようすに あう 物を 重みつきで
-  const want: [string, number][] = [
-    ['lantern', this.night > 0.4 ? 4 : 1], ['bench', who.energy < 50 ? 3 : 1], ['ball', 1.5], ['flowerbed', 1.5], ['sapling', 1.5],
-    ['plush', this.creatures.some((c) => c.grow > 0 && this.ally(c)) ? 3 : 0.5], ['fire', this.weather === 'snow' ? 4 : 1], ['slide', 1],
-    ['bp-farm', who.hunger < 50 ? 3 : 0.5], ['bp-diner', who.hunger < 50 ? 3 : 0.5], ['bp-well', 1], ['bp-fountain', this.vLv >= 1 ? 1.5 : 0], ['bp-playground', 1], ['bp-market', this.vLv >= 1 ? 1 : 0],
-  ]
-  const ok = want.filter(([id]) => {
-    const s = SHOP.find((x) => x.id === id)
-    if (!s) return false
-    const ck = this.shopCheck(s)
-    return ck.ok || ck.tone === 'coin'
-  })
-  const total = ok.reduce((a, [, k]) => a + k, 0)
-  if (!total) return
-  let r = Math.random() * total
-  const pick = ok.find(([, k]) => (r -= k) <= 0) ?? ok[0]
-  const name = SHOP.find((x) => x.id === pick[0])!.name.replace('せっけいず：', '')
-  this.wish = { id: pick[0], who, t: 480, say: 0 }
-  this.say(`${this.nm(who)}「${name}が あったら いいなあ」`)
-  this.mark(who.x, who.z, 1)
-}
-
-/** ちゅうもんが おねがいの 品なら かなえる */
-export function grantWish(this: World, s: ShopItem) {
-  const w = this.wish
-  if (!w || w.id !== s.id) return
-  this.wish = null
-  this.wishT = 240 + Math.random() * 180
-  if (!this.alive(w.who)) return
-  const back = Math.round(s.price * 0.3)
-  this.earn(back, w.who.x, w.who.z)
-  w.who.hunger = Math.min(100, w.who.hunger + 10)
-  this.addCare(w.who, 'spirit', 2)
-  this.stats.mood = Math.min(100, this.stats.mood + 8)
-  this.burst(w.who.x, this.ground(w.who) + this.size(w.who), w.who.z, 'heart', 8, 1.6)
-  this.setState(w.who, 'happy', 2.2)
-  this.popups.push({ pos: new THREE.Vector3(w.who.x, this.ground(w.who) + this.size(w.who) + 0.35, w.who.z), text: 'ありがとう！', color: '#ffd0e6', t: 0 })
-  this.after(0.6, () => this.say(`${this.nm(w.who)}は おおよろこび！ おれいに ${back}コイン`))
-  this.stat('wishes')
 }
 
 // ======================= みんなの 城（2026-11-15：小さな 家を やめて 城に 部屋を ふやす） =======================

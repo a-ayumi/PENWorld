@@ -16,20 +16,19 @@ import { BokehPass } from 'three/addons/postprocessing/BokehPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
-import { EXTRAS, World, type Sfx } from './world/World'
+import { World, type Sfx } from './world/World'
 import { buildDevice, shapeOf } from './device'
 import { FinishShader, MOODS, dustParticles, moodForHour, type Mood } from './scene'
 import { PLACES, buildPlace, type PlaceId, type PlaceInst } from './places'
 import { SHAPES, SKINS, type ShapeId, type SkinId } from './device'
 import { Beeper, VOLUME_NAMES, createChain } from './beep'
 import { Music, describeSong } from './music'
-import { exportCode, importCode, requestPersist, widgetCode } from './backup'
+import { exportCode, importCode, requestPersist } from './backup'
 import { isNativeIOSApp, setupIOSBridge } from './iosBridge'
 import { portraitFor, sheetFor, type SpeciesId } from './world/monsters'
 import { hideSplash, initTips, NO_WEBGL, showFatal, showOfflineReady, showUpdateBar, tipsSeen, watchContextLoss } from './shell'
 import { initLifePanel } from './lifePanel'
 import { initJournal } from './journalui'
-import { initLuckyUI } from './luckyPanel'
 
 // ---------------- レンダラー ----------------
 const canvas = document.getElementById('scene') as HTMLCanvasElement
@@ -127,15 +126,7 @@ const dust = dustParticles(coarsePointer ? 40 : 140)
 scene.add(dust)
 
 // ---------------- 本体 ----------------
-// キャラの見た目（2.5D ドット / 3D ポリゴン）は保存しておく
-const CHARA = { sprite: { name: 'ドット（2.5D）' }, model: { name: 'ポリゴン（3D）' } }
-let charaStyle: 'sprite' | 'model' = 'sprite'
-try {
-  if (localStorage.getItem('pulsar-chara') === 'model') charaStyle = 'model'
-} catch {
-  /* noop */
-}
-const world = new World(charaStyle)
+const world = new World()
 // にっき・おかえりレポート（journalui.ts）。留守の早送り中は world.update を止める
 const journalUI = initJournal(world)
 initLifePanel(world)
@@ -462,11 +453,6 @@ const wakeAudio = () => {
 const WAKE_EVENTS = ['pointerup', 'touchend', 'click', 'keydown']
 for (const ev of WAKE_EVENTS) window.addEventListener(ev, wakeAudio, { passive: true })
 
-chips(document.getElementById('chara-list')!, CHARA, () => charaStyle, (id) => {
-  charaStyle = id as 'sprite' | 'model'
-  save('pulsar-chara', id)
-  world.setStyle(charaStyle)
-})
 chips(document.getElementById('set-text')!, TEXT_SIZES, () => textSize, (id) => {
   textSize = id as TextSize
   save('pulsar-text', id)
@@ -517,7 +503,6 @@ dressBtn.addEventListener('click', () => {
   dressBtn.setAttribute('aria-expanded', String(!dressPanel.hidden))
   if (!dressPanel.hidden) {
     dexPanel.hidden = true
-    closeRoad()
   }
 })
 // ---------------- データ（書き出し・読み込み・やり直し）----------------
@@ -579,45 +564,6 @@ $<HTMLInputElement>('data-file').addEventListener('change', async (e) => {
   const f = (e.target as HTMLInputElement).files?.[0]
   if (f) applyImport(await f.text())
 })
-// ---------------- iPhone のウィジェット（Scriptable）----------------
-// いまの景色と仲間を「PULSARW1:」のコードにしてコピー → Scriptable のスクリプト PULSAR が読みこんでウィジェットに描く
-const widgetMsg = $<HTMLParagraphElement>('widget-msg')
-// iOS アプリの ウィジェットは 自分で 育つ ペット。箱庭の 絵は 送らないので、この 欄は 出さない
-if (isNativeIOSApp()) $('widget-box').hidden = true
-const copyText = (text: string) =>
-  navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard'))
-$('widget-send').addEventListener('click', () => {
-  let code: string
-  try {
-    code = widgetCode(world.widgetData(renderer))
-  } catch {
-    widgetMsg.textContent = 'うまく写せませんでした。もういちど押してください'
-    return
-  }
-  copyText(code)
-    .then(() => {
-      widgetMsg.textContent = 'コピーしました。Scriptable をひらくと、ウィジェットが新しくなります'
-      $('widget-open').hidden = false
-    })
-    .catch(() => {
-      dataCode.value = code
-      showData('export')
-      dataCode.select()
-      widgetMsg.textContent = 'コピーできませんでした。上のコードを長押しでコピーしてください'
-    })
-})
-$('widget-script').addEventListener('click', () => {
-  const text = fetch(`${import.meta.env.BASE_URL}scriptable/PULSAR.js`).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
-  // Safari は「押した直後」にしかコピーできないので、読みこみ中の中身を ClipboardItem に約束として渡す
-  const copy =
-    typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write
-      ? navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((t) => new Blob([t], { type: 'text/plain' })) })])
-      : text.then(copyText)
-  copy
-    .then(() => (widgetMsg.textContent = 'スクリプトをコピーしました。Scriptable の「＋」で新しいスクリプトを作って貼りつけ、名前を PULSAR にしてください'))
-    .catch(() => (widgetMsg.textContent = 'コピーできませんでした。オンラインの時にもういちど押してください'))
-})
-
 // やり直しは 2 回押しで確定（うっかり防止）
 let resetArmed = 0
 const resetBtn = $<HTMLButtonElement>('data-reset')
@@ -644,145 +590,34 @@ resetBtn.addEventListener('click', () => {
   }, 4000)
 })
 
-// ---------------- もくひょう（章立ての長い目標）----------------
-const roadBtn = document.getElementById('road-btn') as HTMLButtonElement
-const roadPanel = document.getElementById('road-panel') as HTMLElement
-const roadOpen = new Set<number>()
-let roadSig = ''
-let roadTimer = 0
-function renderRoad(force = false) {
-  const info = world.roadInfo()
-  const sig = JSON.stringify(info)
-  if (!force && sig === roadSig) return
-  roadSig = sig
-  document.getElementById('road-title')!.replaceChildren('しょうごう「', el('b', '', info.title), `」　だい${Math.min(info.cleared + 1, info.total)}しょう（${info.cleared}/${info.total} クリア）`)
-  const bar = document.getElementById('road-bar')!
-  bar.setAttribute('aria-valuenow', String(info.cleared))
-  ;(bar.firstElementChild as HTMLElement).style.width = `${(info.cleared / info.total) * 100}%`
-  const boss = document.getElementById('road-boss')!
-  boss.hidden = !info.boss
-  if (info.boss) {
-    const b = document.getElementById('road-boss-btn') as HTMLButtonElement
-    b.textContent = info.boss.label
-    b.disabled = !info.boss.can
-    document.getElementById('road-boss-note')!.textContent = info.boss.note
-  }
-  const list = document.getElementById('road-list')!
-  list.replaceChildren()
-  for (const [i, c] of info.chapters.entries()) {
-    const head = (): HTMLElement[] => [el('span', 'no', `だい${c.no}しょう`), el('span', 'nm', c.name), el('span', 'tag', c.state === 'done' ? 'クリア' : c.state === 'now' ? 'いま' : 'まだ')]
-    if (c.state === 'next') {
-      const box = el('div', 'road-ch next')
-      const sum = el('div', 'road-sum')
-      sum.append(...head())
-      const body = el('div', 'road-body')
-      body.append(el('p', 'road-reward', `ごほうび：${c.reward}`))
-      box.append(sum, body)
-      list.append(box)
-      continue
-    }
-    const box = document.createElement('details')
-    box.className = `road-ch ${c.state}`
-    box.open = c.state === 'now' || roadOpen.has(i)
-    box.addEventListener('toggle', () => (box.open ? roadOpen.add(i) : roadOpen.delete(i)))
-    const sum = document.createElement('summary')
-    sum.append(...head())
-    const body = el('div', 'road-body')
-    body.append(el('p', 'road-story', c.intro.join('\n')))
-    const ul = el('ul', 'road-goals')
-    for (const g of c.goals) {
-      const li = el('li', g.done ? 'ok' : '')
-      li.append(el('span', 'ck', g.done ? '✔' : ''), el('span', 'tx', g.text), el('span', 'ct', g.need > 1 || g.boss ? `${Math.floor(g.val)}/${g.need}` : g.done ? 'できた' : ''))
-      if (!g.done && g.need > 1) {
-        const pg = el('div', 'pg')
-        const fill = el('i')
-        fill.style.width = `${Math.round((g.val / g.need) * 100)}%`
-        pg.append(fill)
-        li.append(pg)
-      }
-      ul.append(li)
-    }
-    body.append(ul)
-    if (c.state === 'done') body.append(el('p', 'road-story', c.outro.join('\n')))
-    body.append(el('p', 'road-reward', `ごほうび：${c.reward}`))
-    box.append(sum, body)
-    list.append(box)
-  }
-}
-function closeRoad() {
-  roadPanel.hidden = true
-  roadBtn.setAttribute('aria-expanded', 'false')
-  window.clearInterval(roadTimer)
-}
-roadBtn.addEventListener('click', () => {
-  if (!roadPanel.hidden) return closeRoad()
-  roadPanel.hidden = false
-  roadBtn.setAttribute('aria-expanded', 'true')
-  dressPanel.hidden = dexPanel.hidden = true
-  renderRoad(true)
-  roadTimer = window.setInterval(() => renderRoad(), 1000)
-})
-document.getElementById('road-close')!.addEventListener('click', closeRoad)
-document.getElementById('road-boss-btn')!.addEventListener('click', () => {
-  if (world.challengeBoss()) renderRoad(true)
-})
-
 // ---------------- ずかん ----------------
 const dexBtn = document.getElementById('dex-btn') as HTMLButtonElement
 const dexPanel = document.getElementById('dex-panel') as HTMLElement
-/** ずかんの「ひみつ」欄：隠しの姿（ヒントが 1 行ずつ増える）とできごと。文字は textContent だけで入れる */
-function renderSecrets() {
-  const info = world.secretInfo()
-  document.getElementById('sec-form-n')!.textContent = `${info.formsFound}/${info.forms.length}`
-  document.getElementById('sec-ev-n')!.textContent = `${info.eventsFound}/${info.events.length}`
-  const forms = document.getElementById('sec-forms')!
-  forms.replaceChildren()
-  for (const f of info.forms) {
-    const row = document.createElement('div')
-    row.className = 'sec-row' + (f.found ? ' found' : '')
-    const cv = document.createElement('canvas')
-    cv.width = 56
-    cv.height = 52
-    const g = cv.getContext('2d')
-    if (g && f.found) {
-      const pic = portraitFor(f.id as SpeciesId)
-      g.imageSmoothingEnabled = false
-      g.drawImage(pic, 0, 0, pic.width, pic.height, 0, 0, 56, 52)
-    } else if (g) {
-      g.fillStyle = 'rgba(243,234,216,.35)'
-      g.font = '28px sans-serif'
-      g.textAlign = 'center'
-      g.fillText('?', 28, 38)
-    }
-    const body = document.createElement('div')
-    const name = document.createElement('b')
-    name.textContent = f.found ? f.name : '？？？'
-    const meta = document.createElement('small')
-    meta.textContent = f.found ? f.kind : `${f.known}/${f.total} ヒント`
-    body.append(name, meta)
-    const ul = document.createElement('ul')
-    const lines = f.found && f.story ? [f.story, ...f.lines] : f.lines
-    for (const l of lines.length ? lines : ['まだ なにも わからない…']) {
-      const li = document.createElement('li')
-      li.textContent = l
-      ul.appendChild(li)
-    }
-    body.appendChild(ul)
-    row.append(cv, body)
-    forms.appendChild(row)
-  }
-  const evs = document.getElementById('sec-events')!
-  evs.replaceChildren()
-  for (const e of info.events) {
-    const row = document.createElement('div')
-    row.className = 'sec-ev' + (e.found ? ' found' : '')
-    const name = document.createElement('b')
-    name.textContent = e.found ? `★ ${e.name}` : '？？？'
-    const text = document.createElement('small')
-    text.textContent = e.text
-    row.append(name, text)
-    evs.appendChild(row)
-  }
+function el(tag: string, cls?: string, text?: string) {
+  const e = document.createElement(tag)
+  if (cls) e.className = cls
+  if (text !== undefined) e.textContent = text
+  return e
+}
+/** ずかんの「きせつ」と「バッジ」 */
+function renderBadges() {
+  const m = world.badgeInfo()
+  document.getElementById('season-row')!.replaceChildren(
+    ...m.seasons.map((x) => {
+      const c = el('span', 'chip' + (x.seen ? '' : ' unseen'), x.name)
+      c.setAttribute('aria-pressed', String(x.id === m.season))
+      c.append(el('small', undefined, x.event))
+      return c
+    }),
+  )
+  document.getElementById('badge-n')!.textContent = `${m.badges.filter((b) => b.got).length}/${m.badges.length}`
+  document.getElementById('badge-grid')!.replaceChildren(
+    ...m.badges.map((b) => {
+      const d = el('div', 'badge' + (b.got ? ' got' : ''))
+      d.append(el('span', 'bmark', b.got ? '★' : '？'), el('span', 'bname', b.name), el('span', 'bdesc', b.got ? b.desc : `${b.desc}（+${b.coins}）`))
+      return d
+    }),
+  )
 }
 function renderDex() {
   const info = world.dexInfo()
@@ -838,7 +673,7 @@ function renderDex() {
     }
     grid.appendChild(cell)
   }
-  renderSecrets()
+  renderBadges()
   document.getElementById('dex-lineage')!.textContent = info.lineage.length ? `${info.lineage.join(' → ')} → ${info.pet}（いま）` : `${info.pet}（はじめの だい）`
 }
 dexBtn.addEventListener('click', () => {
@@ -846,7 +681,6 @@ dexBtn.addEventListener('click', () => {
   dexBtn.setAttribute('aria-expanded', String(!dexPanel.hidden))
   if (!dexPanel.hidden) {
     dressPanel.hidden = true
-    closeRoad()
     renderDex()
   }
 })
@@ -854,88 +688,6 @@ document.getElementById('dex-close')!.addEventListener('click', () => {
   dexPanel.hidden = true
   dexBtn.setAttribute('aria-expanded', 'false')
 })
-
-// ---------------- おねがい（日替わりミッション・季節・バッジ）----------------
-const missionBtn = document.getElementById('mission-btn') as HTMLButtonElement
-// 「あそび ▸」：おねがい・もくひょう・うんだめし の 3 つを出す / しまう
-const playBtn = document.getElementById('play-btn') as HTMLButtonElement
-// 使わなくなった あそびは 画面から 外す（`EXTRAS`。うんだめしの ボタン・ずかんの ひみつ欄も）
-if (!EXTRAS) {
-  document.body.classList.add('no-extras')
-  playBtn.hidden = roadBtn.hidden = missionBtn.hidden = true
-}
-playBtn.addEventListener('click', () => {
-  const open = !document.body.classList.contains('play-open')
-  document.body.classList.toggle('play-open', open)
-  playBtn.setAttribute('aria-expanded', String(open))
-  playBtn.textContent = open ? 'あそび ▾' : 'あそび ▸'
-})
-const missionPanel = document.getElementById('mission-panel') as HTMLElement
-function el(tag: string, cls?: string, text?: string) {
-  const e = document.createElement(tag)
-  if (cls) e.className = cls
-  if (text !== undefined) e.textContent = text
-  return e
-}
-function renderMissions() {
-  const m = world.missionInfo()
-  const nDone = m.missions.filter((x) => x.done).length
-  missionBtn.textContent = `おねがい ${nDone}/${m.missions.length}`
-  missionBtn.classList.toggle('ready', nDone < m.missions.length)
-  if (missionPanel.hidden) return
-  document.getElementById('mission-summary')!.textContent = `${m.day}　れんぞく ${m.streak}にち　いまは ${m.seasonName}（${m.seasonEvent}）`
-  document.getElementById('mission-list')!.replaceChildren(
-    ...m.missions.map((x) => {
-      const li = el('li', 'mission' + (x.done ? ' done' : ''))
-      li.append(el('span', 'check', '✓'), el('span', 'mtext', x.text), el('span', `mtag d${x.diffIndex}`, `${x.diff} +${x.reward}`))
-      const bar = el('div', 'mbar')
-      const fill = el('i')
-      fill.style.width = `${Math.round((x.value / x.target) * 100)}%`
-      bar.append(fill)
-      li.append(bar, el('span', 'mnum', x.done ? 'たっせい！' : `${Math.floor(x.value)}/${x.target}`))
-      return li
-    }),
-  )
-  document.getElementById('mission-note')!.textContent = m.allDone
-    ? `ぜんぶ たっせい！ ボーナス +${m.allClearBonus} をもらったよ。あしたも あたらしい おねがいが でるよ`
-    : `ぜんぶ たっせいすると ボーナス +${m.allClearBonus}。まいにち つづけると れんぞくボーナス`
-  document.getElementById('season-row')!.replaceChildren(
-    ...m.seasons.map((x) => {
-      const c = el('span', 'chip' + (x.seen ? '' : ' unseen'), x.name)
-      c.setAttribute('aria-pressed', String(x.id === m.season))
-      c.append(el('small', undefined, x.event))
-      return c
-    }),
-  )
-  const got = m.badges.filter((b) => b.got).length
-  document.getElementById('badge-head')!.textContent = `バッジ　${got}/${m.badges.length}`
-  document.getElementById('badge-grid')!.replaceChildren(
-    ...m.badges.map((b) => {
-      const d = el('div', 'badge' + (b.got ? ' got' : ''))
-      d.append(el('span', 'bmark', b.got ? '★' : '？'), el('span', 'bname', b.name), el('span', 'bdesc', b.got ? b.desc : `${b.desc}（+${b.coins}）`))
-      return d
-    }),
-  )
-}
-function closeMissions() {
-  missionPanel.hidden = true
-  missionBtn.setAttribute('aria-expanded', 'false')
-}
-missionBtn.addEventListener('click', () => {
-  missionPanel.hidden = !missionPanel.hidden
-  missionBtn.setAttribute('aria-expanded', String(!missionPanel.hidden))
-  if (!missionPanel.hidden) {
-    dressPanel.hidden = dexPanel.hidden = true
-    dressBtn.setAttribute('aria-expanded', 'false')
-    dexBtn.setAttribute('aria-expanded', 'false')
-  }
-  renderMissions()
-})
-document.getElementById('mission-close')!.addEventListener('click', closeMissions)
-// きせかえ・ずかんを開いたら、おねがいは閉じる
-dressBtn.addEventListener('click', () => !dressPanel.hidden && closeMissions())
-dexBtn.addEventListener('click', () => !dexPanel.hidden && closeMissions())
-setInterval(renderMissions, 1500)
 
 document.getElementById('dress-close')!.addEventListener('click', () => {
   dressPanel.hidden = true
@@ -1013,7 +765,6 @@ function playSfx(k: Sfx) {
   SFX[k]()
 }
 world.onSfx = playSfx
-const luckyUI = initLuckyUI({ world, beeper, lite: () => quality === 'low' })
 
 // ---------------- 画面に入る（全画面モード） ----------------
 type Mode = 'device' | 'entering' | 'inside' | 'leaving'
@@ -1233,13 +984,10 @@ function setMode(m: Mode) {
   qualityBtn.hidden = m === 'inside'
   dressBtn.hidden = m === 'inside'
   dexBtn.hidden = m === 'inside'
-  luckyUI.setInside(false)
-  roadBtn.hidden = missionBtn.hidden = playBtn.hidden = !EXTRAS || m === 'inside'
   syncCamBar()
   enterBtn.hidden = m !== 'device'
   if (m === 'inside') {
-    dressPanel.hidden = dexPanel.hidden = missionPanel.hidden = true
-    closeRoad()
+    dressPanel.hidden = dexPanel.hidden = true
     if (!world.hero.userMoved) {
       const sx = world.pet.x + 1.8
       const sz = world.pet.z + 1.8
@@ -1349,8 +1097,7 @@ function toggleChrome() {
   world.cleanView = !world.cleanView
   document.body.classList.toggle('clean', world.cleanView)
   if (world.cleanView) {
-    dressPanel.hidden = dexPanel.hidden = missionPanel.hidden = true
-    closeRoad()
+    dressPanel.hidden = dexPanel.hidden = true
   }
 }
 
