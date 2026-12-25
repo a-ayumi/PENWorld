@@ -46,14 +46,11 @@ else
   fail "WebDist ディレクトリが存在しません"
 fi
 
-IDLE_PNG="$IOS_DIR/WidgetExtension/Resources/monster_idle.png"
-WALK_PNG="$IOS_DIR/WidgetExtension/Resources/monster_walk.png"
-if [ -f "$IDLE_PNG" ] && [ -f "$WALK_PNG" ]; then
-  IDLE_B=$(wc -c < "$IDLE_PNG" | tr -d ' ')
-  WALK_B=$(wc -c < "$WALK_PNG" | tr -d ' ')
-  ok "ウィジェット用2コマスプライト存在確認 (idle: ${IDLE_B}B, walk: ${WALK_B}B)"
+ART_COUNT=$(find "$IOS_DIR/WidgetExtension/Resources/Art" -name "*.png" 2>/dev/null | wc -l | tr -d ' ')
+if [ "$ART_COUNT" -ge 10 ]; then
+  ok "ウィジェット用アート素材存在確認 (Art/*.png: ${ART_COUNT} 枚)"
 else
-  fail "monster_idle.png または monster_walk.png が不足しています"
+  fail "WidgetExtension/Resources/Art の PNG 素材が不足しています (${ART_COUNT} 枚)"
 fi
 
 echo ""
@@ -92,7 +89,7 @@ fi
 
 if python3 -c '
 import struct, glob, sys
-files = glob.glob("'"$IOS_DIR"'/WidgetExtension/Resources/*.ttf")
+files = glob.glob("'"$IOS_DIR"'/WidgetExtension/Resources/**/*.ttf", recursive=True)
 if not files: sys.exit(1)
 for p in files:
     d = open(p, "rb").read()
