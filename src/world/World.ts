@@ -630,10 +630,13 @@ export class World {
   linked = Ca.linked
   links = Ca.links
   castleList = Ca.castleList
+  regionMap = Ca.regionMap
+  fastTravel = Ca.fastTravel
   townPack = Pk.townPack
   castlePack = Pk.castlePack
   foePack = Pk.foePack
   townPaint = Pk.townPaint
+  wallDye = Pk.wallDye
   lookId = Pk.lookId
   castleSpec = Pk.castleSpec
   setPacks = Pk.setPacks
@@ -914,6 +917,7 @@ export class World {
   banner = 0
   /** 大きな世界：いま 見ている 地方の 名前（かわったら バナー）と、バナーに 出す 名前 */
   regionName = ''
+  regionStayT = 0
   bannerText: { name: string; sub: string } | null = null
   night = 0
   nightTarget = 0

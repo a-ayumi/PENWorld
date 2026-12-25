@@ -743,9 +743,10 @@ const DRAW_FOE: Record<FoeId, (g: G, p: Pose, f: number) => void> = {
 
   // ---- ボス：大きな専用の姿 ----
   hatenashi(g, p, f) {
-    // ハテナシ：ノイズのかたまりが育った王。三つの目と、はてしなく流れるデータの尾
+    // ハテナシ：ノイズのかたまりが育った王。三つの目と、はてしなく流れるデータの尾＋ボスオーラ
     const cx = 15 + p.lean
     const cy = 17 + p.bob * 0.5
+    ell(g, f % 2 ? 'rgba(255,59,212,0.28)' : 'rgba(59,242,255,0.28)', cx, cy + 1, 14.5, 11.5)
     const pts: number[] = []
     for (let i = 0; i < 22; i++) {
       const a = (i / 22) * Math.PI * 2
@@ -799,9 +800,10 @@ const DRAW_FOE: Record<FoeId, (g: G, p: Pose, f: number) => void> = {
     } else for (let i = 0; i < 7; i++) rect(g, '#ff3bd4', cx - 4 + i * 2, my + (i % 2), 1, 0.8)
   },
   kazanou(g, p, f) {
-    // カザンオウ：火山そのものの王。てっぺんのかこうから溶岩をふきあげ、両のこぶしを打ちつける
+    // カザンオウ：火山そのものの王。てっぺんのかこうから溶岩をふきあげ、両のこぶしを打ちつける＋溶岩オーラ
     const cx = 15 + p.lean
     const cy = 19 + p.bob * 0.5
+    ell(g, f % 2 ? 'rgba(255,122,42,0.3)' : 'rgba(255,210,63,0.24)', cx, cy + 2, 15, 10.5)
     const ax = p.lean > 1 ? 4 : 0
     // あし
     rect(g, '#3a2c26', cx - 9 + p.step, cy + 9, 6, 4)
@@ -3209,11 +3211,19 @@ export function nextForm(id: SpeciesId, tier: 1 | 2 | 3, care: Care): SpeciesId 
 export { BABY, EGG_COLORS, FAMILY_NAME, STAGE_EGGS, type EggKind } from './families'
 
 // ---------- 敵の亜種・ボスの出かた ----------
-/** ステージごとに出やすい亜種（森・砂丘・入り江・雪原・回路峰） */
-const STAGE_FOES: SpeciesId[][] = [['ganmaru'], ['homurabug', 'ganmaru'], ['fuguran'], ['shimonoiz'], ['tetsubug', 'shimonoiz']]
+/** ステージごとに出やすい亜種（森・砂丘・入り江・雪原・回路峰・火山・遺跡の全 7 地方） */
+const STAGE_FOES: SpeciesId[][] = [
+  ['ganmaru'],
+  ['homurabug', 'ganmaru'],
+  ['fuguran'],
+  ['shimonoiz'],
+  ['tetsubug', 'shimonoiz'],
+  ['homurabug', 'ganmaru'],
+  ['shirokage', 'tetsubug'],
+]
 /** ボスは 3 種が順ぐりに。最初に出る子はステージで決まる */
 const BOSSES: SpeciesId[] = ['hatenashi', 'kazanou', 'sangogani']
-const BOSS_START = [0, 1, 2, 0, 1]
+const BOSS_START = [0, 1, 2, 0, 1, 1, 0]
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
 /** ステージの敵のもとの種族を、ときどき そのステージらしい亜種に入れかえる */
 export function enemyFor(id: SpeciesId, stage: number): SpeciesId {

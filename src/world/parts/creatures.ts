@@ -1131,8 +1131,11 @@ export function updateEvo(this: World, c: Creature, dt: number) {
   c.anim.setHeight(h, sx, sy)
   const gy = this.ground(c)
   c.anim.sprite.position.set(c.x + shake * h, gy + c.jy, c.z)
-  c.shadow.position.set(c.x, footY(this, c.x, c.z) + 0.01, c.z)
-  c.shadow.scale.setScalar(h * 0.9 * (1 + (sx - 1) * 0.6))
+  // 太陽の向きに合わせて少し斜めに伸びる接地影（ジャンプ高さで縮小）
+  const jumpScale = Math.max(0.55, 1 - c.jy * 0.35)
+  const sc = h * 0.9 * (1 + (sx - 1) * 0.6) * jumpScale
+  c.shadow.position.set(c.x + h * 0.11, footY(this, c.x, c.z) + 0.015, c.z + h * 0.09)
+  c.shadow.scale.set(sc * 1.18, sc * 0.76, 1)
 }
 
 export function earn(this: World, n: number, x?: number, z?: number) {

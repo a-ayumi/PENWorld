@@ -115,7 +115,7 @@ const CLUMP_BODY = /* glsl */ `
       vec3 wp0 = (modelMatrix * vec4(position, 1.0)).xyz;
       vec3 foot = modelMatrix[3].xyz;
       vec2 wd = normalize(uWindDir + vec2(1e-4));
-      float tq = floor(uTime * 10.0) / 10.0;
+      float tq = floor(uTime * 8.0) / 8.0;
       // 風に そった 位置（ドット）
       float along = dot(wp0.xz, wd) / PX;
       float alongF = dot(foot.xz, wd) / PX;
@@ -153,9 +153,10 @@ const SWAY_VERT = /* glsl */ `
   {
     float fw = clamp(aFx.x, 0.0, 1.0);
     if (uHigh > 0.5) {
+      float tq = floor(uTime * 8.0) / 8.0;
       float org = dot(modelMatrix[3].xz, uWindDir) * 0.4;
-      float t = uTime * (1.1 + uWind * 1.7) + aFx.y + org;
-      float gust = 0.55 + 0.45 * sin(uTime * 0.31 + org * 0.7);
+      float t = tq * (1.1 + uWind * 1.7) + aFx.y + org;
+      float gust = 0.55 + 0.45 * sin(tq * 0.31 + org * 0.7);
       float amp = fw * (0.02 + 0.13 * uWind) * (0.6 + 0.6 * gust);
       float s = sin(t) * 0.6 + sin(t * 2.3 + 1.7) * 0.25 + 0.35 + uWind * 0.6;
       vec3 d = vec3(uWindDir.x * s, -abs(s) * 0.12, uWindDir.y * s) * amp;

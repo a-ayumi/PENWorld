@@ -273,9 +273,9 @@ export class DioramaLook {
     sun.intensity = sunI * SUN_GAIN
     hemi.intensity = hemiI * HEMI_GAIN
     toonU.uToon.value = 1
-    // 2026-11-17：絵の 質感を 平らな 塗りに（細かい つぶは 出さない）
+    // 2026-11-17：絵の 質感を 平らな 塗りに（細かい つぶは 出さない）。画質「低」では細密パターンも省いて軽量化
     toonU.uGrain.value = 0
-    toonU.uPat.value = 1
+    toonU.uPat.value = opt.lowQuality ? 0 : 1
     toonU.uSunLum.value = Math.max(0.05, sun.intensity * (sun.color.r * 0.3 + sun.color.g * 0.59 + sun.color.b * 0.11))
 
     const prev = renderer.getRenderTarget()
@@ -293,6 +293,7 @@ export class DioramaLook {
     u.haze.value.set(opt.haze)
     u.flash.value = opt.flash
     u.time.value = opt.time
+    u.lowQ.value = opt.lowQuality ? 1 : 0
     // 遠近のカメラ（うしろ・めせん）：深度を距離に直して使う
     u.persp.value = camera ? 1 : 0
     u.sub.value.copy(camera ? ZERO2 : this.sub)
@@ -340,6 +341,7 @@ export interface DioramaFrame {
   /** 遠近の カメラで いちばん 遠いと みなす 距離（引いた 時は のばす = 見ている 所を かすませない） */
   reach: number
   flash: number
+  lowQuality?: boolean
 }
 
 /** 仕上げのシェーダー。いまの PS1 風（psx.ts の makePostMaterial）と同じく、HUD はぼかさず最後に重ねる */
@@ -350,7 +352,7 @@ function makeDioramaPost(scene: THREE.Texture, depth: THREE.DepthTexture, hud: T
       res: { value: new THREE.Vector2(SCENE.w, SCENE.h) },
       skyTop: { value: new THREE.Color() }, skyBot: { value: new THREE.Color() }, haze: { value: new THREE.Color() },
       night: { value: 0 }, flash: { value: 0 }, time: { value: 0 }, glitch: { value: 0 }, heat: { value: 0 },
-      persp: { value: 0 }, near: { value: 0.1 }, far: { value: 160 }, reach: { value: 40 }, sub: { value: new THREE.Vector2() },
+      persp: { value: 0 }, near: { value: 0.1 }, far: { value: 160 }, reach: { value: 40 }, sub: { value: new THREE.Vector2() }, lowQ: { value: 0 },
     },
     depthTest: false,
     depthWrite: false,
@@ -359,7 +361,7 @@ function makeDioramaPost(scene: THREE.Texture, depth: THREE.DepthTexture, hud: T
       uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tHud;
       uniform vec2 res; uniform vec2 sub; uniform vec3 skyTop; uniform vec3 skyBot; uniform vec3 haze;
       uniform float night; uniform float flash; uniform float time; uniform float glitch; uniform float heat;
-      uniform float persp; uniform float near; uniform float far; uniform float reach;
+      uniform float persp; uniform float near; uniform float far; uniform float reach; uniform float lowQ;
       varying vec2 vUv;
       float bayer4(vec2 p) {
         int x = int(mod(p.x, 4.0)); int y = int(mod(p.y, 4.0));
@@ -405,6 +407,20 @@ function makeDioramaPost(scene: THREE.Texture, depth: THREE.DepthTexture, hud: T
           c += vec3(st);
         } else {
           c = toSRGB(texture2D(tScene, uv).rgb);
+          // HD-2D チルトシフト被写界深度（手前と奥を軽くぼかし、中央の箱庭をくっきり際立たせる）
+          if (lowQ < 0.5) {
+            float dofBand = smoothstep(0.18, 0.48, abs(vUv.y - 0.5));
+            if (dofBand > 0.01) {
+              vec2 bo = (1.15 * dofBand) / res;
+              vec3 blur = (
+                toSRGB(texture2D(tScene, uv + vec2(bo.x, 0.0)).rgb) +
+                toSRGB(texture2D(tScene, uv - vec2(bo.x, 0.0)).rgb) +
+                toSRGB(texture2D(tScene, uv + vec2(0.0, bo.y)).rgb) +
+                toSRGB(texture2D(tScene, uv - vec2(0.0, bo.y)).rgb)
+              ) * 0.25;
+              c = mix(c, blur, dofBand * 0.58);
+            }
+          }
           // 輪郭：まわりにずっと手前の物があれば（＝自分は奥側のふち）暗く
           float e = persp > 0.5 ? 0.012 + d * 0.06 : 0.0035;
           float n = min(min(D(vec2(1.0, 0.0)), D(vec2(-1.0, 0.0))), min(D(vec2(0.0, 1.0)), D(vec2(0.0, -1.0))));
@@ -413,27 +429,42 @@ function makeDioramaPost(scene: THREE.Texture, depth: THREE.DepthTexture, hud: T
           if (n < d - e) c = mix(c * 0.35, vec3(0.17, 0.11, 0.08), 0.55);
           else if (persp < 0.5 && crease > e * 0.22) c = mix(c, c * vec3(0.55, 0.47, 0.42), 0.75);
           // ふちの光：左上の隣が ずっと奥なら（＝自分は手前の物の左上のふち）、暖かく明るく
-          else if (D(vec2(-1.0, 1.0)) > d + e) c = c * 1.07 + vec3(0.03, 0.02, 0.0);
-          // 遠くは空の色へ少しかすむ（奥行き = 平行投影なので d がそのまま距離）
-          float fz = persp > 0.5 ? smoothstep(0.35, 0.9, d) : smoothstep(0.48, 0.68, d);
-          c = mix(c, mix(haze, skyBot, 0.4), fz * 0.35);
+          else if (D(vec2(-1.0, 1.0)) > d + e) c = c * 1.1 + vec3(0.04, 0.03, 0.01);
+          // 遠くは空の色へ少しかすむ（空気遠近の薄いもや）
+          float fz = persp > 0.5 ? smoothstep(0.32, 0.88, d) : smoothstep(0.46, 0.68, d);
+          c = mix(c, mix(haze, skyBot, 0.45), fz * 0.38);
+          // 夜の光だまり＋微弱ブルーム（窓・街灯・たき火・ランタンの暖色光をにじませる）
+          if (lowQ < 0.5) {
+            vec2 go = 2.0 / res;
+            vec3 g1 = toSRGB(texture2D(tScene, uv + vec2(go.x, go.y)).rgb);
+            vec3 g2 = toSRGB(texture2D(tScene, uv + vec2(-go.x, go.y)).rgb);
+            vec3 g3 = toSRGB(texture2D(tScene, uv + vec2(go.x, -go.y)).rgb);
+            vec3 g4 = toSRGB(texture2D(tScene, uv + vec2(-go.x, -go.y)).rgb);
+            vec3 gAvg = (g1 + g2 + g3 + g4) * 0.25;
+            float gLum = dot(gAvg, vec3(0.299, 0.587, 0.114));
+            float warmMask = smoothstep(0.64, 0.96, gLum) * smoothstep(-0.05, 0.18, gAvg.r - gAvg.b);
+            c += gAvg * warmMask * mix(0.16, 0.55, night);
+          }
         }
-        // 色の調整（計画 E：あたたかい村）：くすんだ色・ひかえめな明暗。陰は 茶〜オリーブ、光は あたたかく
+        // HD-2D 暖色ハイライト ＆ 寒色シャドウのカラーグレーディング（彩度と深みを両立）
         float l = dot(c, vec3(0.299, 0.587, 0.114));
-        c = mix(vec3(l), c, 0.7);
-        // 緑は オリーブへ寄せる（緑が ほかより強い所ほど）
+        c = mix(vec3(l), c, 0.86);
+        // 緑は自然な深みのあるオリーブ寄りへ
         float gr = clamp((c.g - max(c.r, c.b)) * 3.0, 0.0, 1.0);
-        c = mix(c, c * vec3(1.08, 0.9, 0.78), gr * 0.55);
-        c = mix(c, c * vec3(0.9, 0.84, 0.82) + vec3(0.02, 0.012, 0.0), smoothstep(0.42, 0.08, l) * 0.7);
-        c = mix(c, c * vec3(1.05, 1.0, 0.88), smoothstep(0.55, 0.95, l) * 0.6);
-        // 明暗を しぼる（まっ白・まっ黒を つくらない）。2026-11-16：すこし 暗く・深く（ドット絵の 夜の 庭の ような 落ちついた 色）
-        c = mix(vec3(0.3, 0.28, 0.24), c, 0.86) * vec3(0.97, 0.95, 0.9);
-        // 夜は全体を青く
-        c = mix(c, c * vec3(0.55, 0.62, 0.95), night * 0.5);
-        // 色数をしぼる（1 チャンネル 20 段）+ 4×4 ディザ
-        float L = 16.0;
-        // 網点は 使わない（平らな 塗り）。bayer4 は のこす
-        c *= 1.045; // 網点と つぶの 明るい 点が なくなった ぶん
+        c = mix(c, c * vec3(1.06, 0.94, 0.80), gr * 0.42);
+        // 陰にほのかな寒色（紫紺）、光にあたたかい黄金色
+        c = mix(c, c * vec3(0.86, 0.87, 1.03) + vec3(0.01, 0.01, 0.02), smoothstep(0.40, 0.06, l) * 0.55);
+        c = mix(c, c * vec3(1.08, 1.02, 0.90), smoothstep(0.55, 0.95, l) * 0.65);
+        // コントラストを整えつつ白飛び・黒潰れを防ぐ
+        c = mix(vec3(0.24, 0.23, 0.22), c, 0.92);
+        // 夜は全体を深い青へ（光だまりの暖色が映える）
+        c = mix(c, c * vec3(0.52, 0.60, 0.96), night * 0.52);
+        // 柔らかい周辺減光（中央の箱庭へ視線を集中）
+        float vig = smoothstep(0.38, 0.92, length(vUv - 0.5) * 1.414);
+        c *= 1.0 - vig * 0.16;
+        // 色数をしぼる（1 チャンネル 20 段でドット絵のまとまりと階調を両立）
+        float L = 20.0;
+        c *= 1.04;
         c = floor(clamp(c, 0.0, 1.0) * L + 0.5 + 0.0 * bayer4(px)) / L;
         if (glitch > 0.0) c = mix(c, vec3(0.05, 0.1, 0.2), smoothstep(0.85, 1.0, glitch));
         c = mix(c, vec3(1.0), flash);

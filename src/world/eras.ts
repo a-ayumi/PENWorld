@@ -1391,7 +1391,7 @@ export function eraKeep(era: Era, ctx: EraCtx, wear: Wear = 0): THREE.Group {
     put(eraTower(era, ctx, wear, 97), 1.6, -1.1, 0.75)
     return g
   }
-  // 城：まんなかの 大きな 塔 + そで塔 2 本 + あいだの かべ + 前の やかた
+  // 城：まんなかの 大きな 塔 + そで塔 2 本 + あいだの かべ + 前の やかた + 内側の石畳区画・後方見張りやぐら
   put(eraTower(era, ctx, wear, 98), 0, -0.6, 1.55)
   for (const sx of [-1, 1]) {
     put(eraTower(era, ctx, wear === 2 && sx > 0 ? 2 : wear ? 1 : 0, 99 + sx), sx * 2.0, 0.4, 0.85)
@@ -1399,6 +1399,19 @@ export function eraKeep(era: Era, ctx: EraCtx, wear: Wear = 0): THREE.Group {
     put(w, sx * 1.05, 0.25, 1, sx * 0.45)
   }
   put(eraHouse(era, ctx, wear, 101), 0, 1.1, 1.0)
+  // 内側の区画（石畳の中庭＋後方見張りやぐら 2 基＋城旗）
+  const yard = new Kit(ctx, wear, 103)
+  yard.box(4.6, 0.08, 3.6, STONE, 0, 0.04, 0.25)
+  yard.box(1.1, 0.09, 2.2, '#b8b0a0', 0, 0.05, 1.05)
+  for (const sx of [-1, 1]) {
+    const wx = sx * 1.85
+    const wz = -1.35
+    yard.box(0.68, 1.55, 0.68, STONE, wx, 0.78, wz)
+    yard.box(0.82, 0.22, 0.82, WOOD, wx, 1.62, wz)
+    yard.cyl(0.04, 0.05, 0.85, 5, WOOD, wx, 2.15, wz)
+    yard.box(0.42, 0.24, 0.04, yard.glow(yard.old ? '#7a756c' : '#ffd23f'), wx + 0.22, 2.42, wz).name = 'flag'
+  }
+  g.add(yard.done())
   return g
 }
 

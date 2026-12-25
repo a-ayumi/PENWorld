@@ -1103,6 +1103,7 @@ function nextGoalLine(): string {
 function updateSideStat() {
   if (mode !== 'inside') return
   const parts = [WEATHER_JP[world.weather], `コイン ${world.coins}`]
+  if (world.regionName) parts.unshift(world.regionName)
   if (world.vLv > 0) parts.push(`${world.villageName()} ★${Math.floor(world.vScore)}`)
   const goal = nextGoalLine()
   const t = `${parts.join('|')}#${goal}`
@@ -1119,6 +1120,44 @@ setInterval(() => {
 document.getElementById('act-shop')!.addEventListener('click', () => world.run(5))
 document.getElementById('act-status')!.addEventListener('click', () => world.run(3))
 document.getElementById('act-call')!.addEventListener('click', () => world.run(7))
+
+// 9 地方ファストトラベルパネル
+const mapPanel = document.getElementById('map-panel') as HTMLElement
+const mapGrid = document.getElementById('map-grid') as HTMLElement
+const actMapBtn = document.getElementById('act-map') as HTMLButtonElement
+const mapOwnerLabel = { home: 'じこく', ally: 'みかた', foe: 'てき', none: 'みかい' } as const
+function renderMapPanel() {
+  const cells = world.regionMap()
+  mapGrid.replaceChildren(
+    ...cells.map((c) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = `map-cell ${c.owner}${c.here ? ' here' : ''}`
+      const name = document.createElement('b')
+      name.textContent = c.name
+      const tag = document.createElement('small')
+      tag.textContent = `${c.here ? '● ' : ''}${mapOwnerLabel[c.owner]}${c.linked && c.owner !== 'home' ? '・道' : ''}`
+      b.append(name, tag)
+      b.addEventListener('click', () => {
+        world.fastTravel(c.tile)
+        mapPanel.hidden = true
+        actMapBtn.setAttribute('aria-expanded', 'false')
+        updateSideStat()
+      })
+      return b
+    }),
+  )
+}
+actMapBtn.addEventListener('click', () => {
+  const open = mapPanel.hidden
+  mapPanel.hidden = !open
+  actMapBtn.setAttribute('aria-expanded', String(open))
+  if (open) renderMapPanel()
+})
+document.getElementById('map-close')!.addEventListener('click', () => {
+  mapPanel.hidden = true
+  actMapBtn.setAttribute('aria-expanded', 'false')
+})
 
 // 主人公（旅人）バーチャルジョイスティック ＆「なでる / しらべる」ボタン
 const heroStick = document.getElementById('hero-stick') as HTMLElement

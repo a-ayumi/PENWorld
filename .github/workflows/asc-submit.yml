@@ -11,6 +11,14 @@ on:
         description: "Target build number (e.g. 2). Leave empty for latest VALID build."
         type: string
         default: ""
+      create_version:
+        description: "Optional versionString to create if no editable version exists (e.g. 1.1.0)"
+        type: string
+        default: ""
+      whats_new:
+        description: "Optional What's New text to set on ja localization before submitting"
+        type: string
+        default: ""
       submit:
         description: "Submit to App Review after attaching build"
         type: boolean
@@ -43,6 +51,8 @@ jobs:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           APP_ID: ${{ inputs.app_id }}
           TARGET_BUILD: ${{ inputs.build_number }}
+          CREATE_VERSION: ${{ inputs.create_version }}
+          WHATS_NEW: ${{ inputs.whats_new }}
           DO_SUBMIT: ${{ inputs.submit }}
           CHECK_ONLY: ${{ inputs.check_only }}
           SET_ADVERTISING: ${{ inputs.set_advertising }}
@@ -56,6 +66,8 @@ jobs:
           private_key = os.environ["ASC_PRIVATE_KEY"].strip()
           app_id = os.environ["APP_ID"].strip()
           target_build = os.environ.get("TARGET_BUILD", "").strip()
+          create_version = os.environ.get("CREATE_VERSION", "").strip()
+          whats_new = os.environ.get("WHATS_NEW", "").strip()
           do_submit = os.environ.get("DO_SUBMIT", "true").lower() == "true"
           check_only = os.environ.get("CHECK_ONLY", "false").lower() == "true"
           set_advertising = os.environ.get("SET_ADVERTISING", "false").lower() == "true"
@@ -98,16 +110,28 @@ jobs:
               print("Xcode Cloud workflows disabled successfully.")
               sys.exit(0)
 
-          # 1. Inspect recent builds
-          builds = req("GET", f"/builds?filter[app]={app_id}&sort=-uploadedDate&limit=10").get("data", [])
+          # 1. Inspect recent builds (including preReleaseVersion train)
+          b_resp = req("GET", f"/builds?filter[app]={app_id}&include=preReleaseVersion&sort=-uploadedDate&limit=10")
+          builds = b_resp.get("data", [])
+          trains = {
+              inc["id"]: inc.get("attributes", {}).get("version", "")
+              for inc in b_resp.get("included", [])
+              if inc.get("type") == "preReleaseVersions"
+          }
           print("Recent builds:")
           for b in builds:
               a = b["attributes"]
-              print(f"  id={b['id']} version={a.get('version')} state={a.get('processingState')} uploaded={a.get('uploadedDate')}")
+              tid = b.get("relationships", {}).get("preReleaseVersion", {}).get("data", {}).get("id", "")
+              tr = trains.get(tid, "?")
+              print(f"  id={b['id']} train={tr} version={a.get('version')} state={a.get('processingState')} uploaded={a.get('uploadedDate')}")
 
           chosen = None
           for b in builds:
               a = b["attributes"]
+              tid = b.get("relationships", {}).get("preReleaseVersion", {}).get("data", {}).get("id", "")
+              tr = trains.get(tid, "")
+              if create_version and tr and tr != create_version:
+                  continue
               if target_build and str(a.get("version")) != target_build:
                   continue
               if a.get("processingState") == "VALID":
@@ -151,12 +175,35 @@ jobs:
               vers = req("GET", f"/apps/{app_id}/appStoreVersions?filter[platform]=IOS&limit=10").get("data", [])
               ver = next((v for v in vers if v["attributes"].get("appStoreState") in editable_states), None)
 
+          if not ver and create_version:
+              print(f"Creating new iOS App Store version {create_version}...")
+              ver = req("POST", "/appStoreVersions", {
+                  "data": {
+                      "type": "appStoreVersions",
+                      "attributes": {"platform": "IOS", "versionString": create_version},
+                      "relationships": {"app": {"data": {"type": "apps", "id": app_id}}},
+                  }
+              })["data"]
+              print(f"Created version id={ver['id']} version={ver['attributes']['versionString']}")
+
           if not ver:
               print("No editable iOS App Store version found.")
               sys.exit(1)
 
           ver_id = ver["id"]
           print(f"Target version: id={ver_id} version={ver['attributes']['versionString']} state={ver['attributes']['appStoreState']}")
+
+          if whats_new:
+              locs = req("GET", f"/appStoreVersions/{ver_id}/appStoreVersionLocalizations?limit=10").get("data", [])
+              for loc in locs:
+                  req("PATCH", f"/appStoreVersionLocalizations/{loc['id']}", {
+                      "data": {
+                          "type": "appStoreVersionLocalizations",
+                          "id": loc["id"],
+                          "attributes": {"whatsNew": whats_new},
+                      }
+                  })
+                  print(f"Updated whatsNew for locale={loc['attributes'].get('locale')}")
 
           # 3. Attach chosen build to version
           req("PATCH", f"/appStoreVersions/{ver_id}/relationships/build", {

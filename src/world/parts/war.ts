@@ -7,7 +7,7 @@
  * - 味方の 拠点：その 地方の 資材・食べ物が 町に とどき、その 系統の 子も ひっこしてくる / 敵の 拠点：敵の 城が はやく 育つ
  */
 import * as THREE from 'three'
-import { armyMember, type EggKind, type SpeciesId } from '../monsters'
+import { armyBoss, armyMember, type EggKind, type SpeciesId } from '../monsters'
 import type { World } from '../World'
 import { Creature, type TownRing } from '../World'
 import { keepRadius } from './village'
@@ -221,6 +221,20 @@ export function updateWar(this: World, dt: number) {
       continue
     }
     op.hold += (to === 'ally' ? Math.min(3, A) : Math.min(3, FS)) / CAPTURE / (to === 'foe' ? 1 + op.rooms * 0.3 : 1)
+    // 拠点争奪の視覚演出（3 秒ごとに制圧リング＋中央戦場では激突時にボス降臨チャンス）
+    if (Math.floor(this.time) % 3 === 0) {
+      this.ring(op.x, op.z, to === 'ally' ? '#4a8adf' : '#ff4d6d', 2.2 + op.hold * 2.0, 0.85)
+    }
+    if (op.tile === 4 && A > 0 && FS > 0 && !this.creatures.some((c) => c.sp.boss && this.alive(c)) && Math.random() < 0.04) {
+      const bp = this.freePos(0, op.x, op.z, 5)
+      const bossId = armyBoss(this.regionId(op.x, op.z), Math.max(3, Math.floor(this.time / 180)))
+      const b = this.spawn(bossId, 'wild', bp.x, bp.z)
+      b.squad = this.outposts.indexOf(op)
+      b.squadFoe = true
+      this.say(`まんなかの おかの せんじょうに ボス「${b.sp.name}」が あらわれた！`)
+      this.mark(bp.x, bp.z, 4)
+      this.onSfx('boss')
+    }
     if (op.hold < 1) continue
     op.hold = 0
     const before = op.owner

@@ -58,6 +58,65 @@ export function castleList(this: World) {
   })
 }
 
+/** 3×3 の 9 地方マップ情報（ファストトラベル UI 用） */
+export function regionMap(this: World) {
+  const tiles = this.stage.tiles
+  if (!tiles?.length) return []
+  const home = this.stage.start ? this.tileAt(this.stage.start.x, this.stage.start.z) : 6
+  const foeTile = this.stage.foeStart ? this.tileAt(this.stage.foeStart.x, this.stage.foeStart.z) : -1
+  const cur = this.tileAt(this.look.x, this.look.z)
+  return tiles.map((t, i) => {
+    const s = this.stage.roads?.sites.find((o) => o.tile === i)
+    const op = this.outposts.find((o) => o.tile === i)
+    const free = s ? this.freed.some((f) => near(f, s, 6)) : false
+    const owner: 'home' | 'ally' | 'foe' | 'none' =
+      i === home ? 'home' : free ? 'ally' : op ? op.owner : i === foeTile ? 'foe' : 'none'
+    const lv = i === home ? this.vLv : free ? 4 : op?.owner === 'ally' ? castleLv(op.rooms) : 0
+    return { tile: i, name: t.name, owner, linked: i === home || this.linked(i), lv, here: i === cur }
+  })
+}
+
+/** 9 地方の どこへでも ファストトラベル（グリッチ演出＋効果音＋主人公・カメラ移動＋地方天気連動） */
+export function fastTravel(this: World, tile: number) {
+  const tiles = this.stage.tiles
+  if (!tiles?.[tile]) return
+  const st = this.stage.start
+  const home = st ? this.tileAt(st.x, st.z) : -1
+  let to: { x: number; z: number }
+  if (tile === home && st) {
+    const plaza = this.stage.street?.plaza ?? { x: st.x, z: st.z + 9 }
+    to = { x: plaza.x, z: plaza.z + 1.9 }
+  } else {
+    const s = this.stage.roads?.sites.find((o) => o.tile === tile)
+    if (s) {
+      const f = this.freed.find((o) => near(o, s, 6))
+      const d = f ? 9 : castleR(4) + 1.6
+      to = { x: s.x + Math.sin(s.rot) * d, z: s.z + Math.cos(s.rot) * d }
+    } else {
+      to = { x: tiles[tile].ox, z: tiles[tile].oz }
+    }
+  }
+  const p = this.nav.nearestStand(to.x, to.z, false) ?? to
+  const y = this.stage.heightAt(p.x, p.z)
+  this.hero.placeNear(p.x, p.z, y)
+  this.hero.userMoved = true
+  this.heroFollow = true
+  this.follow = true
+  this.look.set(p.x, y, p.z)
+  this.warp = 0.65
+  this.warpSwitched = true
+  this.burst(p.x, y + 0.6, p.z, 'spark', 16, 2.6)
+  this.onSfx('warp')
+  if (this.stage.region) {
+    const rg = this.stage.region(p.x, p.z)
+    this.regionName = rg.name
+    this.bannerText = { name: rg.name, sub: rg.sub }
+    this.banner = 3.5
+    this.regionStayT = 0
+    this.setWeather(this.pickWeather(), true)
+  }
+}
+
 /** 旅人を 城の 前へ（つながって いる 城だけ。tile = -1 は 町へ もどる） */
 export function goCastle(this: World, tile: number) {
   const st = this.stage.start
