@@ -113,6 +113,8 @@ export interface Creature {
   helpHouse?: House | null
   /** 城の 資材を つむ 場所（運ぶ あいだ おぼえておく） */
   castleAt?: { x: number; z: number } | null
+  /** 現場で 資材を つむ 所（はこび はじめに 1 回 きめる） */
+  siteAt?: { x: number; z: number } | null
   /** 戦争の 部隊：むかう 拠点の 番号（-1 / 無し = ちがう）。squadFoe = 敵の 部隊 */
   squad?: number
   squadFoe?: boolean
@@ -222,6 +224,8 @@ export interface House {
 export interface Struct {
   kind: StructKind; stage: number; x: number; z: number; rot: number; len: number
   mats: number; hp: number; mesh: THREE.Group | null; shake: number; q: number; t: number; alerted: number
+  /** 資材を つみに 行けなかった 回数（つめたら 0） */
+  fail?: number
   /** 発注された 置き物の 組み立て場（kind = 'crate'）：できあがると この置き物に かわる */
   item?: ItemKind
   /** 人が 発注した物（ちゅうもんの列から 始まった 現場） */
@@ -693,6 +697,8 @@ export class World {
   structDone = Vi.structDone
   structMaxHp = Vi.structMaxHp
   openSite = Vi.openSite
+  siteSpot = Vi.siteSpot
+  siteStuck = Vi.siteStuck
   planStruct = Vi.planStruct
   mountStruct = Vi.mountStruct
   unmountStruct = Vi.unmountStruct

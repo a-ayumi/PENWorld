@@ -556,6 +556,7 @@ export function think(this: World, c: Creature) {
         c.res = r
         c.wallRing = null
         c.castleAt = null
+        c.siteAt = null
         c.helpHouse = !site && help && (!wantHouse || Math.random() < 0.6) ? help : null
         c.site = site && (!wantHouse || c.role === 'builder' || (c === p && this.petPlan === 'build') || Math.random() < 0.7) ? site : null
         return this.setState(c, 'gather', 14)
