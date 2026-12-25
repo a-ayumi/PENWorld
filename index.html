@@ -67,58 +67,18 @@
     <div id="device-dock" role="toolbar" aria-label="本体メニュー">
       <button id="dress" aria-expanded="false" aria-controls="dress-panel">きせかえ</button>
       <button id="dex-btn" aria-expanded="false" aria-controls="dex-panel">ずかん</button>
-      <button id="play-btn" aria-expanded="false" title="おねがい・もくひょう・うんだめし">あそび</button>
       <button id="enter-btn" aria-label="画面に入る">▶ 画面に入る</button>
     </div>
-    <button id="lucky-btn" aria-expanded="false" aria-controls="lucky-panel">うんだめし</button>
-    <section id="lucky-panel" hidden aria-label="うんだめし">
-      <div class="dress-head"><h2>うんだめし</h2><span id="lucky-coins"></span><button id="lucky-close" aria-label="閉じる">とじる</button></div>
-      <div id="lucky-tabs" role="tablist"></div>
-      <p id="lucky-banner" hidden aria-live="polite"></p>
-      <div id="lucky-body"></div>
-      <div id="lucky-day"></div>
-      <div class="chips"><button type="button" class="chip" id="lucky-allow">おこづかい</button></div>
-      <p class="lk-note">ここで あそぶ コインは、ゲームの中だけの ものです。ほんもののお金とは ぜんぜん つながっていません。むりせず、ほどほどに たのしもうね。</p>
-    </section>
-    <div id="bet-bar" hidden>
-      <div class="bb-head"><b id="bb-title">どっちが かつ？</b><span id="bb-time"></span></div>
-      <div class="bb-row"><button id="bb-a" type="button"></button><button id="bb-b" type="button"></button></div>
-      <div class="bb-row"><span>かけ金</span><span id="bb-bets" class="chips"></span><button id="bb-skip" type="button" class="chip">みおくり</button></div>
-      <p id="bb-info"></p>
-    </div>
-    <button id="road-btn" aria-expanded="false" aria-controls="road-panel">もくひょう</button>
-    <section id="road-panel" hidden aria-label="もくひょう">
-      <div class="dress-head"><h2>もくひょう</h2><button id="road-close" aria-label="閉じる">とじる</button></div>
-      <p id="road-title"></p>
-      <div id="road-bar" role="progressbar" aria-valuemin="0" aria-valuemax="10"><span></span></div>
-      <div id="road-boss" hidden>
-        <button type="button" class="chip" id="road-boss-btn"></button>
-        <p id="road-boss-note"></p>
-      </div>
-      <div id="road-list"></div>
-    </section>
-    <button id="mission-btn" aria-expanded="false" aria-controls="mission-panel">おねがい</button>
-    <section id="mission-panel" hidden aria-label="おねがい">
-      <div class="dress-head"><h2>おねがい</h2><button id="mission-close" aria-label="閉じる">とじる</button></div>
-      <p id="mission-summary"></p>
-      <h3>きょうの おねがい</h3>
-      <ul id="mission-list"></ul>
-      <p id="mission-note"></p>
-      <h3>きせつ</h3>
-      <div id="season-row" class="chips"></div>
-      <h3 id="badge-head">バッジ</h3>
-      <div id="badge-grid"></div>
-    </section>
     <section id="dex-panel" hidden aria-label="ずかん">
       <div class="dress-head"><h2>ずかん</h2><button id="dex-close" aria-label="閉じる">とじる</button></div>
       <p id="dex-summary"></p>
       <div id="dex-grid"></div>
-      <h3 class="extras">ひみつの すがた <span id="sec-form-n"></span></h3>
-      <div class="extras" id="sec-forms"></div>
-      <h3 class="extras">ひみつ <span id="sec-ev-n"></span></h3>
-      <div class="extras" id="sec-events"></div>
       <h3>れきだい</h3>
       <p id="dex-lineage"></p>
+      <h3>バッジ <span id="badge-n"></span></h3>
+      <div id="badge-grid"></div>
+      <h3>きせつ</h3>
+      <div id="season-row" class="chips"></div>
     </section>
     <section id="dress-panel" hidden aria-label="きせかえ">
       <div class="dress-head"><h2>きせかえ</h2><button id="dress-close" aria-label="閉じる">とじる</button></div>
@@ -128,8 +88,6 @@
       <div id="skin-list" class="chips"></div>
       <h3>いる場所</h3>
       <div id="place-list" class="chips"></div>
-      <h3>キャラの表現</h3>
-      <div id="chara-list" class="chips"></div>
       <h3>おと</h3>
       <div class="chips">
         <button type="button" class="chip" id="snd-bgm" aria-pressed="true">おんがく 入</button>
@@ -163,16 +121,6 @@
         </div>
       </div>
       <p id="data-msg" aria-live="polite"></p>
-      <div id="widget-box">
-      <h3>ウィジェット（iPhone）</h3>
-      <p class="widget-note">アプリ「Scriptable」を使うと、ホーム画面のウィジェットで箱庭をながめられます。はじめに「スクリプトをコピー」して Scriptable の新しいスクリプトに貼りつけ、名前を PULSAR にします。そのあと「ウィジェットに送る」を押すたびに、いま見ている景色と仲間がウィジェットに届きます。</p>
-      <div class="chips">
-        <button type="button" class="chip" id="widget-send">ウィジェットに送る</button>
-        <a class="chip" id="widget-open" href="scriptable:///run/PULSAR?import=1" hidden>Scriptable をひらく</a>
-        <button type="button" class="chip" id="widget-script">スクリプトをコピー</button>
-      </div>
-      <p id="widget-msg" aria-live="polite"></p>
-      </div>
     </section>
     <div id="pad" hidden>
       <button id="pad-exit" class="pad-exit" aria-label="本体にもどる">本体にもどる</button>
