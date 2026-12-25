@@ -6,4 +6,4 @@
 --importgrouping alpha
 --self remove
 --stripunusedargs closure-only
---exclude .build,DerivedData,PENWorld.xcodeproj,.harness-artifacts,App/Resources/WebDist
+--exclude .build,Packs,DerivedData,PENWorld.xcodeproj,.harness-artifacts,App/Resources/WebDist

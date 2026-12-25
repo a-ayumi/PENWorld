@@ -33,6 +33,10 @@ targets:
       - path: WidgetExtension/Resources/Art
       - path: App/Resources/WebDist
         type: folder
+      # せかいパック（非公開）。scripts/build-packs.mjs が 入れる。無ければ お店の 無い アプリに なる
+      - path: Packs/packs.json
+      - path: Packs/Art
+      - path: Packs/Shop
     entitlements:
       path: App/Entitlements/PENWorld.entitlements
       properties:
@@ -94,6 +98,9 @@ targets:
       - path: WidgetExtension/Resources/PrivacyInfo.xcprivacy
       - path: WidgetExtension/Resources/Art
       - path: WidgetExtension/Resources/Fonts
+      - path: Packs/packs.json
+      - path: Packs/Art
+      - path: Packs/Fonts
     entitlements:
       path: WidgetExtension/Entitlements/PENWorldWidgetExtension.entitlements
       properties:
@@ -218,12 +225,18 @@ targets:
     platform: iOS
     sources:
       - path: App/Tests
+        excludes:
+          - Sample.storekit
       # ウィジェットの 画面を 絵に して 確かめる（VPetGalleryTests）
       - path: WidgetExtension/Sources
         excludes:
           - PulsarWidgetBundle.swift
           - PulsarLiveActivityWidget.swift
       - path: WidgetExtension/Resources/Fonts
+      - path: Packs/Fonts
+      # 購入の テスト（PackStoreTests）
+      - path: App/Tests/Sample.storekit
+        buildPhase: resources
     dependencies:
       - target: PENWorld
       - package: PENWorldCore

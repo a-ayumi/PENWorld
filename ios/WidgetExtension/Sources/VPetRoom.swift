@@ -246,6 +246,7 @@ struct VPetRoom: View {
         case .bird: Color(red: 0.36, green: 0.60, blue: 0.80)
         case .water: Color(red: 0.22, green: 0.56, blue: 0.66)
         case .monster: Color(red: 0.42, green: 0.62, blue: 0.42)
+        default: KeyPalette.rgb(pet.family.pack.flatMap { Int($0.family.blanket, radix: 16) } ?? 0x8A4A5C)
         }
     }
 

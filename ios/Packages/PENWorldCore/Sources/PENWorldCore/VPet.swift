@@ -109,6 +109,8 @@ public struct VPet: Codable, Sendable, Equatable {
     public internal(set) var offers: [VPetFamily] = [.forest, .volcano, .cat]
     public internal(set) var found: [VPetForm] = []
     public internal(set) var records: [VPetRecord] = []
+    /// もって いる せかいパック（アプリが StoreKit で たしかめて 入れる・`setPacks`）
+    public internal(set) var packs: [String] = []
     /// 箱庭へ ひっこした 子の 記録。箱庭の セーブに 入ったと わかるまで のこす（`confirmMoves`）
     public internal(set) var moves: [VPetMove] = []
 
@@ -408,8 +410,7 @@ public struct VPet: Codable, Sendable, Equatable {
             records.append(VPetRecord(form: form, days: ageDays, generation: generation, cause: why))
             records = Array(records.suffix(20))
         }
-        var rest = VPetFamily.allCases.filter { $0 != family }
-        offers = [family] + (0 ..< 2).map { _ in rest.remove(at: random(rest.count)) }
+        drawOffers()
     }
 
     // MARK: - 育つ

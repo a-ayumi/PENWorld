@@ -48,7 +48,7 @@ jobs:
       - name: Generate Xcode Project
         working-directory: ios
         run: |
-          xcodegen generate --spec project.yml
+          xcodegen generate --spec project.packs.yml
 
       - name: Simulator Sanity Build
         working-directory: ios

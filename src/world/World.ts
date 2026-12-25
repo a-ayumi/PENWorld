@@ -640,6 +640,7 @@ export class World {
   lookId = Pk.lookId
   castleSpec = Pk.castleSpec
   setPacks = Pk.setPacks
+  wearPack = Pk.wearPack
   setTheme = Pk.setTheme
   applyTheme = Pk.applyTheme
   goCastle = Ca.goCastle
@@ -1556,6 +1557,8 @@ export class World {
   savedRooms: Record<number, number> = {}
   /** せかいパック（packs.ts）：もって いる 番号（アプリが 知らせる・セーブしない）・えらんだ 着せかえ・いま あてて いる てきの 絵 */
   ownPacks: string[] = []
+  /** アプリの お店を ひらく（iOS アプリで、お店が ある 時だけ） */
+  onShop: (() => void) | null = null
   theme = Pk.noTheme()
   foeSkin = -1
   castleObs: { x: number; z: number; r: number; water: boolean }[] = []

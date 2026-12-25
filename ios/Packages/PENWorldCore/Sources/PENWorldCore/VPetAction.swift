@@ -232,6 +232,7 @@ public extension VPet {
         next.found = found
         next.records = records
         next.moves = moves
+        next.packs = packs
         next.skin = skin
         next.colorMode = colorMode
         next.clock = now

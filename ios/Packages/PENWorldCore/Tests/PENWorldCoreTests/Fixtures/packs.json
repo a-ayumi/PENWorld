@@ -1,0 +1,8 @@
+[
+  {
+    "id": "sample", "product": "com.daso.penworld.pack.sample", "name": "見本パック", "lead": "テストだけの パック",
+    "items": [{ "image": "none", "title": "まち", "text": "見本" }],
+    "family": { "title": "みほん", "icon": ["###", "#.#", "###"], "blanket": "AA5544",
+      "line": [["sampleA", "ミホンA"], ["sampleB", "ミホンB"], ["sampleC", "ミホンC"], ["sampleD", "ミホンD"], ["sampleE", "ミホンE"], ["sampleF", "ミホンF"]] }
+  }
+]

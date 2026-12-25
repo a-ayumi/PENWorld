@@ -9,6 +9,8 @@ final class DioramaBridge {
     fileprivate weak var webView: WKWebView?
     private var isReady = false
     private let store = VPetStore()
+    /// 箱庭の 画面から お店を ひらく
+    var openShop: (() -> Void)?
 
     /// ページが 読めた：もう セーブに 入っている 子を けして、のこりを わたす
     func pageReady(arrived: Set<String>) {
@@ -17,16 +19,29 @@ final class DioramaBridge {
             _ = try? store.update { $0.confirmMoves(arrived) }
         }
         sendMoves()
+        sendPacks()
+    }
+
+    /// もって いる せかいパックを 箱庭へ。`wear` = すぐに 着せかえる パック
+    func sendPacks(wear: String? = nil) {
+        guard isReady, !VPetPack.all.isEmpty else { return }
+        var body: [String: Any] = ["own": store.load().packs, "shop": true]
+        body["wear"] = wear
+        call("__pulsarPacks", body)
     }
 
     func sendMoves() {
         let moves = store.load().moves.map(\.payload)
-        guard isReady, !moves.isEmpty, let webView,
-              let data = try? JSONSerialization.data(withJSONObject: moves),
+        guard isReady, !moves.isEmpty else { return }
+        call("__pulsarMoves", moves)
+    }
+
+    private func call(_ name: String, _ value: Any) {
+        guard let webView, let data = try? JSONSerialization.data(withJSONObject: value),
               let json = String(data: data, encoding: .utf8) else { return }
         // callAsyncJavaScript は つかわない：Swift 専用の 追加ライブラリが いり、無い 環境では 起動で おちる。
-        // 中身は 番号（UUID）と すがたの 名前だけ なので、JSON を そのまま 式に できる
-        webView.evaluateJavaScript("window.__pulsarMoves && window.__pulsarMoves(\(json))", completionHandler: nil)
+        // 中身は 番号（UUID・パック）と すがたの 名前だけ なので、JSON を そのまま 式に できる
+        webView.evaluateJavaScript("window.\(name) && window.\(name)(\(json))", completionHandler: nil)
     }
 }
 
@@ -145,6 +160,10 @@ struct PulsarWebView: UIViewRepresentable {
             if type == "ready" {
                 let arrived = Set((dict["arrived"] as? [String] ?? []).prefix(100))
                 Task { @MainActor [bridge] in bridge.pageReady(arrived: arrived) }
+                return
+            }
+            if type == "shop" {
+                Task { @MainActor [bridge] in bridge.openShop?() }
                 return
             }
             guard type == "haptic" else { return }

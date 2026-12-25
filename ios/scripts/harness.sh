@@ -55,7 +55,7 @@ cmd_unit_test() {
 
 cmd_generate() {
   [[ -d "$ROOT_DIR/App/Resources/WebDist" ]] || cmd_web_build
-  xcodegen generate --spec "$ROOT_DIR/project.yml"
+  xcodegen generate --spec "$ROOT_DIR/project.packs.yml"
 }
 
 cmd_build() {

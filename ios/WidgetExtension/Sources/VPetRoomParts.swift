@@ -47,7 +47,7 @@ struct StatusCard: View {
                 }
                 bar(.heart, Double(pet.bond) / Double(VPetLimit.bond), Self.pink)
             default:
-                line(PixelIconKind(pet.family)) { number("\(pet.found.count)/\(VPetForm.all.count)") }
+                line(PixelIconKind(pet.family)) { number("\(pet.found.count)/\(pet.collection)") }
                 next
             }
         }
