@@ -471,6 +471,7 @@ export class TravelerHero {
     if (t.kind === 'keep') {
       this.faceTo(t.x, world.stage.start!.z)
       world.say(`${world.villageName()} の 中心を見上げた！（★${Math.floor(world.vScore)}）`)
+      if (world.stage.street) world.onLife?.({ kind: 'town' })
       return
     }
     // まわりに 何も なければ ランタンを かかげて 相棒を 呼ぶ

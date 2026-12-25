@@ -67,6 +67,8 @@ export const ERA_NAME: Record<Era, string> = {
 export interface EraCtx {
   lam: (color: string) => THREE.Material
   basic: (color: string) => THREE.Material
+  /** 町の すがた（character.ts）：屋根と 旗を この 色へ よせる */
+  tint?: { roof: string; flag: string; t: number }
 }
 
 const mix = (a: string, b: string, t: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()
@@ -167,7 +169,13 @@ class Kit {
     }
   }
   /** きりづま屋根：ななめの 板 2 まい + かわらの 列 + むな木 + 三角の かべ。くずれると 片がわが ぬけて たる木が 見える */
+  /** 屋根の 色（町の すがたの 色へ よせる） */
+  roof(c: string) {
+    const t = this.ctx.tint
+    return t ? mix(c, t.roof, t.t) : c
+  }
   gable(w: number, d: number, h: number, c: string, y: number, wall: string, x = 0, z = 0, over = 0.14) {
+    c = this.roof(c)
     const half = w / 2 + over
     const slope = Math.hypot(half, h)
     const ang = Math.atan2(h, half)
@@ -209,6 +217,7 @@ class Kit {
   }
   /** とんがり屋根（かさねた 輪）。くずれると 上が ぬけて ほねが のこる */
   spire(R: number, h: number, sides: number, c: string, y: number, tiers = 4, rot = 0, x = 0, z = 0) {
+    c = this.roof(c)
     const a = this.m(c)
     const b = this.m(mix(c, '#20181c', 0.3))
     const keep = this.ruin ? Math.ceil(tiers / 2) : tiers
@@ -293,6 +302,7 @@ class Kit {
     this.box(0.13, 0.03, 0.13, IRON, x, y + 0.08, z)
   }
   flag(x: number, y: number, z: number, c: string, len = 0.5) {
+    c = this.ctx.tint?.flag ?? c
     this.cyl(0.015, 0.015, len, 4, DARK, x, y + len / 2, z)
     if (this.ruin) return
     const f = this.box(0.3, 0.17, 0.02, this.glow(this.old ? mix(c, '#6a6a60', 0.5) : c), x + 0.16, y + len - 0.1, z)
@@ -1200,7 +1210,8 @@ export function eraWall(era: Era, ctx: EraCtx, wear: Wear, len: number, seed: nu
         if (k.old && k.r() < 0.25) continue
         k.box(merl, 0.24, 0.16, c, x, H + 0.12, -T / 2 + 0.08)
       }
-      k.box(len, 0.06, 0.24, era === 6 ? BRASS : mix(c, '#20222a', 0.25), 0, H - 0.02, 0.06)
+      // 通路：町の すがたの 色（無ければ 石の かげの 色）
+      k.box(len, ctx.tint ? 0.1 : 0.06, ctx.tint ? 0.3 : 0.24, k.roof(era === 6 ? BRASS : mix(c, '#20222a', 0.25)), 0, H, 0.09)
       if (era === 6) k.box(len, 0.05, 0.03, BRASS, 0, H * 0.35, -T / 2 - 0.02)
       if (era === 7) {
         for (const y of [0.35, H - 0.3]) k.box(len, 0.06, 0.03, IRON, 0, y, -T / 2 - 0.02)

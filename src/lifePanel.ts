@@ -5,6 +5,7 @@
 import './life.css'
 import type { World } from './world/World'
 import { portraitFor, variantOf } from './world/monsters'
+import { LOOKS, LOOK_AT } from './world/character'
 import { FLAME, LAMPS, kindName, type LifeOpen, type LifeRec } from './world/parts/lights'
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) {
@@ -87,15 +88,42 @@ export function initLifePanel(world: World) {
         hide()
       })
       b.classList.add('lf-place')
-      b.append(el('b', undefined, l.name), el('span', undefined, r.pet ? `いまの ペットに ${{ power: 'ちから', guard: 'まもり', spirit: 'こころ' }[l.bias]}が つたわる` : `→ ${l.child}`))
+      b.append(el('b', undefined, l.name), el('span', undefined, r.pet ? `いまの ペットに ${{ power: 'ちから', guard: 'まもり', spirit: 'こころ' }[l.bias]}が つたわる` : `→ ${l.child}`), el('span', undefined, `まちは「${LOOKS[i].name}」に ちかづく`))
       body.append(b)
     })
     panel.scrollTop = 0
   }
 
+  /** 5 つの すがたの つよさの 棒（いまの すがたは 色つき） */
+  function gauges(mark = -1) {
+    const p = world.lookPoints()
+    const box = el('div', 'lf-looks')
+    LOOKS.forEach((l, i) => {
+      const row = el('div', i === world.life.look.k ? 'now' : '')
+      const bar = el('i')
+      bar.style.width = `${Math.min(100, (p[i] / LOOK_AT[2]) * 100)}%`
+      bar.style.background = l.flag
+      const track = el('span', 'lf-bar')
+      track.append(bar)
+      row.append(el('b', undefined, l.name), track, el('small', undefined, LAMPS[i].name + (i === mark ? '（ここ）' : '')))
+      box.append(row)
+    })
+    return box
+  }
+
+  /** 町の すがた：いま どんな 町か・なぜか・どうすると かわるか */
+  function town() {
+    const k = world.life.look
+    title.textContent = k.k < 0 ? 'まちの すがた' : `${LOOKS[k.k].name}の まち ${'◆'.repeat(k.lv)}${'◇'.repeat(3 - k.lv)}`
+    if (k.k >= 0) body.append(el('p', 'lf-note', `${LOOKS[k.k].desc}。${LOOKS[k.k].effect}。`))
+    else body.append(el('p', 'lf-note', 'まだ どの すがたにも なっていない。'))
+    body.append(gauges(), el('p', 'lf-note', 'いのちの あかりを ともした だいと、すんでいる 子の しごとで、まちの やねや かざりが かわっていく。ちがう だいに ともしつづけると、べつの すがたに なる。'))
+  }
+
   function open(o: LifeOpen) {
     body.replaceChildren()
-    if (o.kind === 'light') {
+    if (o.kind === 'town') town()
+    else if (o.kind === 'light') {
       const l = world.life.wait[o.i]
       if (!l) return
       title.textContent = `${l.rec.name}の いっしょう`
@@ -128,6 +156,7 @@ export function initLifePanel(world: World) {
           button('ほかの だいに する', () => where(r)),
         )
       } else body.append(el('p', 'lf-note', `ここに ひかりを ともすと、つぎに ${spec.child}が うまれる。`))
+      body.append(el('h3', undefined, `まちが「${LOOKS[o.i].name}」の すがたに ちかづく`), gauges(o.i))
       if (lamp.recs.length) body.append(el('h3', undefined, `ここに ともる あかり ${lamp.recs.length}`))
       else body.append(el('p', 'lf-note', 'まだ だれの あかりも ともっていない。'))
       for (const q of [...lamp.recs].reverse()) {

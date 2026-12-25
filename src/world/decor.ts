@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeByColor } from './eras'
 import { psx } from './psx'
+import { lookProp, type TownLook } from './character'
 import { rng } from './textures'
 import type { NavGrid } from './nav'
 import { streetSpots, type Street } from './street'
@@ -22,6 +23,10 @@ export interface DecorInput {
   families?: Family[]
   /** 町の 大通り（街灯・花だん・ベンチ・道しるべを 道ぞいに） */
   street?: Street
+  /** 町の すがた（character.ts）と 町の まんなか：路地や 大通りに その 小物を ならべる */
+  look?: TownLook
+  lam?: (c: string) => THREE.Material
+  center?: { x: number; z: number }
 }
 
 const STONE = ['#cbb690', '#b9a680', '#a9a394', '#d6c6a4', '#bfae8c']
@@ -337,6 +342,31 @@ export function buildDecor(inp: DecorInput): THREE.Group {
       props.add(p)
       placed.push({ x: s.x, z: s.z })
       if (s.kind === 'lamp') lamps.push({ x: s.x, y: heightAt(s.x, s.z) + 1.4, z: s.z })
+    }
+  }
+  // 町の すがたの 小物：かべぎわ（すぐ となりが 歩けない 所）に ならべて 通り道を ふさがない
+  const look = inp.look
+  if (look && look.k >= 0 && inp.center && inp.lam) {
+    const r = rng(77 + look.k * 13)
+    const want = [0, 12, 24, 38][look.lv] * (inp.high ? 1 : 0.5)
+    const near: { x: number; z: number }[] = []
+    for (let tries = 0; tries < 1400 && near.length < want; tries++) {
+      const a = r() * Math.PI * 2
+      const rad = 3 + Math.sqrt(r()) * 13
+      const x = inp.center.x + Math.cos(a) * rad
+      const z = inp.center.z + Math.sin(a) * rad
+      if (!nav.standable(x, z, false) || nearStone(x, z)) continue
+      const wall = [0, 1, 2, 3].find((q) => !nav.standable(x + Math.cos((q * Math.PI) / 2) * 0.55, z + Math.sin((q * Math.PI) / 2) * 0.55, false))
+      if (wall === undefined && (inp.street?.sd(x, z) ?? 9) > 0.9) continue
+      if (Math.abs(heightAt(x + 0.3, z) - heightAt(x - 0.3, z)) + Math.abs(heightAt(x, z + 0.3) - heightAt(x, z - 0.3)) > 0.3) continue
+      if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < 0.8) || near.some((p) => Math.hypot(p.x - x, p.z - z) < 1.7)) continue
+      const p = lookProp(look.k, near.length, inp.lam)
+      p.position.set(x, heightAt(x, z), z)
+      // せなかを かべに
+      p.rotation.y = wall === undefined ? 0 : -(wall * Math.PI) / 2 - Math.PI / 2
+      props.add(p)
+      near.push({ x, z })
+      placed.push({ x, z })
     }
   }
   for (const n of nodes) {

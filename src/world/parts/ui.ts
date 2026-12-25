@@ -1,5 +1,6 @@
 /** World.ts から分けた「ui」のメソッド。this は World（World.ts のクラスのつなぎの行から呼ばれる） */
 /** 中身：画面：タップ（pickAt / describe）・ボタン・ショップ・HUD の 文字・render() */
+import { LOOKS } from '../character'
 import * as THREE from 'three'
 import { BUILD_SCALE, ERA_NAME, eraNextInfo } from '../eras'
 import { RES, SCENE, cutU } from '../psx'
@@ -180,6 +181,8 @@ export function describe(this: World, p: Pick): { title: string; sub: string; li
       } else {
         lines.push('さいこうの じだいに たっした！')
       }
+      const lk = this.life.look
+      if (lk.k >= 0) lines.push(`すがた：${LOOKS[lk.k].name}の まち ${'◆'.repeat(lk.lv)}${'◇'.repeat(3 - lk.lv)}`, `　${LOOKS[lk.k].effect}`)
       const cd = this.castleData[here] ?? { mats: 0, rooms: 0 }
       const outer = rings[rings.length - 1]
       const wallTxt = outer ? `${rings.length}じゅう（${outer.built}/${this.wallSegs(outer, false).length}）` : 'なし'
