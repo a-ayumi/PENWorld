@@ -18,6 +18,8 @@ VITE_NO_SW=1 npx vite build --outDir /tmp/pulsar-dist
 | `alleys.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/alleys.js` | 城壁の 内がわの 路地：行けない 所が ないか・どれだけ 遠まわりか・上から 見た 図 |
 | `lights.js` + `lights2.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/lights.js tools/test/lights2.js` | いのちの あかり：ひかり → ランタン → だい → つぎの 子、読みなおし、こわれた セーブ |
 | `roads.js` + `roads2.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/roads.js tools/test/roads2.js` | ほかの 地方の 城と 街道：道すじ・育つ・つながる・旅・ひとっとび・読みなおし・こわれた セーブ |
+| `works.js` + `works2.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/works.js tools/test/works2.js` | 町の 大工事：注文の きまり・だんかい・こわれない・ききゅう・かね・読みなおし |
+| `site_reach.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/site_reach.js tools/test/works2.js` | 正面が ふさがった 現場でも つめる・行けない 現場は うつる（2 つめの 引数は 何でも よい） |
 | `packs.js` + `packs2.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/packs.js tools/test/packs2.js` | せかいパックの 着せかえ：えらぶ・もどす・持って いない 時・読みなおし（`PACKS_DIR` なしの ビルドでは「何も 変わらない」事を 見る） |
 | `packs_fit.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/packs_fit.js` | お店の「ためす」：3 分で もどる・セーブに 入らない・つよさは 同じ・買うと そのまま 着る（パック 入りの ビルドで） |
 | `packs_bridge.cjs` | `node tools/test/packs_bridge.cjs /tmp/pulsar-dist [out.png]` | アプリと せかいパックの やりとり：へんな 値・お店の ボタン・着せかえ・パックの 子の ひっこし・返金 |

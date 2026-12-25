@@ -78,6 +78,7 @@ export const ACHIEVEMENTS: Badge[] = [
   { id: 'firstOutpost', name: 'はじめての きょてん', desc: 'よその ちほうの きょてんを とった', coins: 60, test: at('outposts', 1) },
   { id: 'firstRoad', name: 'つながる みち', desc: 'よその ちほうの しろと みちが つながった', coins: 100, test: at('roads', 1) },
   { id: 'conquest', name: 'へいわを とりもどす', desc: 'てきの しろを おとした', coins: 200, test: at('conquests', 1) },
+  { id: 'greatWork', name: 'だいこうじ', desc: 'まちの だいこうじを ひとつ おえた', coins: 100, test: at('works', 1) },
   // 色ちがい（べつの機能）が `world.stat('shiny')` を呼ぶと取れる
   { id: 'shiny', name: 'いろちがいを みつけた', desc: 'めずらしい いろの なかまを みつけた', coins: 150, test: at('shiny', 1) },
 ]

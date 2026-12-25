@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { BUILD_SCALE, ERA_NAME, eraNextInfo } from '../eras'
 import { RES, cutU } from '../psx'
 import { fxLod } from '../fxprops'
+import { isWork } from '../works'
 import { FAMILY_NAME, LOOK_NAME, SPECIES, XP_NEED, familyOf, lookOf, type Care, type EggKind } from '../monsters'
 import { HALF, type Stage } from '../stages'
 import { STRUCTS, STRUCT_H, type StructKind } from '../structures'
@@ -126,8 +127,12 @@ export function describe(this: World, p: Pick): { title: string; sub: string; li
         if (extra) lines.push(extra)
         if (b.kind === 'diner') lines.push(`ためてある ごはん ${b.stock ?? 0}/${DINER_MAX}・ごはんがかり ${this.creatures.filter((c) => c.role === 'cook').length}にん`)
       }
+      if (isWork(b.kind)) {
+        if (!done) lines.push('ほかの しごとの あいまに みんなで はこぶ', `だんかい ${Math.floor((b.mats / spec.need) * 4)}/4`)
+        if (done) return { title: spec.name, sub: 'だいこうじ', lines, bars, del: null }
+      }
       bars.push(done ? ['じょうぶさ', b.hp / spec.hp, '#ff9f43'] : ['できあがり', b.mats / spec.need, '#c8955a'])
-      return { title: spec.name, sub: done ? 'たてもの' : 'けんせつちゅう', lines, bars, del: 'かいたい' }
+      return { title: spec.name, sub: isWork(b.kind) ? 'だいこうじ' : done ? 'たてもの' : 'けんせつちゅう', lines, bars, del: isWork(b.kind) ? null : 'かいたい' }
     }
     case 'item': {
       const it: Item = p.ref
@@ -468,6 +473,14 @@ export function shopCheck(this: World, s: ShopItem): ShopCheck {
     have = this.eggs.length
     if (have >= max) return no('full', `たまごは いっぱい（${have}/${max}）`)
   }
+  if (s.plan && isWork(s.plan)) {
+    const b = this.structs.find((q) => q.stage === this.stageIndex && q.kind === s.plan)
+    if (b) return this.structDone(b) ? no('done', `${STRUCTS[s.plan].name}は もう できている`) : no('full', `いま つくっている（しざい ${b.mats}/${STRUCTS[s.plan].need}）`)
+    if (this.workSite()) return no('lock', 'だいこうじは いちどに 1つ。いまの こうじが おわるのを まとう')
+    if (this.vLv < 1) return no('lock', 'むらが うまれてから はじめられる')
+    if (this.coins < s.price) return no('coin', `コインが たりない（あと ${s.price - this.coins}）`)
+    return { ok: true, tone: 'ok', why: '' }
+  }
   if (s.plan === 'castle' && this.stage.start) return no('done', 'しろは まちの まんなかに ある（みんなで そだてている）')
   if (s.plan) {
     const here = this.structs.filter((b) => b.stage === this.stageIndex)
@@ -501,6 +514,20 @@ export function buyItem(this: World, s: ShopItem) {
     this.say(ck.why)
     this.shopTalk = { text: ck.tone === 'coin' ? 'コインが たりんのう…\nまた おいで' : 'それは いま うれんのう', t: this.time }
     return this.onSfx('cancel')
+  }
+  if (s.plan && isWork(s.plan)) {
+    // 大工事：場所が きまってから コインを うけとる
+    const c = this.villageCenter()
+    const b = this.planStruct(s.plan, c.x, c.z, true)
+    if (!b) {
+      this.say('ひろい ばしょが みつからない… すこし たってから たのもう')
+      return this.onSfx('cancel')
+    }
+    this.pay(s)
+    this.mark(b.x, b.z, 4)
+    this.say(`だいこうじ「${STRUCTS[b.kind].name}」が はじまった！ みんなで すこしずつ つくる`)
+    this.shopOpen = false
+    return
   }
   this.shopTalk = { text: s.plan || s.item ? 'まいど！ むらの みんなに\nつたえておくぞ' : 'まいど！ ありがとさん', t: this.time }
   if (s.land) {

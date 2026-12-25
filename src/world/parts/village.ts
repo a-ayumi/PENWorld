@@ -13,6 +13,7 @@ import { ITEM_INFO, ITEM_SPEC, buildItem, disposeItem, tickItem, type ItemKind }
 import type { World } from '../World'
 import { SHOP, type ShopItem } from '../shop'
 import { glowMat, keepDress } from '../character'
+import { buildWork, isWork } from '../works'
 import { bakeColors, BUILD_SCALE, WALL_H, WINDOW_LIT, ERA_NAME, ERA_STYLE, eraGate, eraHouse, eraKeep, eraOf, eraStep, eraTower, eraWall, mergeByColor, mergeStatic, type Era, type EraCtx, type Wear } from '../eras'
 import { familyOf } from '../monsters'
 import { type TownRing, Creature, House, Struct, Festival, Peddler, FoodKind, Food, Item, STRUCT_DONE, FOODS, HOUSE_STEPS, MAX_STRUCTS, FORT_RANGE, MAX_HOUSES, MAX_RES, houseLevel, houseMaxHp, BOSSES } from '../World'
@@ -700,7 +701,8 @@ export function openSite(this: World, c: Creature | null): Struct | null {
   let best: Struct | null = null
   let bd = 99
   for (const b of this.structs) {
-    if (b.stage !== this.stageIndex || this.structDone(b) || !b.mesh) continue
+    // 大工事は べつ（workSite）：ほかの 現場と 住民の 計画を ふさがない
+    if (b.stage !== this.stageIndex || this.structDone(b) || !b.mesh || isWork(b.kind)) continue
     const d = c ? Math.hypot(b.x - c.x, b.z - c.z) : 0
     if (d < bd) {
       bd = d
@@ -736,7 +738,7 @@ export function siteStuck(this: World, b: Struct) {
   if (b.fail < 3) return
   b.fail = 0
   const foot = STRUCTS[b.kind].foot ?? STRUCTS[b.kind].r
-  const lot = this.townLot(foot + 1.2)
+  const lot = isWork(b.kind) ? this.workLot(foot) : this.townLot(foot + 1.2)
   if (!lot) return
   b.x = lot.x
   b.z = lot.z
@@ -811,7 +813,7 @@ export function planStruct(this: World, kind: StructKind, nx = this.look.x, nz =
     let ok = false
     // 住民が 決める時（発注・自分たちの 計画）は 町の 区画に。畑・風車・組み立て場は 外がわ
     if (quiet && kind !== 'lighthouse' && kind !== 'fountain') {
-      const lot = this.townLot(big ? 3.4 : Math.max(2.2, foot + 1.2), kind === 'farm' || kind === 'windmill', kind === 'crate')
+      const lot = isWork(kind) ? this.workLot(foot) : this.townLot(big ? 3.4 : Math.max(2.2, foot + 1.2), kind === 'farm' || kind === 'windmill', kind === 'crate')
       if (lot && Math.abs(lot.x) < edge && Math.abs(lot.z) < edge) {
         x = lot.x
         z = lot.z
@@ -865,6 +867,9 @@ export function mountStruct(this: World, b: Struct) {
     model = b.kind === 'castle' ? eraKeep(Math.max(3, this.townEra()) as Era, ectx, wear) : eraTower(Math.max(4, this.townEra()) as Era, ectx, wear, Math.round(Math.abs(b.x * 7 + b.z * 3)))
     model.scale.setScalar(b.kind === 'castle' ? 0.75 : 1.15)
     model.userData.look = this.lookId() * 1000 + this.townEra() * 10 + wear
+  } else if (isWork(b.kind)) {
+    model = mergeStatic(buildWork(b.kind, p >= 1 ? 4 : Math.floor(p * 4), ctx.lam, ctx.style))
+    model.userData.look = this.lookId() * 1000 + this.townEra() * 10
   } else {
     const era = this.townEra()
     model = buildStructModel(b.kind, ctx, b.len || 3, era)
@@ -872,7 +877,7 @@ export function mountStruct(this: World, b: Struct) {
   }
   b.q = p >= 1 ? 4 : Math.floor(p * 4)
   // できあがった 建物は 材質ごとに まとめて 描く 回数を へらす（動く 部品は のこす）
-  if (p >= 1) model = mergeStatic(model)
+  if (p >= 1 && !isWork(b.kind)) model = mergeStatic(model)
   // 大通りに 近い 建物は 道へ 玄関を むける（向きは いつも 道から 決まる）
   const road = this.stage.street
   if (road && !NO_FACE.has(b.kind)) {
@@ -885,7 +890,9 @@ export function mountStruct(this: World, b: Struct) {
   if (STRUCT_SCALED(b.kind)) inner.scale.setScalar(BUILD_SCALE)
   g.add(inner)
   inner.add(model)
-  if (p < 1) {
+  if (isWork(b.kind)) {
+    // 大工事は だんかいごとの 姿を そのまま 見せる（works.ts）
+  } else if (p < 1) {
     // 建築 4 段階：地ならし(p<0.25) → 足場(p<0.55) → 骨組み(p<1) → 完成
     if (p < 0.55) {
       model.visible = false
@@ -941,6 +948,7 @@ export function addStructMaterial(this: World, b: Struct, by: Creature) {
   if (this.ally(by)) this.stat('mats', bonus)
   this.lifeCount(by, 'mats', bonus)
   const was = this.structDone(b)
+  if (isWork(b.kind) && b.mats < spec.need - 1) b.mats++ // 大工事は 1 回で 2 こぶん
   const m0 = b.mats
   b.mats = Math.min(spec.need, b.mats + bonus)
   b.hp = Math.min(this.structMaxHp(b), b.hp + spec.hp * 0.25)
@@ -948,7 +956,13 @@ export function addStructMaterial(this: World, b: Struct, by: Creature) {
   if (by === this.pet && !this.structDone(b))
     this.murmur(`${this.nm(by)}は しざいを はこんだ（${spec.name} ${b.mats}/${spec.need}${b.mats - m0 > 1 ? ' どうぐで 2ばい' : ''}） まもり+1`)
   const q = this.structDone(b) ? 4 : Math.floor((b.mats / spec.need) * 4)
-  if (q !== b.q) this.refreshStruct(b)
+  const up = q !== b.q
+  if (up) this.refreshStruct(b)
+  if (isWork(b.kind)) {
+    if (up && q > 0) this.workStep(b, by)
+    if (q === 4 && !was) this.lifeNote(by, `だいこうじ「${spec.name}」を しあげた`)
+    return
+  }
   if (this.structDone(b) && !was) {
     this.onStructDone(b, by)
     if (b.kind !== 'crate') this.lifeNote(by, `${spec.name}を しあげた`)
@@ -997,6 +1011,7 @@ export function onStructDone(this: World, b: Struct, by: Creature) {
 
 /** 建物がこわされる。完成していた物も、こわれたらがれきの資材になる */
 export function damageStruct(this: World, b: Struct, dmg: number, by: Creature | null) {
+  if (isWork(b.kind)) return // 大工事は こわれない（みんなの ながい しごと）
   if (this.nearItem('fence', b.x, b.z, 3.2)) dmg *= 0.5
   b.hp -= dmg
   b.shake = 0.3
@@ -1022,7 +1037,7 @@ export function marchTarget(this: World, c: Creature): { x: number; z: number; r
   let best: { x: number; z: number; r: number; s?: Struct; h?: House } | null = null
   let bd = 99
   for (const b of this.structs) {
-    if (b.stage !== this.stageIndex || !b.mesh || (b.mats === 0 && b.kind !== 'wall')) continue
+    if (b.stage !== this.stageIndex || !b.mesh || (b.mats === 0 && b.kind !== 'wall') || isWork(b.kind)) continue
     const d = Math.hypot(b.x - c.x, b.z - c.z)
     if (d < bd) {
       bd = d
@@ -1068,7 +1083,7 @@ export function updateStructs(this: World, dt: number) {
       const prev = b.mesh.children[0]?.children[0]?.userData.look as number | undefined
       if (prev !== look) {
         // 時代が 上がった 時は 足場つきで 4.5 秒 建てかえ（古びだけの 変化は すぐ 反映）
-        if (prev !== undefined && Math.floor(prev / 10) !== Math.floor(look / 10)) b.remodel = 4.5
+        if (prev !== undefined && Math.floor(prev / 10) !== Math.floor(look / 10) && !isWork(b.kind)) b.remodel = 4.5
         this.refreshStruct(b)
         continue
       }
@@ -1087,6 +1102,11 @@ export function updateStructs(this: World, dt: number) {
       for (const m of part('snow')) m.visible = snowy
     }
     b.mesh.position.x = b.x + (b.shake > 0 ? Math.sin(this.time * 60) * 0.05 : 0)
+    if (isWork(b.kind)) {
+      if (this.structDone(b)) b.t += dt
+      this.tickWork(b, dt, part, Math.hypot(b.x - this.look.x, b.z - this.look.z) < 16)
+      continue
+    }
     const done = this.structDone(b)
     if (done && b.hp < STRUCTS[b.kind].hp && this.nearItem('tools', b.x, b.z, 6)) b.hp = Math.min(STRUCTS[b.kind].hp, b.hp + dt * 1.5)
     if (!done) continue

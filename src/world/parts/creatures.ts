@@ -541,7 +541,10 @@ export function think(this: World, c: Creature) {
   if (!wild && c.grow === 0 && c.energy > 30 && Math.random() < (c.role === 'builder' || (c === p && this.petPlan === 'build') ? 0.95 : c.role === 'free' ? 0.85 : 0.5)) {
     let h = home
     if (!h) h = this.claimHouse(c)
-    const site = this.openSite(c)
+    // 大工事には いつも 1.5 わりだけ まわす（ふつうの 町づくりを おくらせない。1 回で 2 こぶん つむ）
+    const work = this.workSite()
+    const big = !!work && Math.random() < (this.openSite(c) ? 0.15 : 0.35)
+    const site = big ? work : this.openSite(c)
     const wantHouse = !!h && (h.castle ? this.castleWants() : h.level < 4 || h.hp < houseMaxHp(h.level))
     // 自分の 家が できていて 現場も ない だいくは、町の 建てかけの 家を 手つだう
     const help = !site && (!h || h.level >= 3) && (c.role === 'builder' || c.role === 'free' || (c === p && this.petPlan === 'build'))
@@ -558,7 +561,7 @@ export function think(this: World, c: Creature) {
         c.castleAt = null
         c.siteAt = null
         c.helpHouse = !site && help && (!wantHouse || Math.random() < 0.6) ? help : null
-        c.site = site && (!wantHouse || c.role === 'builder' || (c === p && this.petPlan === 'build') || Math.random() < 0.7) ? site : null
+        c.site = site && (big || !wantHouse || c.role === 'builder' || (c === p && this.petPlan === 'build') || Math.random() < 0.7) ? site : null
         return this.setState(c, 'gather', 14)
       }
     }

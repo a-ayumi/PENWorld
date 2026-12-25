@@ -716,6 +716,8 @@ const SFX: Record<Sfx, () => void> = {
   boom: () => (beeper.beep(400, 0.06), beeper.beep(260, 0.1, 0.05), beeper.beep(1900, 0.04, 0.1)),
   // 建築のトントン（かなづち）
   build: () => (beeper.tone(300, 0.07, 0, { type: 'triangle', slideTo: 140, vol: 0.9 }), beeper.noise(0.03, 0, 2200, 7000, 0.35)),
+  // おおどけいの かね（ひくく 3 つ）
+  chime: () => [523, 659, 523].forEach((f, i) => beeper.tone(f, 1.1, i * 0.55, { type: 'sine', vol: 0.7 })),
   // 建物の完成
   built: () => ([1047, 1319, 1568].forEach((f, i) => beeper.beep(f, 0.06, i * 0.07)), beeper.tone(2093, 0.28, 0.22), beeper.tone(1568, 0.28, 0.22, { type: 'triangle', vol: 0.5 })),
   // 卵がかえる（ひびわれ + のぼる音）
