@@ -24,6 +24,8 @@ final class PackStore {
     var message: String?
 
     private var products: [String: Product] = [:]
+    /// いま 買った（署名を たしかめた）けれど、`currentEntitlements` に まだ 出て こない 商品。はらった 人を 待たせない
+    @ObservationIgnored private var justBought: Set<String> = []
     @ObservationIgnored private var updates: Task<Void, Never>?
 
     init(catalog: [VPetPack] = VPetPack.all) {
@@ -44,7 +46,10 @@ final class PackStore {
         if updates == nil {
             updates = Task { [weak self] in
                 for await update in Transaction.updates {
-                    if case let .verified(transaction) = update { await transaction.finish() }
+                    if case let .verified(transaction) = update {
+                        if transaction.revocationDate != nil { self?.justBought.remove(transaction.productID) }
+                        await transaction.finish()
+                    }
                     await self?.refresh()
                 }
             }
@@ -59,6 +64,8 @@ final class PackStore {
             guard case let .verified(transaction) = entitlement, transaction.revocationDate == nil else { continue }
             bought.insert(transaction.productID)
         }
+        justBought.subtract(bought)
+        bought.formUnion(justBought)
         owned = catalog.filter { bought.contains($0.product) }.map(\.id)
     }
 
@@ -78,6 +85,7 @@ final class PackStore {
         do {
             switch try await product.purchase() {
             case let .success(.verified(transaction)):
+                justBought.insert(transaction.productID)
                 await transaction.finish()
                 await refresh()
             case .success(.unverified):

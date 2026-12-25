@@ -34,12 +34,18 @@ struct PackStoreTests {
         await store.loadProducts()
         #expect(store.shelf == .ready && store.price(of: Self.pack)?.contains("480") == true)
         await store.buy(Self.pack)
-        #expect(store.has(Self.pack) && store.busy == nil && store.message == nil)
+        #expect(store.message == nil)
+        #expect(store.has(Self.pack) && store.busy == nil)
 
         let again = PackStore(catalog: [Self.pack])
         #expect(!again.has(Self.pack))
-        await again.refresh()
+        for _ in 0 ..< 50 where !again.has(Self.pack) {
+            await again.refresh()
+            try await Task.sleep(for: .milliseconds(100))
+        }
         #expect(again.has(Self.pack))
+        await store.refresh()
+        #expect(store.has(Self.pack))
 
         let bought = try #require(session.allTransactions().first)
         try session.refundTransaction(identifier: bought.identifier)
@@ -79,16 +85,17 @@ struct PackStoreTests {
         let session = try session()
         let store = PackStore(catalog: VPetPack.all.isEmpty ? [Self.pack] : VPetPack.all)
         await store.loadProducts()
-        let view = VStack {
-            ForEach(store.catalog) { PackShopView(store: store, hasPet: true) { _ in }.section($0) }
-        }
-        .padding(16).frame(width: 393).background(PackShopView.ground)
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = 2
-        let data = try #require(renderer.uiImage?.pngData())
-        #expect(data.count > 5000)
-        if let folder = ProcessInfo.processInfo.environment["GALLERY_DIR"] {
-            try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent("30-shop.png"))
+        // パックごとに 1 枚（ぜんぶ つなぐと 長すぎて 絵に できない）
+        for pack in store.catalog {
+            let view = PackShopView(store: store, hasPet: true) { _ in }.section(pack)
+                .padding(16).frame(width: 393).background(PackShopView.ground)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 2
+            let data = try #require(renderer.uiImage?.pngData())
+            #expect(data.count > 5000)
+            if let folder = ProcessInfo.processInfo.environment["GALLERY_DIR"] {
+                try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent("30-shop-\(pack.id).png"))
+            }
         }
         session.clearTransactions()
     }
