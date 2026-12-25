@@ -484,7 +484,8 @@ export function eraCtx(this: World, foe = false): EraCtx {
   // 味方の 町だけ：町の すがた（character.ts）か せかいパックの 屋根と 旗の 色
   const paint = foe ? undefined : this.townPaint()
   const tint = paint?.lv ? paint : undefined
-  return { lam: (c: string) => this.sharedLam(c), basic: (c: string) => psx(new THREE.MeshBasicMaterial({ color: c }), { soft: true }), tint }
+  const dye = foe ? (c: string) => c : this.wallDye()
+  return { lam: (c: string) => this.sharedLam(dye(c)), basic: (c: string) => psx(new THREE.MeshBasicMaterial({ color: c }), { soft: true }), tint }
 }
 
 /** 家の見た目：くい → 土台 → 足場と かべ → 時代の 形（`eras.ts`）。古び（`houseWear`）で 形が かわる。大きさは BUILD_SCALE */
@@ -805,8 +806,9 @@ export function planStruct(this: World, kind: StructKind, nx = this.look.x, nz =
 export function mountStruct(this: World, b: Struct) {
   const spec = STRUCTS[b.kind]
   const p = Math.min(1, b.mats / spec.need)
+  const dye = this.wallDye()
   const ctx = {
-    lam: (c: string, m?: THREE.Texture) => (m ? this.lam(c, { map: m }) : this.sharedLam(c)),
+    lam: (c: string, m?: THREE.Texture) => (m ? this.lam(c, { map: m }) : this.sharedLam(dye(c))),
     basic: (c: string) => psx(new THREE.MeshBasicMaterial({ color: c }), { soft: true }),
     rock: this.rock(),
     bark: this.bark(),
@@ -1688,7 +1690,7 @@ export function mountAlleys(this: World, ctx: ReturnType<World['eraCtx']>) {
 /** 路地の アーチ：両わきの 柱と わたした 石・つりさげた あかり（下を くぐれる） */
 function alleyArch(w: World, era: Era, p: AlleyPiece, y: number) {
   const g = new THREE.Group()
-  const c = w.sharedLam(era === 6 ? '#f2f0e8' : era === 7 ? '#a05a44' : era === 9 ? '#4a6078' : era <= 3 ? '#7a5230' : '#9aa0aa')
+  const c = w.eraCtx().lam(era === 6 ? '#f2f0e8' : era === 7 ? '#a05a44' : era === 9 ? '#4a6078' : era <= 3 ? '#7a5230' : '#9aa0aa')
   const box = (bw: number, bh: number, bd: number, m: THREE.Material, x: number, by: number) => {
     const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m)
     b.position.set(x, by, 0)
@@ -1764,7 +1766,7 @@ export function mountWalls(this: World) {
       if (wSeg < 2) this.wallObs.push({ x: sg.x, z: sg.z, r: 0.55 * BUILD_SCALE * (se >= 4 ? 1 : 0.8), water: false })
       // 区切り 6 つごとに 小さな 塔
       if (sg.i % 6 === 0 && se >= 4) {
-        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, WALL_H[se] + 0.6, 10), this.sharedLam(se === 6 ? '#f2f0e8' : se === 7 ? '#a05a44' : se === 9 ? '#4a6078' : '#9aa0aa'))
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, WALL_H[se] + 0.6, 10), ctx.lam(se === 6 ? '#f2f0e8' : se === 7 ? '#a05a44' : se === 9 ? '#4a6078' : '#9aa0aa'))
         t.scale.setScalar(BUILD_SCALE)
         t.position.set(sg.x, h(sg.x, sg.z) + ((WALL_H[se] + 0.6) / 2) * BUILD_SCALE * (wSeg === 2 ? 0.5 : 1) - 0.05, sg.z)
         if (wSeg === 2) t.scale.y *= 0.5

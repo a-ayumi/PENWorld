@@ -4,7 +4,7 @@
  * （`vite.config.ts` の `virtual:packs`。無ければ からっぽ = Web 版）。
  * つよさ・育つ 速さ・めぐみは かえない。もって いる かどうかは アプリが 知らせる（`World.setPacks()`）
  */
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import list from 'virtual:packs'
 import type { World } from './world/World'
 import { LOOKS, lookKey, roofMix } from './world/character'
@@ -16,8 +16,8 @@ export interface Pack {
   id: string
   name: string
   desc: string
-  /** 町：屋根と 旗の 色・路地の 小物（v = 0〜）・城の まわりの しるし（原点 = 城・+z = 正面・R = 城の 半径） */
-  town: { name: string; desc: string; roof: string; flag: string; prop: (v: number, lam: Lam) => THREE.Group; dress: (R: number, lam: Lam) => THREE.Group }
+  /** 町：屋根と 旗の 色・石の かべの 色 `wall`（無ければ 石の まま）・路地の 小物（v = 0〜）・城の まわりの しるし（原点 = 城・+z = 正面・R = 城の 半径） */
+  town: { name: string; desc: string; roof: string; flag: string; wall?: string; prop: (v: number, lam: Lam) => THREE.Group; dress: (R: number, lam: Lam) => THREE.Group }
   /** ほかの 地方の 城：大きさは `castleR(lv)` に おさめる */
   castle: { name: string; desc: string; build: (lv: number, flag: string, lam: Lam) => THREE.Group }
   /** てき：もとの 種族ごとの 絵。無い 種族は null */
@@ -63,6 +63,19 @@ export function townPaint(this: World): { name: string; desc: string; roof: stri
   if (p) return { ...p.town, lv: 3, t: roofMix(3) }
   const { k, lv } = this.life.look
   return k < 0 ? undefined : { ...LOOKS[k], lv, t: roofMix(lv) }
+}
+const HSL = { h: 0, s: 0, l: 0 }
+/** 石の 色（灰色）だけを パックの かべの 色に よせる。明るさの ちがいは のこす */
+export function wallDye(this: World): (c: string) => string {
+  const wall = this.townPack()?.town.wall
+  if (!wall) return (c) => c
+  const to = new THREE.Color(wall).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace)
+  return (c) => {
+    const q = new THREE.Color(c)
+    q.getHSL(HSL, THREE.SRGBColorSpace)
+    if (HSL.s > 0.24 || HSL.l < 0.2 || HSL.l > 0.93) return c
+    return '#' + q.setHSL(to.h, to.s, Math.min(0.9, to.l + (HSL.l - 0.6) * 0.75), THREE.SRGBColorSpace).getHexString()
+  }
 }
 /** 見た目が かわった 目じるし（作りなおしの 判定） */
 export function lookId(this: World) {

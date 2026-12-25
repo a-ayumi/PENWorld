@@ -634,6 +634,7 @@ export class World {
   castlePack = Pk.castlePack
   foePack = Pk.foePack
   townPaint = Pk.townPaint
+  wallDye = Pk.wallDye
   lookId = Pk.lookId
   castleSpec = Pk.castleSpec
   setPacks = Pk.setPacks
