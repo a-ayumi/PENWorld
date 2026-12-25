@@ -1,5 +1,6 @@
 /** World.ts から分けた「save」のメソッド。this は World（World.ts のクラスのつなぎの行から呼ばれる） */
 /** 中身：セーブと 読みこみ。読んだ 値は 信用せず isSpecies() / num() などで かならず 検査する */
+import { mazeLogOf } from './mazes'
 import { themeOf } from '../../packs'
 import { goodsOf } from '../goods'
 import { EGG_COLORS, SPECIES, familyOf, newSeed, type Care, type EggKind, type SpeciesId } from '../monsters'
@@ -42,6 +43,8 @@ export function save(this: World) {
     castles: Object.fromEntries(this.outposts.filter((o) => o.rooms > 0).map((o) => [o.tile, o.rooms])),
     roads: Object.fromEntries(Object.entries(this.roadLen).map(([k, v]) => [k, Math.round(v * 10) / 10])),
     theme: this.theme,
+    mazes: this.mazeLog,
+    suit: this.suit,
     goods: this.goods.length ? this.goods : undefined,
     war: { siege: this.siegeHp === null ? undefined : Math.round(this.siegeHp), max: Math.round(this.siegeMax), peace: Math.round(this.warPeace), gone: this.foeGone || undefined, base: this.foeBase ?? undefined, freed: this.freed },
     foeRooms: this.foeRooms,
@@ -220,6 +223,8 @@ export function load(this: World): boolean {
       return out
     }
     this.theme = themeOf(d.theme)
+    this.mazeLog = mazeLogOf(d.mazes)
+    this.suit = typeof d.suit === 'string' ? d.suit.slice(0, 40) : 'plain'
     this.goods = goodsOf(d.goods)
     this.savedRooms = byTile(d.castles, 8)
     for (const k in this.savedRooms) this.savedRooms[k] = Math.round(this.savedRooms[k])

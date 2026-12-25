@@ -1,3 +1,6 @@
+import { mazeGate, planMaze } from './world/mazes'
+import { allSuits, suitOf } from './world/wardrobe'
+import { mazeDone, today } from './world/parts/mazes'
 /**
  * PULSAR の 入り口（しくみの 図は public/learn.html）。
  *
@@ -500,10 +503,32 @@ document.getElementById('tips-open')?.addEventListener('click', () => {
   dressBtn.setAttribute('aria-expanded', 'false')
   tips.show('device')
 })
+/** 旅人の ふく：もって いる 物は えらべる。まだの 物は あと いくつかを 出す */
+function renderSuits() {
+  const done = mazeDone(world)
+  const now = suitOf(world.suit, done, world.ownSuits).id
+  document.getElementById('suit-list')!.replaceChildren(
+    ...allSuits(world.ownSuits).map((s) => {
+      const b = document.createElement('button')
+      const left = (s.need ?? 0) - done
+      b.type = 'button'
+      b.className = 'chip'
+      b.disabled = left > 0
+      b.textContent = left > 0 ? `？？？（あと ${left}）` : s.name
+      b.setAttribute('aria-pressed', String(s.id === now))
+      b.addEventListener('click', () => {
+        world.wearSuit(s.id)
+        renderSuits()
+      })
+      return b
+    }),
+  )
+}
 dressBtn.addEventListener('click', () => {
   dressPanel.hidden = !dressPanel.hidden
   dressBtn.setAttribute('aria-expanded', String(!dressPanel.hidden))
   if (!dressPanel.hidden) {
+    renderSuits()
     dexPanel.hidden = true
   }
 })
@@ -709,6 +734,9 @@ const SFX: Record<Sfx, () => void> = {
   warp: () => [800, 1200, 1800, 2700, 4000].forEach((f, i) => beeper.beep(f, 0.05, i * 0.06)),
   evolve: () => [1047, 1319, 1568, 2093, 2637, 3136].forEach((f, i) => beeper.beep(f, 0.09, i * 0.1)),
   train: () => beeper.beep(1700, 0.03),
+  // 旅人の ジャンプ・水に おちた
+  jump: () => beeper.tone(420, 0.13, 0, { type: 'triangle', slideTo: 980, vol: 0.6 }),
+  splash: () => (beeper.noise(0.2, 0, 400, 3200, 0.5), beeper.tone(700, 0.14, 0, { type: 'sine', slideTo: 240, vol: 0.5 })),
   coin: () => (beeper.beep(2637, 0.03), beeper.beep(3520, 0.05, 0.04)),
   friend: () => [1319, 1568, 2093].forEach((f, i) => beeper.beep(f, 0.07, i * 0.08)),
   egg: () => [1568, 1319, 1568, 2093].forEach((f, i) => beeper.beep(f, 0.08, i * 0.1)),
@@ -840,6 +868,8 @@ world.onLog = (text, kind) => {
 const WEATHER_JP = { sun: 'はれ', cloud: 'くもり', rain: 'あめ', snow: 'ゆき', ember: 'ひのこ' } as const
 let sideStatText = ''
 function nextGoalLine(): string {
+  const maze = world.mazeLine()
+  if (maze) return maze
   const light = world.lifeLine()
   if (light) return light
   const tier = world.pet.sp.tier
@@ -902,6 +932,28 @@ function renderMapPanel() {
       return b
     }),
   )
+  const list = world.mazeList()
+  document.getElementById('map-mazes')!.hidden = !list.length
+  document.getElementById('maze-list')!.replaceChildren(
+    ...list.map((m) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = 'map-cell'
+      const name = document.createElement('b')
+      name.textContent = m.name
+      const tag = document.createElement('small')
+      tag.textContent = m.log ? `さいこう ${m.log.best}びょう${m.fresh ? '・ごほうび あり' : ''}` : 'まだ ついて いない'
+      b.append(name, tag)
+      b.addEventListener('click', () => {
+        world.goMaze(m.tile)
+        if (world.view !== 'walk') camWalk.click()
+        mapPanel.hidden = true
+        actMapBtn.setAttribute('aria-expanded', 'false')
+        updateSideStat()
+      })
+      return b
+    }),
+  )
 }
 actMapBtn.addEventListener('click', () => {
   const open = mapPanel.hidden
@@ -956,6 +1008,11 @@ heroStick.addEventListener('pointerup', (e) => {
   resetStick()
 })
 heroStick.addEventListener('pointercancel', resetStick)
+document.getElementById('hero-jump')!.addEventListener('pointerdown', (e) => {
+  e.stopPropagation()
+  e.preventDefault()
+  world.hero.jump(world)
+})
 heroAct.addEventListener('click', (e) => {
   e.stopPropagation()
   world.hero.interact(world)
@@ -1143,6 +1200,10 @@ camReset.addEventListener('click', () => {
 })
 window.addEventListener('keydown', (e) => {
   if (typing(e) || e.repeat || mode !== 'inside') return
+  if (e.code === 'Space') {
+    e.preventDefault()
+    world.hero.jump(world)
+  }
   if (e.code === 'KeyW') camWalk.click()
   if (e.code === 'KeyF' && !camFollow.hidden) camFollow.click()
   if (e.code === 'KeyO' && !camAuto.hidden) camAuto.click()
@@ -1415,7 +1476,7 @@ renderer.setAnimationLoop((t) => {
 
   // ゲーム本体の自動進行スピードをゆったりに（操作感・描画FPSは維持）
   const SIM_SPEED = 0.45
-  if (!journalUI.busy) world.update(dt * SIM_SPEED)
+  if (!journalUI.busy) world.update(dt * SIM_SPEED, dt)
   world.tickFit(dt)
   fitBar.tick()
   // BGM：場面を伝えて、少し先の音までスケジュールする
@@ -1471,6 +1532,8 @@ setupIOSBridge(world, () => journalUI.busy || document.hidden)
 // テスト用
 ;(window as unknown as { __pulsar: object }).__pulsar = {
   press,
+  /** 確認用：まよいの みや */
+  mazeTools: { planMaze, mazeGate, today },
   /** 確認用：種族のドット絵（1 コマ目） */
   portrait: portraitFor,
   /** 確認用：全コマの ならんだ絵 */

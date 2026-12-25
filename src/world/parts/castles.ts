@@ -117,6 +117,17 @@ export function fastTravel(this: World, tile: number) {
   }
 }
 
+/** 旅人を その 場所の そばへ（カメラも） */
+export function heroTo(this: World, x: number, z: number) {
+  const p = this.nav.nearestStand(x, z, false) ?? { x, z }
+  const y = this.stage.heightAt(p.x, p.z)
+  this.hero.placeNear(p.x, p.z, y)
+  this.hero.userMoved = this.heroFollow = this.follow = true
+  this.look.set(p.x, y, p.z)
+  this.walk.snap = true
+  this.burst(p.x, y + 0.6, p.z, 'spark', 14, 2.4)
+}
+
 /** 旅人を 城の 前へ（つながって いる 城だけ。tile = -1 は 町へ もどる） */
 export function goCastle(this: World, tile: number) {
   const st = this.stage.start

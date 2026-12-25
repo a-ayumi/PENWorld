@@ -6,6 +6,7 @@
  * - 拠点の そばに 相手が いない まま 15 秒 いると とれる（旗の 色が かわる）。相手が 来れば とりかえされる
  * - 味方の 拠点：その 地方の 資材・食べ物が 町に とどき、その 系統の 子も ひっこしてくる / 敵の 拠点：敵の 城が はやく 育つ
  */
+import { inMaze } from '../mazes'
 import * as THREE from 'three'
 import { armyBoss, armyMember, type EggKind, type SpeciesId } from '../monsters'
 import type { World } from '../World'
@@ -530,7 +531,7 @@ export function foeSpot(this: World, op: Outpost): { x: number; z: number } | nu
       const x = o0.ox + dx
       const z = o0.oz + dz
       const d = Math.hypot(x - op.x, z - op.z)
-      if (d < 14 || d <= bd || (this.stage.roads?.sd(x, z) ?? 9) < 7) continue
+      if (d < 14 || d <= bd || (this.stage.roads?.sd(x, z) ?? 9) < 7 || this.mazes.some((m) => inMaze(m, x, z, 9))) continue
       const y = h(x, z)
       let ok = !this.stage.obstacles.some((o) => (o.water || o.r > 0.9) && Math.hypot(o.x - x, o.z - z) < o.r + 4.5)
       for (let q = 0; ok && q < 16; q++) ok = Math.abs(h(x + Math.cos(q * 0.785) * (q < 8 ? 2.4 : 4.6), z + Math.sin(q * 0.785) * (q < 8 ? 2.4 : 4.6)) - y) < 0.6

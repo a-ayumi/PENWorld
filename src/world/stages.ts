@@ -1,5 +1,6 @@
 import type { Street } from './street'
 import type { RoadPlan } from './roads'
+import type { MazeSite } from './mazes'
 import * as THREE from 'three'
 import { psx, SNAP_GLSL, snapUniform } from './psx'
 import { Tex, rng } from './textures'
@@ -26,7 +27,7 @@ export function setLandSize(n: number) {
 const dens = (n: number) => Math.round(n * Math.min((SIZE / 20) ** 2, 9.6))
 
 /** water = 水場（泳げる/浮けるモンスターだけ入れる）。lava = 溶岩（water の仲間。見た目と はしの扱いだけ ちがう） */
-export interface Obstacle { x: number; z: number; r: number; water?: boolean; lava?: boolean }
+export interface Obstacle { x: number; z: number; r: number; water?: boolean; lava?: boolean; /** 旅人が ジャンプで のれる ひくい 物（住民は とおれない） */ low?: boolean }
 export interface FoodSpot { x: number; z: number }
 
 export interface Stage {
@@ -56,6 +57,8 @@ export interface Stage {
   street?: Street
   /** 大きな世界：ほかの 地方の 城の 場所と、町からの 道すじ（roads.ts） */
   roads?: RoadPlan
+  /** まよいの みや（mazes.ts）の 場所 */
+  mazes?: MazeSite[]
   /** 敵の 町が 育つ 場所（計画 B6）。無ければ 敵の 町は 無い */
   foeStart?: { x: number; z: number }
   /** 読みこみ範囲（ひとつづきの 世界）：見ている 所 x, z から r より 遠い 所を かくす */

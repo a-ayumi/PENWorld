@@ -32,3 +32,4 @@ VITE_NO_SW=1 npx vite build --outDir /tmp/pulsar-dist
 - Chromium は `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader` で起動している。
 
 - `QUERY="?world=1" node tools/test/run2.cjs <dist> a.js` — URL に つける 文字を かえて 走らせる（ひとつづきの世界の 見本 など）
+- `maze.js` + `maze2.js`（`run2.cjs` で）— まよいの みや：30 日ぶんの どの 道でも まんなかへ 行ける・遠まわりの 倍率・ごほうび・ジャンプで こえられる 壁 / こえられない 壁・走る 速さ・セーブ

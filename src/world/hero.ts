@@ -7,6 +7,9 @@ import { LAMPS, type LifeOpen } from './parts/lights'
 import { STRUCTS } from './structures'
 import { CASTLES } from './regioncastle'
 import { outpostR } from './parts/castles'
+import { PACKS } from '../packs'
+import { dressSheet, suitOf } from './wardrobe'
+import { mazeDone } from './parts/mazes'
 
 export type HeroPose = 'idle' | 'walk1' | 'walk2' | 'dash' | 'wave' | 'inspect'
 
@@ -30,6 +33,8 @@ const DUST = ['#d8c79a', '#f2d6a4', '#f4e2b8', '#ffffff', '#e4f0ff', '#8a7c78', 
 export const PAT_GAP = 45
 export const HARVEST_GAP = 60
 const GREET_GAP = 40
+const JUMP_V = 6.1
+const FALL = 17
 /** あいさつ しない 状態（たたかい・ねむり など） */
 const BUSY = new Set(['fight', 'hunt', 'assist', 'sleep', 'faint', 'dead', 'raid', 'march', 'siege', 'campaign', 'dance'])
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)]
@@ -67,8 +72,9 @@ export class TravelerHero {
   readonly shadow: THREE.Mesh
   readonly lanternLight: THREE.PointLight
   /** まえ向き / うしろ姿（同じ 6 ポーズ・同じ ならび）。いま 出している 方が tex */
-  private readonly front: THREE.Texture
-  private readonly backTex: THREE.Texture
+  private front: THREE.Texture
+  private backTex: THREE.Texture
+  private readonly plain: THREE.Texture[]
   private tex: THREE.Texture
   /** 体の むき（世界の 向き）。カメラを 回しても 体は そのまま = 見える 絵が かわる */
   private hx = 0
@@ -94,6 +100,10 @@ export class TravelerHero {
   private y = 0
   private vy = 0
   private squash = 0
+  /** とんで いる（ボタン・段から おちた）と、さいごに しっかり 立って いた 所（水に おちたら もどる） */
+  private air = false
+  private safe = { x: 0, z: 0 }
+  private worn = 'plain'
   /** この 時刻（World.time）から また なでて きく / とれる。セーブしない */
   private readonly readyAt = new WeakMap<object, number>()
   private readonly met = new WeakMap<Creature, number>()
@@ -116,6 +126,7 @@ export class TravelerHero {
     }
     this.front = load('./hero_traveler.png')
     this.backTex = load('./hero_traveler_back.png')
+    this.plain = [this.front, this.backTex]
     this.tex = this.front
 
     const mat = new THREE.SpriteMaterial({
@@ -156,8 +167,42 @@ export class TravelerHero {
     this.z = z
     this.y = groundY
     this.vy = 0
+    this.air = false
+    this.safe = { x, z }
     this.group.position.set(x, groundY, z)
     this.initialized = true
+  }
+
+  /** ジャンプ：高さ 1.1 マス・走りながらで 3 マスほど。ひくい 壁・小川・段を こえられる */
+  jump(world: World) {
+    if (this.air) return
+    this.air = true
+    this.vy = JUMP_V
+    this.userMoved = true
+    this.actionPose = null
+    this.actionT = 0
+    world.heroFollow = true
+    world.follow = true
+    this.puff(world, 4, 1.2)
+    world.onSfx('jump')
+  }
+
+  /** ふくが かわって いたら 絵を つくりなおす（もとの 絵が 読めてから） */
+  private dress(world: World) {
+    const suit = suitOf((world.fit && PACKS.find((p) => p.id === world.fit!.id)?.suits?.[0]?.id) || world.suit, mazeDone(world), world.ownSuits, world.fit?.id)
+    if (suit.id === this.worn || !this.plain.every((t) => (t.image as HTMLImageElement | undefined)?.naturalWidth)) return
+    this.worn = suit.id
+    for (const t of [this.front, this.backTex]) if (!this.plain.includes(t)) t.dispose()
+    const make = (i: number) => {
+      if (suit.id === 'plain') return this.plain[i]
+      const t = new THREE.CanvasTexture(dressSheet(this.plain[i].image as HTMLImageElement, suit, i === 1))
+      t.magFilter = t.minFilter = THREE.NearestFilter
+      t.generateMipmaps = false
+      t.colorSpace = THREE.SRGBColorSpace
+      return t
+    }
+    this.front = make(0)
+    this.backTex = make(1)
   }
 
   /** 体の むき（ラジアン。まだ 歩いて いなければ null） */
@@ -214,6 +259,7 @@ export class TravelerHero {
       this.placeNear(sx, sz, world.stage.heightAt(sx, sz))
     }
 
+    this.dress(world)
     this.unstick(world)
     const mag = Math.hypot(this.inputX, this.inputZ)
     const moving = mag > 0.12
@@ -230,12 +276,12 @@ export class TravelerHero {
       const dz = axes.r.z * this.inputX + axes.f.z * this.inputZ
       const len = Math.hypot(dx, dz) || 1
       const roadBoost = 1 + world.paths.level(this.x, this.z) * 0.1
-      const speed = (dashing ? 2.75 : 1.75) * roadBoost
+      const speed = (dashing ? 3.7 : 2.3) * roadBoost
       if (this.walk(world, dx / len, dz / len, speed * Math.min(1, mag) * dt)) {
         this.treadT += dt
         this.greet(dt, world)
         // 足が つく たびに 土けむり
-        if ((this.stepT -= dt) <= 0 && this.vy === 0) {
+        if ((this.stepT -= dt) <= 0 && !this.air) {
           this.stepT = dashing ? 0.17 : 0.3
           this.puff(world, dashing ? 2 : 1, dashing ? 1.25 : 1)
         }
@@ -248,8 +294,8 @@ export class TravelerHero {
       this.hx = dx / len
       this.hz = dz / len
       this.stillT = 0
-      this.walkPhase += dt * (dashing ? 7.6 : 5.2)
-      this.hopT += dt * (dashing ? 8.5 : 6.0)
+      this.walkPhase += dt * (dashing ? 9 : 6)
+      this.hopT += dt * (dashing ? 10 : 7)
     } else {
       this.hopT = 0
       // しばらく 立ちどまって いると こちらを ふりむく
@@ -268,6 +314,8 @@ export class TravelerHero {
       pose = 'wave'
     } else if (this.actionPose === 'inspect') {
       pose = 'inspect'
+    } else if (this.air) {
+      pose = 'dash'
     } else if (dashing) {
       pose = Math.floor(this.walkPhase) % 2 === 0 ? 'dash' : 'walk2'
     } else if (moving) {
@@ -283,25 +331,30 @@ export class TravelerHero {
       case 'inspect': this.setFrame(2, 1, !this.facingRight); break
     }
 
-    const groundY = footY(world, this.x, this.z)
-    const bobY = moving ? Math.abs(Math.sin(this.hopT)) * (dashing ? 0.10 : 0.055) : Math.sin(world.time * 2.5) * 0.015
-    if (this.y > groundY + 0.22 && this.y < groundY + 3) {
-      // 段から とびおりた：落ちて、着いたら 土けむりと つぶれ
-      this.vy -= 15 * dt
+    const nav = world.nav
+    const cell = nav.cellOf(this.x, this.z).k
+    const groundY = nav.low(cell) ? nav.floor(cell) : footY(world, this.x, this.z)
+    const bobY = this.air ? 0 : moving ? Math.abs(Math.sin(this.hopT)) * (dashing ? 0.10 : 0.055) : Math.sin(world.time * 2.5) * 0.015
+    // 段から とびおりた 時も 同じ：落ちて、着いたら 土けむりと つぶれ
+    if (this.y > groundY + 0.22) this.air = true
+    if (this.air) {
+      this.vy -= FALL * dt
       this.y += this.vy * dt
-      if (this.y <= groundY + 0.01) {
+      if (this.y <= groundY && this.vy <= 0) {
         this.y = groundY
         this.vy = 0
+        this.air = false
         this.squash = 1
         this.puff(world, 5, 1.5)
+        if (nav.wet(cell)) {
+          world.burst(this.x, groundY + 0.3, this.z, 'spark', 8, 1.6)
+          world.onSfx('splash')
+          this.placeNear(this.safe.x, this.safe.z, footY(world, this.safe.x, this.safe.z))
+        }
       }
     } else {
-      if (this.vy < -1.5) {
-        this.squash = 1
-        this.puff(world, 5, 1.5)
-      }
-      this.vy = 0
       this.y = Math.abs(groundY - this.y) > 1.2 ? groundY : this.y + (groundY - this.y) * Math.min(1, dt * 22)
+      if (nav.standable(this.x, this.z, false)) this.safe = { x: this.x, z: this.z }
     }
     this.squash = Math.max(0, this.squash - dt * 5)
     const sq = this.squash * (world.reducedMotion ? 0.08 : 0.24)
@@ -309,6 +362,7 @@ export class TravelerHero {
     this.tickDust(dt)
     this.group.position.set(this.x, this.y, this.z)
     this.sprite.position.y = Math.max(0, bobY)
+    this.shadow.position.y = Math.min(0, groundY - this.y) + 0.03
 
     // ランタンの揺らぎ＆夜間の温かい照度アップ
     const flicker = 0.92 + Math.sin(world.time * 7.5) * 0.08
@@ -333,7 +387,7 @@ export class TravelerHero {
       const x = THREE.MathUtils.clamp(this.x + (ux * c - uz * s) * step, -limit, limit)
       const z = THREE.MathUtils.clamp(this.z + (ux * s + uz * c) * step, -limit, limit)
       if (Math.hypot(x - this.x, z - this.z) < dist * 0.1) continue
-      if (!nav.standable(x, z, false) || !nav.step(k0, nav.cellOf(x, z).k)) continue
+      if (!nav.heroCan(k0, nav.cellOf(x, z).k, this.y, this.air)) continue
       if (deg < 0) this.slide = -this.slide
       this.x = x
       this.z = z
@@ -345,7 +399,7 @@ export class TravelerHero {
   /** 立っている 所に 建物が できた・城が 大きくなった 時は、いちばん 近い 空いた 所へ 出す */
   private unstick(world: World) {
     world.obstacles() // 物の 置き方が かわっていれば 升目を 作りなおす
-    if (world.nav.standable(this.x, this.z, false)) return
+    if (this.air || world.nav.standable(this.x, this.z, false) || world.nav.low(world.nav.cellOf(this.x, this.z).k)) return
     const p = world.nav.nearestStand(this.x, this.z, false)
     if (!p) return
     this.x = p.x
@@ -506,7 +560,7 @@ export class TravelerHero {
   }
 
   /** 相手の 方を むく */
-  private faceTo(x: number, z: number) {
+  faceTo(x: number, z: number) {
     const d = Math.hypot(x - this.x, z - this.z)
     if (d < 0.05) return
     this.hx = (x - this.x) / d

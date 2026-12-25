@@ -218,10 +218,11 @@ body:has(#dress-panel:not([hidden]), #dex-panel:not([hidden]), #map-panel:not([h
 #hero-stick::after { top: 50%; left: 8px; right: 8px; height: 1px; transform: translateY(-50%); }
 #hero-knob { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; transform: translate(-50%, -50%);
   background: #d99522; border: 1.5px solid #1b1304; box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55); pointer-events: none; }
-#hero-act { pointer-events: auto; border: 1.5px solid rgba(243, 234, 216, 0.45); border-radius: 0;
+#hero-jump { margin-left: auto; margin-right: 8px; touch-action: none; user-select: none; -webkit-user-select: none; }
+#hero-act, #hero-jump { pointer-events: auto; border: 1.5px solid rgba(243, 234, 216, 0.45); border-radius: 0;
   padding: 12px 14px; font: 800 12px system-ui, sans-serif; color: #f3ead8;
   background: rgba(24, 34, 32, 0.86); box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.65); cursor: pointer; }
-#hero-act:active { background: #d99522; color: #1b1304; }
+#hero-act:active, #hero-jump:active { background: #d99522; color: #1b1304; }
 .act-bar { position: fixed; display: flex; gap: 0; pointer-events: auto; border: 1.5px solid #1b1304; box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.65); }
 .act-bar button { border: 0; border-right: 1px solid rgba(27, 19, 4, 0.35); border-radius: 0; padding: 10px 10px; font: 800 calc(12px * var(--ts)) system-ui, sans-serif; color: #1b1304; background: #d99522; cursor: pointer; }
 .act-bar button:last-child { border-right: 0; }
@@ -244,6 +245,9 @@ body:has(#dress-panel:not([hidden]), #dex-panel:not([hidden]), #map-panel:not([h
 .map-cell.foe { border-color: #c8404a; background: rgba(62, 22, 26, 0.92); }
 .map-cell.here { outline: 2px solid #ffd47a; outline-offset: -2px; }
 .map-cell:active { background: #d99522; color: #1b1304; }
+#map-panel { max-height: calc(100dvh - 24px); overflow-y: auto; }
+#map-mazes { margin-top: 10px; }
+#maze-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 /* たて長（スマホ）：上にステータス、下にログ、最下部に2段コンソール（カメラ＋アクション）を密着集約 */
 @media (max-aspect-ratio: 1/1) {
   #side-top { left: 12px; right: 12px; bottom: calc((100dvh + 100vw) / 2 + 6px); }

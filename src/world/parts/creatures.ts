@@ -272,7 +272,7 @@ export function obstacles(this: World) {
   this.obsTick = this.obsFrame
   const extra = this.items
     .filter((it) => it.stage === this.stageIndex && ITEM_SPEC[it.kind].r > 0 && (it.kind !== 'sapling' || it.grow >= 1))
-    .map((it) => ({ x: it.x, z: it.z, r: ITEM_SPEC[it.kind].r, water: false }))
+    .map((it) => ({ x: it.x, z: it.z, r: ITEM_SPEC[it.kind].r, water: false, low: it.kind === 'bench' || it.kind === 'fence' }))
   const homes = [...this.houses, ...this.foeHouses].filter((h) => h.stage === this.stageIndex && h.level >= 1).map((h) => ({ x: h.x, z: h.z, r: 0.85 * BUILD_SCALE, water: false }))
   const bridged = (o: { x: number; z: number; water?: boolean }) =>
     !!o.water && this.structs.some((b) => b.kind === 'bridge' && b.stage === this.stageIndex && b.mats >= STRUCTS.bridge.need && Math.hypot(b.x - o.x, b.z - o.z) < 0.6)
@@ -296,6 +296,7 @@ export function collide(this: World, c: Creature) {
     const dx = c.x - o.x
     const dz = c.z - o.z
     const min = o.r + 0.22
+    if (dx > min || dx < -min || dz > min || dz < -min) continue
     const d = Math.hypot(dx, dz)
     if (d < min && d > 0) {
       c.x = o.x + (dx / d) * min

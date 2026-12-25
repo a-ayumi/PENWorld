@@ -86,6 +86,9 @@
       <div id="shape-list" class="chips"></div>
       <h3>本体のがら</h3>
       <div id="skin-list" class="chips"></div>
+      <h3>旅人の ふく</h3>
+      <div id="suit-list" class="chips"></div>
+      <p class="snd-note">まよいの みや（ちず から）の まんなかに つくと ふえます。</p>
       <h3>いる場所</h3>
       <div id="place-list" class="chips"></div>
       <h3>おと</h3>
@@ -140,6 +143,7 @@
       <ol id="side-log" aria-live="polite" aria-label="できごと"></ol>
       <div id="hero-controls" aria-label="旅人そうさ">
         <div id="hero-stick" role="slider" aria-label="いどうスティック"><span id="hero-knob"></span></div>
+        <button type="button" id="hero-jump" aria-label="ジャンプ">ジャンプ</button>
         <button type="button" id="hero-act" aria-label="なでる・しらべる">なでる / しらべる</button>
       </div>
       <div class="act-bar" role="group" aria-label="こうどう">
@@ -152,6 +156,10 @@
         <div class="dress-head"><h2>せかいちず（ファストトラベル）</h2><button type="button" id="map-close" aria-label="閉じる">とじる</button></div>
         <p class="map-note">いきたい ちほうを タップすると 旅人が すぐ とびます</p>
         <div id="map-grid"></div>
+        <div id="map-mazes" hidden>
+          <p class="map-note">まよいの みや：道は まいにち かわる。あかりの とうが まんなか</p>
+          <div id="maze-list"></div>
+        </div>
       </section>
       <div class="pad-btns">
         <button data-key="A" aria-label="A ボタン">A</button>

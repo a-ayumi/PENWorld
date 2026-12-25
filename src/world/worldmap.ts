@@ -9,6 +9,7 @@
  */
 import { townStreet } from './street'
 import { planRoads } from './roads'
+import { inMaze, levelMaze, planMazes, type MazeSite } from './mazes'
 import * as THREE from 'three'
 import { REGION_FAMILY } from './families'
 import type { EggKind } from './monsters'
@@ -260,7 +261,10 @@ export function buildWorldMap(): Stage {
     })
     return w
   }
-  const heightAt = (x: number, z: number) => {
+  /** まよいの みやの 所は 平らに ならす（場所を 決めてから 入れる） */
+  const sites: MazeSite[] = []
+  const heightAt = (x: number, z: number) => levelMaze(sites, x, z, rawHeight(x, z))
+  const rawHeight = (x: number, z: number) => {
     let sum = 0
     let wsum = 0
     for (const t of tiles) {
@@ -279,6 +283,41 @@ export function buildWorldMap(): Stage {
       return Math.max(h, 0.3 + (6 + 16 * Math.pow(ridge / 2.05, 1.3)) * Math.pow(t, 1.5) * (1 - sea) * (1 - 0.9 * homeW(x, z)))
     }
     return Math.max(0.24, h)
+  }
+  // 味方は 森の はじまりの 場所から、敵は 右上の いせきの まんなかで 町を そだてる
+  const forest = tiles.find((_t, i) => LAYOUT[Math.floor(i / 3)][i % 3] === 0)!
+  const ruins = tiles.find((_t, i) => LAYOUT[Math.floor(i / 3)][i % 3] === 6)!
+  // 森の 地方の 西がわ（外の 山なみに かからない 所）。まわりの 木と 岩は どける（町の 土地）
+  const start = { x: forest.ox - 2, z: forest.oz - 2 }
+  const CLEAR = 10
+  // 大通りの 上の 木や 岩も どける
+  const street = townStreet(start)
+  const foeStart = { x: ruins.ox + 1.2, z: ruins.oz + 1.2 }
+  // ほかの 地方の 城の 場所と 街道（roads.ts）。大通りの 東の はしから 枝わかれして のびる
+  const roads = planRoads(street.at(street.east), { ...start, r: 24 }, WORLD_SIZE, tiles.flatMap((t, i) => {
+    const n = LAYOUT[Math.floor(i / 3)][i % 3]
+    return n === 0 ? [] : [n === 6 ? { tile: i, ...foeStart, fixed: true } : n === SEA ? { tile: i, x: t.ox + 2, z: t.oz, sea: true, fixed: true } : { tile: i, x: t.ox, z: t.oz }]
+  }), heightAt, obstacles)
+  // `roads.sd` は 8 マスで 頭うち なので、広い 所を さがす 時は 点の 列から じかに 数える
+  const lane = [...new Set(roads.sites.map((s) => s.road))].flatMap((r) => r?.pts ?? [])
+  const roadGap = (x: number, z: number) => Math.min(...lane.map((p) => Math.hypot(p.x - x, p.z - z) - 1.4), ...roads.sites.map((s) => Math.hypot(s.x - x, s.z - z) - s.r))
+  const mazes = planMazes(tiles, WORLD_SIZE / 2, heightAt, obstacles, (x, z) => Math.min(roadGap(x, z), street.sd(x, z), Math.hypot(x - start.x, z - start.z) - 26, Math.hypot(x - foeStart.x, z - foeStart.z) - 14))
+  sites.push(...mazes)
+  const chests = new Set<THREE.Object3D>()
+  // 宮の 中に なった たからばこは まんなかの 広間へ
+  for (const m of mazes) {
+    let k = 0
+    for (const c of treasures) {
+      if (!inMaze(m, c.x, c.z, 3)) continue
+      const [x, z] = [m.x + (k % 2 ? -1.5 : 1.5), m.z + (k > 1 ? 1.5 : -1.5)]
+      c.mesh.position.x += x - c.x
+      c.mesh.position.z += z - c.z
+      c.mesh.position.y = m.y
+      chests.add(c.mesh)
+      c.x = x
+      c.z = z
+      k++
+    }
   }
   // 面の もちぬし：重み + 有機的なうねり + 升目ごとの ゆらぎ で 境界を自然になじませる
   const jit = (x: number, z: number) => {
@@ -354,11 +393,11 @@ export function buildWorldMap(): Stage {
     grounds[ti] = ground
     // さかいめの 近くの 小物は 新しい 高さに のせなおす
     for (const c of t.s.group.children) {
-      if (c.userData.backdrop) continue
+      if (c.userData.backdrop || chests.has(c)) continue
       const wx = c.position.x + t.ox
       const wz = c.position.z + t.oz
       const d = Math.max(Math.abs(c.position.x), Math.abs(c.position.z)) - TILE / 2
-      if (d < -BLEND - 1) continue
+      if (d < -BLEND - 1 && !mazes.some((m) => inMaze(m, wx, wz, 5))) continue
       c.position.y += heightAt(wx, wz) - tileH(t, wx, wz, false)
     }
   })
@@ -367,25 +406,11 @@ export function buildWorldMap(): Stage {
   group.add(box)
   // 世界の ふちの 切り口：山は 地面の 面だけで 中が からっぽなので、外から 見ると 黒く ぬけていた。地層の 面で ふさぐ
   group.add(rimWall(heightAt))
-  // 味方は 森の はじまりの 場所から、敵は 右上の いせきの まんなかで 町を そだてる
-  const forest = tiles.find((_t, i) => LAYOUT[Math.floor(i / 3)][i % 3] === 0)!
-  const ruins = tiles.find((_t, i) => LAYOUT[Math.floor(i / 3)][i % 3] === 6)!
-  // 森の 地方の 西がわ（外の 山なみに かからない 所）。まわりの 木と 岩は どける（町の 土地）
-  const start = { x: forest.ox - 2, z: forest.oz - 2 }
-  const CLEAR = 10
-  // 大通りの 上の 木や 岩も どける
-  const street = townStreet(start)
-  const foeStart = { x: ruins.ox + 1.2, z: ruins.oz + 1.2 }
-  // ほかの 地方の 城の 場所と 街道（roads.ts）。大通りの 東の はしから 枝わかれして のびる
-  const roads = planRoads(street.at(street.east), { ...start, r: 24 }, WORLD_SIZE, tiles.flatMap((t, i) => {
-    const n = LAYOUT[Math.floor(i / 3)][i % 3]
-    return n === 0 ? [] : [n === 6 ? { tile: i, ...foeStart, fixed: true } : n === SEA ? { tile: i, x: t.ox + 2, z: t.oz, sea: true, fixed: true } : { tile: i, x: t.ox, z: t.oz }]
-  }), heightAt, obstacles)
-  const cleared = (x: number, z: number, r = 0) => Math.hypot(x - start.x, z - start.z) < CLEAR || street.sd(x, z) < 0.5 + r || roads.sd(x, z) < 0.15 + r
+  const cleared = (x: number, z: number, r = 0) => mazes.some((m) => inMaze(m, x, z, 0.8 + r)) || Math.hypot(x - start.x, z - start.z) < CLEAR || street.sd(x, z) < 0.5 + r || roads.sd(x, z) < 0.15 + r
   for (let i = obstacles.length - 1; i >= 0; i--) if (!obstacles[i].water && cleared(obstacles[i].x, obstacles[i].z, obstacles[i].r)) obstacles.splice(i, 1)
   for (const t of tiles) for (const c of [...t.s.group.children]) {
     if (c.userData.backdrop || c.name || (c as THREE.Points).isPoints || (!c.position.x && !c.position.z)) continue
-    if (cleared(c.position.x + t.ox, c.position.z + t.oz, 0.4) && !(c as THREE.Mesh).geometry?.type?.includes('Plane')) c.visible = false
+    if (!chests.has(c) && cleared(c.position.x + t.ox, c.position.z + t.oz, 0.4) && !(c as THREE.Mesh).geometry?.type?.includes('Plane')) c.visible = false
   }
   for (let i = foodSpots.length - 1; i >= 0; i--) if (cleared(foodSpots[i].x, foodSpots[i].z)) foodSpots.splice(i, 1)
   const home = forest.s
@@ -414,7 +439,7 @@ export function buildWorldMap(): Stage {
   const chunks = Array.from(chunkMap.values())
 
   return {
-    id: 0, name: 'ひとつづきの世界', sub: 'ONE WORLD (PROTOTYPE)', group, heightAt, obstacles, foodSpots, treasures, start, street, roads, foeStart,
+    id: 0, name: 'ひとつづきの世界', sub: 'ONE WORLD (PROTOTYPE)', group, heightAt, obstacles, foodSpots, treasures, start, street, roads, mazes, foeStart,
     /**
      * 読みこみ範囲（重さ対策）：20x20 チャンクと地方地面を見える範囲 r でカリングする
      */
