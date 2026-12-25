@@ -12,6 +12,9 @@ ios/*.xcodeproj/
 ios/DerivedData/
 ios/.harness-artifacts/
 ios/App/Resources/WebDist/
+# せかいパック（非公開）から 入る 物
+ios/Packs/
+ios/project.packs.yml
 ios/Packages/**/.build/
 ios/Packages/**/.swiftpm/
 __pycache__/
