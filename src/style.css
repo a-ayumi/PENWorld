@@ -315,11 +315,11 @@ button:focus-visible, .chip:focus-visible, input:focus-visible, textarea:focus-v
 
 /* 初回の遊び方 */
 #tips { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 100px); z-index: 6; width: min(92vw, 400px);
-  padding: 12px 14px 14px; border-radius: 18px; background: rgba(29, 26, 23, .94); border: 1.5px solid rgba(243, 234, 216, .28); backdrop-filter: blur(8px); }
+  padding: 12px 14px 14px; border-radius: 0; background: rgba(20, 18, 16, .95); border: 1.5px solid rgba(243, 234, 216, .28); }
 .tips-head { display: flex; align-items: center; justify-content: space-between; }
 #tips h2 { margin: 0; font-size: calc(14px * var(--ts)); }
 #tips h2 span { color: var(--muted); font-weight: 400; margin-left: 6px; }
-#tips-x { border: 0; border-radius: 999px; padding: 6px 12px; background: rgba(255, 255, 255, .12); color: var(--ink); cursor: pointer; font-size: calc(12px * var(--ts)); }
+#tips-x { border: 1px solid rgba(243, 234, 216, .28); border-radius: 0; padding: 5px 10px; background: rgba(255, 255, 255, .06); color: var(--ink); cursor: pointer; font-size: calc(12px * var(--ts)); }
 #tips-text { margin: 10px 0 12px; font-size: calc(13px * var(--ts)); line-height: 1.8; }
 .tips-btns { display: flex; gap: 8px; justify-content: flex-end; }
 .chip.tips-primary { background: #f2b134; border-color: #f2b134; color: #3a2a00; font-weight: 700; }
@@ -332,21 +332,22 @@ body.clean #tips, body.clean #update-bar { display: none !important; }
 body.no-extras #play-btn, body.no-extras #lucky-btn, body.no-extras #road-btn, body.no-extras #mission-btn,
 body.no-extras #lucky-panel, body.no-extras #road-panel, body.no-extras #mission-panel, body.no-extras .extras { display: none !important; }
 
-/* ===== 画面に 入っている 時の まわり：角丸廃止・ハードウェアコンソール統合 ===== */
+/* ===== 画面に 入っている 時の まわり：deslop-ui 適用（余分な枠・左縦線を撤廃し箱庭を主役に） ===== */
 #pad .pad-btns { display: none; }
-#side-stat { position: fixed; pointer-events: none; font: 700 calc(11px * var(--ts)) var(--font, system-ui), sans-serif; color: #e8e4d6; display: flex; gap: 4px; flex-wrap: wrap; }
-#side-stat span { background: rgba(22, 20, 18, 0.85); border: 1px solid rgba(243, 234, 216, 0.22); border-radius: 0; padding: 3px 7px; white-space: nowrap; }
-#side-stat span.goal-chip { flex: 1 1 100%; background: rgba(52, 38, 16, 0.92); border-color: rgba(217, 149, 34, 0.55); color: #ffd984; font-weight: 800; }
+#side-stat { position: fixed; pointer-events: none; font: 700 calc(11px * var(--ts)) var(--font, system-ui), sans-serif; color: #e8e4d6;
+  display: flex; gap: 0; flex-wrap: wrap; background: rgba(18, 17, 15, 0.86); border: 1px solid rgba(243, 234, 216, 0.2); }
+#side-stat span { background: transparent; border: 0; border-right: 1px solid rgba(243, 234, 216, 0.14); border-radius: 0; padding: 3px 8px; white-space: nowrap; }
+#side-stat span.goal-chip { flex: 1 1 100%; border-right: 0; border-top: 1px solid rgba(217, 149, 34, 0.35); background: rgba(44, 32, 14, 0.88); color: #ffd984; font-weight: 800; }
 #order-queue { position: fixed; left: 12px; right: 12px; top: max(calc(env(safe-area-inset-top) + 104px), calc((100dvh - 100vw) / 2 + 24px));
   display: flex; flex-wrap: wrap; gap: 4px; pointer-events: auto; z-index: 4; }
 #order-queue[hidden] { display: none !important; }
 .oq-item { display: inline-flex; align-items: center; gap: 4px; background: rgba(18, 17, 15, 0.88);
-  border: 1px solid rgba(243, 234, 216, 0.28); padding: 2px 5px; font: 700 11px system-ui, sans-serif; color: #f3ead8; }
-.oq-item button { border: 1px solid rgba(243, 234, 216, 0.28); background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(243, 234, 216, 0.24); padding: 2px 5px; font: 700 11px system-ui, sans-serif; color: #f3ead8; }
+.oq-item button { border: 1px solid rgba(243, 234, 216, 0.24); background: rgba(255, 255, 255, 0.08);
   color: #ffd984; font: 800 10px system-ui, sans-serif; padding: 1px 5px; cursor: pointer; border-radius: 0; }
 .oq-item button.oq-del { color: #ff8a7a; }
-#side-log { position: fixed; margin: 0; padding: 4px 6px; list-style: none; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; overflow: hidden; pointer-events: none; background: rgba(16, 15, 14, 0.55); border-top: 1px solid rgba(243, 234, 216, 0.14); border-bottom: 1px solid rgba(243, 234, 216, 0.14); }
-#side-log li { font-size: calc(12px * var(--ts)); line-height: 1.4; color: var(--c, #dfe3ee); padding: 2px 6px 2px 8px; border-left: 2px solid var(--c, #8a93b8); background: rgba(255,255,255,.03); border-radius: 0; }
+#side-log { position: fixed; margin: 0; padding: 3px 6px; list-style: none; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; overflow: hidden; pointer-events: none; background: transparent; border: 0; }
+#side-log li { font-size: calc(11.5px * var(--ts)); line-height: 1.38; color: var(--c, #dfe3ee); padding: 1px 4px; border: 0; background: transparent; border-radius: 0; }
 #side-log li.old { opacity: .55; }
 #side-log li .tag { font-size: .78em; font-weight: 700; margin-right: 6px; opacity: .9; }
 #side-log li.self { --c: #ffd36b; }
