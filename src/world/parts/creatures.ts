@@ -221,7 +221,7 @@ export function moveTo(this: World, c: Creature, tx: number, tz: number, speed: 
   // 坂道を登るときは少し遅くなる
   const slope = this.stage.heightAt(c.x + (dx / d) * 0.3, c.z + (dz / d) * 0.3) - this.stage.heightAt(c.x, c.z)
   // 道の 上は すこし 速い（うすい 道 1.1 倍・はっきりした 道 1.2 倍）
-  const road = 1 + this.paths.level(c.x, c.z) * 0.1
+  const road = 1 + this.paths.level(c.x, c.z) * (c.trip ? 0.15 : 0.1)
   const step = Math.min(d, speed * road * dt * (slope > 0 ? Math.max(0.55, 1 - slope * 1.5) : 1))
   // 進む先にある物を、横へそれてよける（まっすぐ当たる時は、その子がいつも使う側へ）
   const bx = dx / d
@@ -296,7 +296,7 @@ export function obstacles(this: World) {
     !!o.water && this.structs.some((b) => b.kind === 'bridge' && b.stage === this.stageIndex && b.mats >= STRUCTS.bridge.need && Math.hypot(b.x - o.x, b.z - o.z) < 0.6)
   const land = this.stage.obstacles.filter((o) => !bridged(o))
   const builds = this.structs.filter((b) => b.stage === this.stageIndex && STRUCTS[b.kind].r > 0 && b.mesh).map((b) => ({ x: b.x, z: b.z, r: STRUCTS[b.kind].r, water: false }))
-  this.obsCache = [...land, ...extra, ...homes, ...builds, ...this.wallObs]
+  this.obsCache = [...land, ...extra, ...homes, ...builds, ...this.wallObs, ...this.castleObs]
   // 物の置き方が変わった時だけ、歩ける所の升目を作り直す
   const nk = key.slice(key.indexOf('|') + 1) + '|' + builds.length + '|' + land.length
   if (nk !== this.navKey) {
@@ -1671,7 +1671,7 @@ export function plantJob(this: World, c: Creature): boolean {
     const p = this.freePos(0, (c.x + t.x) / 2, (c.z + t.z) / 2, 6)
     if (Math.hypot(p.x - c.x, p.z - c.z) > 14) return false
     // 大通りの 上には うえない
-    if (this.stage.street && this.stage.street.sd(p.x, p.z) < 0.6) return false
+    if ((this.stage.street && this.stage.street.sd(p.x, p.z) < 0.6) || (this.stage.roads?.sd(p.x, p.z) ?? 9) < 0.6) return false
     c.plantAt = { x: p.x, z: p.z, kind }
     this.setState(c, 'plant', 14)
     return true

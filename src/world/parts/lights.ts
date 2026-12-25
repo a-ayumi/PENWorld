@@ -36,7 +36,7 @@ export interface LifeState {
   heat: number[]
   look: TownLook
 }
-export type LifeOpen = { kind: 'town' } | { kind: 'light'; i: number } | { kind: 'lamp'; i: number } | { kind: 'rec'; rec: LifeRec }
+export type LifeOpen = { kind: 'town' } | { kind: 'castle'; tile: number } | { kind: 'light'; i: number } | { kind: 'lamp'; i: number } | { kind: 'rec'; rec: LifeRec }
 
 /** 5 つの だい：なまえ・つぎに 生まれる 子・性格・しごと */
 export const LAMPS: { name: string; child: string; bias: Care; role: Role }[] = [

@@ -1,4 +1,5 @@
 import type { Street } from './street'
+import type { RoadPlan } from './roads'
 import * as THREE from 'three'
 import { psx, SNAP_GLSL, snapUniform } from './psx'
 import { Tex, rng } from './textures'
@@ -53,6 +54,8 @@ export interface Stage {
   start?: { x: number; z: number }
   /** 町の 大通り（street.ts）。道が 先に あって、建物と 門が それに そろう。無ければ 今までの 輪の 町 */
   street?: Street
+  /** 大きな世界：ほかの 地方の 城の 場所と、町からの 道すじ（roads.ts） */
+  roads?: RoadPlan
   /** 敵の 町が 育つ 場所（計画 B6）。無ければ 敵の 町は 無い */
   foeStart?: { x: number; z: number }
   /** 読みこみ範囲（ひとつづきの 世界）：見ている 所 x, z から r より 遠い 所を かくす */

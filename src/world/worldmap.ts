@@ -8,6 +8,7 @@
  * - 重さ：cull(x, z, r) で 見ている 所から 遠い 地方の 小物と 地面を かくす
  */
 import { townStreet } from './street'
+import { planRoads } from './roads'
 import * as THREE from 'three'
 import { REGION_FAMILY } from './families'
 import type { EggKind } from './monsters'
@@ -373,14 +374,19 @@ export function buildWorldMap(): Stage {
   const CLEAR = 10
   // 大通りの 上の 木や 岩も どける
   const street = townStreet(start)
-  const cleared = (x: number, z: number, r = 0) => Math.hypot(x - start.x, z - start.z) < CLEAR || street.sd(x, z) < 0.5 + r
+  const foeStart = { x: ruins.ox + 1.2, z: ruins.oz + 1.2 }
+  // ほかの 地方の 城の 場所と 街道（roads.ts）。大通りの 東の はしから 枝わかれして のびる
+  const roads = planRoads(street.at(street.east), { ...start, r: 24 }, WORLD_SIZE, tiles.flatMap((t, i) => {
+    const n = LAYOUT[Math.floor(i / 3)][i % 3]
+    return n === 0 ? [] : [n === 6 ? { tile: i, ...foeStart, fixed: true } : n === SEA ? { tile: i, x: t.ox + 2, z: t.oz, sea: true, fixed: true } : { tile: i, x: t.ox, z: t.oz }]
+  }), heightAt, obstacles)
+  const cleared = (x: number, z: number, r = 0) => Math.hypot(x - start.x, z - start.z) < CLEAR || street.sd(x, z) < 0.5 + r || roads.sd(x, z) < 0.15 + r
   for (let i = obstacles.length - 1; i >= 0; i--) if (!obstacles[i].water && cleared(obstacles[i].x, obstacles[i].z, obstacles[i].r)) obstacles.splice(i, 1)
-  for (const c of [...forest.s.group.children]) {
-    if (c.userData.backdrop) continue
-    if (cleared(c.position.x + forest.ox, c.position.z + forest.oz, 0.4) && !(c as THREE.Mesh).geometry?.type?.includes('Plane')) c.visible = false
+  for (const t of tiles) for (const c of [...t.s.group.children]) {
+    if (c.userData.backdrop || c.name || (c as THREE.Points).isPoints || (!c.position.x && !c.position.z)) continue
+    if (cleared(c.position.x + t.ox, c.position.z + t.oz, 0.4) && !(c as THREE.Mesh).geometry?.type?.includes('Plane')) c.visible = false
   }
   for (let i = foodSpots.length - 1; i >= 0; i--) if (cleared(foodSpots[i].x, foodSpots[i].z)) foodSpots.splice(i, 1)
-  const foeStart = { x: ruins.ox + 1.2, z: ruins.oz + 1.2 }
   const home = forest.s
 
   // 20x20 ワールド空間チャンク分割（描画カリング高速化：タイル単位36x36より細かく描画を間引く）
@@ -407,7 +413,7 @@ export function buildWorldMap(): Stage {
   const chunks = Array.from(chunkMap.values())
 
   return {
-    id: 0, name: 'ひとつづきの世界', sub: 'ONE WORLD (PROTOTYPE)', group, heightAt, obstacles, foodSpots, treasures, start, street, foeStart,
+    id: 0, name: 'ひとつづきの世界', sub: 'ONE WORLD (PROTOTYPE)', group, heightAt, obstacles, foodSpots, treasures, start, street, roads, foeStart,
     /**
      * 読みこみ範囲（重さ対策）：20x20 チャンクと地方地面を見える範囲 r でカリングする
      */

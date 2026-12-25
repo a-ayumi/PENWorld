@@ -25,11 +25,14 @@ export class Paths {
   private sig = ''
   /** 町の 大通り（いつも 石だたみ・下に けものみちは 描かない） */
   street: Street | undefined
+  /** ほかの 地方への 街道の 上か */
+  road: ((x: number, z: number) => boolean) | undefined
   private mat: THREE.Material | null = null
 
   /** その 場所の 道の 段（0 = 草 / 1 = 踏みあと / 2 = 土の道 / 3 = 石だたみ） */
   level(x: number, z: number) {
     if (this.street && this.street.sd(x, z) < 0) return 3
+    if (this.road?.(x, z)) return 3
     const v = this.traffic.get(key(Math.floor(x / PATH_CELL), Math.floor(z / PATH_CELL))) ?? 0
     return v >= PATH_STONE ? 3 : v >= PATH_CLEAR ? 2 : v >= PATH_FAINT ? 1 : 0
   }

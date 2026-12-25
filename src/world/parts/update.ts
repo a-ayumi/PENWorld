@@ -199,7 +199,7 @@ export function update(this: World, dt: number) {
       this.paths.decay()
     }
     const obs = this.obstacles()
-    this.paths.rebuild(this.scene, this.stage.heightAt, (x, z) => (!!this.stage.street && this.stage.street.sd(x, z) < 0.2) || obs.some((o) => Math.hypot(o.x - x, o.z - z) < o.r * 0.9))
+    this.paths.rebuild(this.scene, this.stage.heightAt, (x, z) => (!!this.stage.street && this.stage.street.sd(x, z) < 0.2) || this.onRoad(x, z) || obs.some((o) => Math.hypot(o.x - x, o.z - z) < o.r * 0.9))
   }
   this.tryBreed(dt)
   this.updateChats(dt)
@@ -269,7 +269,7 @@ export function updateCreature(this: World, c: Creature, dt: number) {
     if (sp.id === 'mofuru' || sp.id === 'fuwari' || sp.id === 'hoshikujira') c.energy = Math.min(100, c.energy + dt * 0.8)
     else c.energy = Math.max(0, c.energy - dt * 0.2)
   }
-  c.hunger = Math.max(0, c.hunger - dt * 0.9 * (this.ally(c) ? 1 - this.lookBonus(4) * 0.07 : 1))
+  c.hunger = Math.max(0, c.hunger - dt * 0.9 * (this.ally(c) ? 1 - this.lookBonus(4) * 0.07 : 1) * (c.trip ? 0.5 : 1))
   if (c.state !== 'fight' && c.state !== 'dead') c.hp = Math.min(c.maxHp, c.hp + dt * 0.6)
 
   // こどもの成長
@@ -1614,7 +1614,8 @@ export function updateLightPools(this: World, dt: number) {
         src.push({ x: st.x + Math.cos(a) * r * 0.75, y: gy + 1.6, z: st.z + Math.sin(a) * r * 0.75, k: 1 })
       }
     }
-    for (const p of (this.decor?.userData.lamps as { x: number; y: number; z: number }[] | undefined) ?? []) src.push({ ...p, k: 0.8 })
+    for (const g of [this.decor, this.roadProps]) for (const p of (g?.userData.lamps as { x: number; y: number; z: number }[] | undefined) ?? []) src.push({ ...p, k: 0.8 })
+    for (const o of this.outposts) if (o.rooms > 0) src.push({ x: o.x + Math.sin(o.rot) * 3.4, y: this.stage.heightAt(o.x, o.z) + 1.4, z: o.z + Math.cos(o.rot) * 3.4, k: 1 })
     for (const l of this.life.lamps) if (l.recs.length) src.push({ x: l.x, y: this.stage.heightAt(l.x, l.z) + 1.5, z: l.z, k: 0.7 + Math.min(0.5, l.recs.length * 0.08) })
     for (const b of this.structs) {
       if (b.stage !== this.stageIndex || !this.structDone(b)) continue
@@ -1631,8 +1632,9 @@ export function updateLightPools(this: World, dt: number) {
     })
   }
   // 街灯の 足もとの あかり（点の 光が とどかない 遠くの 街灯も 明るく 見える）
-  const halo = this.decor?.userData.halo as THREE.Mesh | undefined
-  if (halo) {
+  for (const g of [this.decor, this.roadProps]) {
+    const halo = g?.userData.halo as THREE.Mesh | undefined
+    if (!halo) continue
     halo.visible = want > 0.05
     ;(halo.material as THREE.MeshBasicMaterial).opacity = want * 0.75
     ;(halo.userData.lamp as THREE.MeshBasicMaterial).color.setRGB(0.9 + want * 2.2, 0.68 + want * 1.3, 0.3 + want * 0.5)

@@ -34,6 +34,8 @@ import * as Ui from './parts/ui'
 import * as Sv from './parts/save'
 import * as Up from './parts/update'
 import * as Wa from './parts/war'
+import * as Ca from './parts/castles'
+import type { RoadPlan } from './roads'
 import * as Li from './parts/lights'
 import type { Outpost } from './parts/war'
 import type { AlleyPiece } from './alleys'
@@ -116,6 +118,8 @@ export interface Creature {
   squadFoe?: boolean
   /** 拠点を とった あと、この 時刻（World.time）まで その 拠点を まもる */
   garrison?: number
+  /** ほかの 地方の 城への 旅（castles.ts。セーブしない） */
+  trip?: Ca.Trip | null
   /** ニックネーム（なかまと ペット。セーブする） */
   nick?: string
   /** おきにいり（推し・セーブする）：長生き＆目印つき */
@@ -618,6 +622,15 @@ export class World {
   msgKind = Ui.msgKind
   tileAt = Wa.tileAt
   setupWar = Wa.setupWar
+  foeSpot = Wa.foeSpot
+  updateCastles = Ca.updateCastles
+  mountRoads = Ca.mountRoads
+  onRoad = Ca.onRoad
+  linked = Ca.linked
+  links = Ca.links
+  castleList = Ca.castleList
+  goCastle = Ca.goCastle
+  tripThink = Ca.tripThink
   mountOutpost = Wa.mountOutpost
   updateWar = Wa.updateWar
   squadThink = Wa.squadThink
@@ -1524,6 +1537,17 @@ export class World {
   castleH: House | null = null
   /** 戦争（parts/war.ts）：拠点と 部隊の 時計 */
   outposts: Outpost[] = []
+  /** ほかの 地方の 城と 街道（parts/castles.ts）：できた 道の 長さ（地方の 番号 → マス）・描いた 形・旅の 時計 */
+  roadLen: Record<number, number> = {}
+  savedRooms: Record<number, number> = {}
+  castleObs: { x: number; z: number; r: number; water: boolean }[] = []
+  roadMeshes = new Map<string, THREE.Mesh>()
+  roadCells = new Set<number>()
+  roadProps: THREE.Group | null = null
+  roadPlan: RoadPlan | null = null
+  roadEra = 0
+  roadLampN = -1
+  tripT = 20
   warT = 0
   allySquadT = 120
   foeSquadT = 360

@@ -138,6 +138,27 @@ function streetProp(kind: 'lamp' | 'bed' | 'bench' | 'sign', r: () => number): T
   return g
 }
 
+/** 街道（roads.ts）の 街灯と 道しるべ。あかりは updateLightPools が 大通りと いっしょに 明るく する */
+export function roadProps(spots: { x: number; z: number; rot: number; sign?: boolean }[], heightAt: (x: number, z: number) => number) {
+  const raw = new THREE.Group()
+  const lamps: { x: number; y: number; z: number }[] = []
+  spots.forEach((s, i) => {
+    const p = streetProp(s.sign ? 'sign' : 'lamp', rng(i + 5))
+    p.position.set(s.x, heightAt(s.x, s.z) - 0.02, s.z)
+    p.rotation.y = s.sign ? 0 : s.rot
+    p.scale.setScalar(0.76)
+    raw.add(p)
+    if (!s.sign) lamps.push({ x: s.x, y: heightAt(s.x, s.z) + 1.4, z: s.z })
+  })
+  const g = new THREE.Group()
+  g.add(mergeByColor(raw))
+  const halo = haloMesh(lamps, heightAt)
+  g.add(halo)
+  g.userData.lamps = lamps
+  g.userData.halo = halo
+  return g
+}
+
 /** 街灯の 足もとの あかり（まるい 面を 1 つに まとめる。まんなかが 明るく ふちは 0） */
 function haloMesh(lamps: { x: number; z: number }[], heightAt: (x: number, z: number) => number) {
   const pos: number[] = []

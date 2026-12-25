@@ -34,7 +34,7 @@ export function glowMat(c: string) {
 }
 
 /** 部品を ならべる 小さな 道具 */
-class Set1 {
+export class Parts {
   g = new THREE.Group()
   constructor(readonly lam: (c: string) => THREE.Material) {}
   put(geo: THREE.BufferGeometry, m: string | THREE.Material, x: number, y: number, z: number) {
@@ -76,7 +76,7 @@ const LIGHTS = ['#ffd76a', '#ff9ecb', '#9be8ff', '#ffb070']
 
 /** 路地や 大通りの 小物（v = 0〜2 の 種類） */
 export function lookProp(k: number, v: number, lam: (c: string) => THREE.Material): THREE.Group {
-  const s = new Set1(lam)
+  const s = new Parts(lam)
   const L = LOOKS[k]
   const key = k * 3 + (v % 3)
   switch (key) {
@@ -171,7 +171,7 @@ export function lookProp(k: number, v: number, lam: (c: string) => THREE.Materia
  * R = あたりの 半径。正面の 左右に 1 組・3 だんめは 横にも 1 組。だんかいが 上がるほど 高く なる
  */
 export function keepDress(look: TownLook, R: number, ctx: EraCtx): THREE.Group {
-  const s = new Set1(ctx.lam)
+  const s = new Parts(ctx.lam)
   if (look.k < 0 || look.lv < 1) return s.g
   const { k, lv } = look
   const L = LOOKS[k]

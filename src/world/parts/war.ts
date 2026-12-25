@@ -11,14 +11,19 @@ import { armyMember, type EggKind, type SpeciesId } from '../monsters'
 import type { World } from '../World'
 import { Creature, type TownRing } from '../World'
 import { keepRadius } from './village'
+import { outpostR } from './castles'
+import { buildRegionCastle, castleLv, CASTLE_ROOMS } from '../regioncastle'
 
 export type Side = 'ally' | 'foe' | 'none'
-export interface Outpost { tile: number; x: number; z: number; owner: Side; hold: number; mesh: THREE.Group | null; name: string }
+/** rooms = その 地方の 城の 育ち（castles.ts・0 = さく だけ）、grow = つぎの 部屋までの 数え、rot = 正面の 向き */
+export interface Outpost { tile: number; x: number; z: number; owner: Side; hold: number; mesh: THREE.Group | null; name: string; rooms: number; grow: number; rot: number }
 
 /** 味方の 町に なった 昔の 敵の 町（城の 形と へい） */
 export interface Freed { x: number; z: number; era: number; rooms: number; rings: TownRing[] }
 
 const CAPTURE = 15
+/** いせき（はじめの 敵の 城の 地方）には 拠点を 置かない */
+const RUINS = 2
 /** 部隊の 行き先の 番号：敵の 城を 攻める（味方）/ 城を 守る（敵） */
 const SIEGE = 99
 const DEFEND = 98
@@ -53,19 +58,37 @@ export function setupWar(this: World, saved?: Record<string, Side>) {
   const foe = this.stage.foeStart ? this.tileAt(this.stage.foeStart.x, this.stage.foeStart.z) : -1
   const freedTiles = this.freed.map((f) => this.tileAt(f.x, f.z))
   t.forEach((o, i) => {
-    if (i === home || i === foe || freedTiles.includes(i)) return
-    const p = this.freePos(0, o.ox, o.oz, 7)
+    if (i === home) return
+    // 城の 場所は 地形から 決まって いる（いつも 同じ）。平らな 所が 無い 地方だけ 近くの 空いた 所
+    const site = this.stage.roads?.sites.find((q) => q.tile === i)
+    const p = site ?? this.freePos(0, o.ox, o.oz, 7)
+    // 敵の 城・落とした 城と 同じ 場所には 置かない（同じ 地方でも はなれて いれば のこる）
+    if ((i === foe || freedTiles.includes(i)) && (i === RUINS || !site || [this.stage.foeStart, ...this.freed].some((f) => f && near(f, p, 13)))) return
     if (Math.hypot(p.x - o.ox, p.z - o.oz) > 12) return
     const s = saved?.[i]
-    const op: Outpost = { tile: i, x: p.x, z: p.z, owner: s === 'ally' || s === 'foe' ? s : 'none', hold: 0, mesh: null, name: o.name }
+    const op: Outpost = { tile: i, x: p.x, z: p.z, owner: s === 'ally' || s === 'foe' ? s : 'none', hold: 0, mesh: null, name: o.name, rooms: s === 'ally' || s === 'foe' ? Math.min(CASTLE_ROOMS, this.savedRooms[i] ?? 0) : 0, grow: 0, rot: site?.rot ?? 0 }
     this.outposts.push(op)
     this.mountOutpost(op)
   })
+  this.mountRoads()
 }
 
 /** 拠点の 形：石の 台・くいの さく・旗（持ち主の 色） */
 export function mountOutpost(this: World, op: Outpost) {
-  if (op.mesh) this.scene.remove(op.mesh)
+  if (op.mesh) {
+    this.scene.remove(op.mesh)
+    op.mesh.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
+  }
+  this.castleObs = this.outposts.filter((o) => o.rooms > 0).map((o) => ({ x: o.x, z: o.z, r: outpostR(o), water: false }))
+  this.wallVer++
+  if (op.rooms > 0) {
+    const c = buildRegionCastle(op.tile, castleLv(op.rooms), op.owner === 'foe' ? '#c8404a' : '#4a8adf', (k) => this.sharedLam(k))
+    c.position.set(op.x, this.stage.heightAt(op.x, op.z) - 0.05, op.z)
+    c.rotation.y = op.rot
+    this.scene.add(c)
+    op.mesh = c
+    return
+  }
   const g = new THREE.Group()
   const col = op.owner === 'ally' ? '#4a8adf' : op.owner === 'foe' ? '#c8404a' : '#b8b0a0'
   const stone = this.sharedLam('#9a958c')
@@ -105,7 +128,8 @@ function targets(w: World, side: 'ally' | 'foe') {
   // 味方の 町に なった 昔の 敵の 町の 地方も 味方の 陣地
   const mine = [homeTile, ...(side === 'ally' ? w.freed.map((f) => w.tileAt(f.x, f.z)) : []), ...w.outposts.filter((o) => o.owner === side).map((o) => o.tile)]
   return w.outposts
-    .filter((o) => o.owner !== side && mine.some((m) => adj(m, o.tile)))
+    // 完成した 味方の 城は とられない（育てた 物が 放っておいて なくならない）
+    .filter((o) => o.owner !== side && !(side === 'foe' && o.rooms >= CASTLE_ROOMS) && mine.some((m) => m === o.tile || adj(m, o.tile)))
     .sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z))
 }
 
@@ -127,7 +151,7 @@ export function updateWar(this: World, dt: number) {
     this.allySquadT = 100 + Math.random() * 60
     const tg = targets(this, 'ally')[0]
     // 2026-11-17：おなかと ねむけに 余裕の ある 子だけ（すぐ 帰って しまい、部隊が 10 秒で ばらけていた）
-    const free = allies.filter((c) => c !== this.pet && c.grow === 0 && c.sp.tier >= 2 && c.hp > c.maxHp * 0.6 && c.hunger > 30 && c.energy > 30 && (c.squad ?? -1) < 0)
+    const free = allies.filter((c) => c !== this.pet && c.grow === 0 && !c.trip && c.sp.tier >= 2 && c.hp > c.maxHp * 0.6 && c.hunger > 30 && c.energy > 30 && (c.squad ?? -1) < 0)
     // 城攻め：敵の 城の となりの 拠点を もっていて、敵の 城が 育っている 時。ほかに とる 拠点が あっても 6 わりは 城へ
     if (siegeReady(this) && free.length >= 3 && !this.army && (!tg || Math.random() < 0.6)) {
       const n = Math.min(6, free.length - 1)
@@ -179,21 +203,26 @@ export function updateWar(this: World, dt: number) {
   }
   // 拠点の とりあい
   for (const op of this.outposts) {
-    const A = allies.filter((c) => near(c, op, 4)).length
-    const F = this.creatures.filter((c) => this.alive(c) && c.sp.temper === 'wild' && near(c, op, 4)).length
-    const FS = this.creatures.filter((c) => this.alive(c) && c.squadFoe && near(c, op, 4)).length
+    // 城が 大きい ほど まわりが 広く、とられにくい
+    const R = Math.max(4, outpostR(op) + 2.6)
+    const A = allies.filter((c) => near(c, op, R)).length
+    const F = this.creatures.filter((c) => this.alive(c) && c.sp.temper === 'wild' && near(c, op, R)).length
+    const FS = this.creatures.filter((c) => this.alive(c) && c.squadFoe && near(c, op, R)).length
     let to: Side | null = null
     if (A > 0 && F === 0 && op.owner !== 'ally') to = 'ally'
-    else if (FS > 0 && A === 0 && op.owner !== 'foe') to = 'foe'
+    else if (FS > 0 && A === 0 && op.owner !== 'foe' && op.rooms < CASTLE_ROOMS) to = 'foe'
     if (!to) {
       op.hold = Math.max(0, op.hold - 1 / CAPTURE)
       continue
     }
-    op.hold += (to === 'ally' ? Math.min(3, A) : Math.min(3, FS)) / CAPTURE
+    op.hold += (to === 'ally' ? Math.min(3, A) : Math.min(3, FS)) / CAPTURE / (to === 'foe' ? 1 + op.rooms * 0.3 : 1)
     if (op.hold < 1) continue
     op.hold = 0
     const before = op.owner
     op.owner = to
+    // とられると 城が すこし こわれる（とりかえせば また 育つ）
+    if (before === 'ally' && op.rooms > 1) op.rooms--
+    op.grow = 0
     this.mountOutpost(op)
     this.mark(op.x, op.z, 3)
     this.onSfx(to === 'ally' ? 'win' : 'alarm')
@@ -209,6 +238,7 @@ export function updateWar(this: World, dt: number) {
       }
     } else this.say(before === 'ally' ? `${op.name}の きょてんを てきに とられた…` : `てきが ${op.name}の きょてんを とった`)
   }
+  this.updateCastles()
   // めぐみ：60 秒ごとに 味方の 拠点 1 つにつき 資材 1 つと 食べ物 1 つを 町の そばに。敵の 拠点は 敵の 城を 育てる
   if ((this.boonT -= 1) <= 0) {
     this.boonT = 60
@@ -223,7 +253,8 @@ export function updateWar(this: World, dt: number) {
       this.coins += 2 + n
     }
     for (const op of this.outposts) {
-      if (op.owner === 'ally') {
+      // 街道で つながった 城からは 2 倍
+      if (op.owner === 'ally') for (let k = this.linked(op.tile) ? 2 : 1; k > 0; k--) {
         this.spawnResource(t.x + (Math.random() - 0.5) * 10, t.z + (Math.random() - 0.5) * 10, undefined, true)
         this.dropFood(t.x + (Math.random() - 0.5) * 8, t.z + (Math.random() - 0.5) * 8)
       } else if (op.owner === 'foe' && Math.random() < 0.3) this.foeT = Math.min(this.foeT, 1)
@@ -234,7 +265,8 @@ export function updateWar(this: World, dt: number) {
 /** 部隊の 子の 考え（think の 頭から）：とちゅうの 敵と たたかい、拠点まで 行って まもる。true = 行動を きめた */
 export function squadThink(this: World, c: Creature): boolean {
   const i = c.squad ?? -1
-  if (i < 0) return visitFreed(this, c)
+  if (i < 0) return this.tripThink(c) || visitFreed(this, c)
+  c.trip = null
   if (i === SIEGE || i === DEFEND) return siegeThink(this, c, i === DEFEND)
   const op = this.outposts[i]
   const mine: Side = c.squadFoe ? 'foe' : 'ally'
@@ -254,9 +286,13 @@ export function squadThink(this: World, c: Creature): boolean {
     this.setState(c, 'hunt', 8)
     return true
   }
-  if (!near(c, op, 2.6)) {
-    c.tx = op.x + (Math.random() - 0.5) * 2.4
-    c.tz = op.z + (Math.random() - 0.5) * 2.4
+  // 城が あれば その まわり（来た 向き）に 立つ
+  const cr = outpostR(op)
+  if (!near(c, op, cr + 2.4)) {
+    const a = Math.atan2(c.z - op.z, c.x - op.x) + (Math.random() - 0.5) * 0.8
+    const r = cr ? cr + 1 + Math.random() * 0.6 : Math.random() * 1.6
+    c.tx = op.x + Math.cos(a) * r
+    c.tz = op.z + Math.sin(a) * r
     this.setState(c, 'campaign', 30)
     return true
   }
@@ -433,21 +469,26 @@ export function conquer(this: World) {
   this.wallVer++
 }
 
-/** 平和の おわり：味方の 町から いちばん 遠い 陸の 地方に 新しい 敵の 町（その 地方の 拠点は なくなる） */
+/** 平和の おわり：味方の 町から いちばん 遠い 陸の 地方に 新しい 敵の 町（その 地方の 味方の 城は のこる） */
 export function newFoe(this: World) {
   const st = this.stage.start
   if (!st || this.stage.foeStart) return
   const c = this.outposts
     .filter((o) => this.stage.region!(o.x, o.z).family !== 'water')
-    .sort((a, b) => Math.hypot(b.x - st.x, b.z - st.z) - Math.hypot(a.x - st.x, a.z - st.z))[0]
+    .sort((a, b) => Math.hypot(b.x - st.x, b.z - st.z) - Math.hypot(a.x - st.x, a.z - st.z))
+    .find((o) => this.foeSpot(o))
   if (!c) {
     this.warPeace = PEACE
     return
   }
   for (const k of this.creatures) if ((k.squad ?? -1) >= 0) k.squad = -1
-  if (c.mesh) this.scene.remove(c.mesh)
-  this.outposts.splice(this.outposts.indexOf(c), 1)
-  this.foeBase = { x: c.x, z: c.z }
+  // 育てた 城は のこす：同じ 地方の、城と 街道から はなれた 平らな 所に きずく。場所が 無ければ 平和が つづく
+  const spot = this.foeSpot(c)
+  if (!spot) {
+    this.warPeace = PEACE
+    return
+  }
+  this.foeBase = spot
   this.foeGone = false
   this.stage.foeStart = this.foeBase
   this.foeRooms[this.stageIndex] = 1
@@ -457,6 +498,28 @@ export function newFoe(this: World) {
   this.say(`${c.name}に あたらしい てきが しろを きずきはじめた…`)
   this.mark(c.x, c.z, 4)
   this.onSfx('alarm')
+}
+
+/** 新しい 敵の 町を きずける 所（拠点の 城から 14 マス 以上・街道と ほかの 城から 7 マス 以上・平ら） */
+export function foeSpot(this: World, op: Outpost): { x: number; z: number } | null {
+  const h = this.stage.heightAt
+  const o0 = this.stage.tiles![op.tile]
+  let best: { x: number; z: number } | null = null
+  let bd = 0
+  for (let dx = -16; dx <= 16; dx += 2)
+    for (let dz = -16; dz <= 16; dz += 2) {
+      const x = o0.ox + dx
+      const z = o0.oz + dz
+      const d = Math.hypot(x - op.x, z - op.z)
+      if (d < 14 || d <= bd || (this.stage.roads?.sd(x, z) ?? 9) < 7) continue
+      const y = h(x, z)
+      let ok = !this.stage.obstacles.some((o) => (o.water || o.r > 0.9) && Math.hypot(o.x - x, o.z - z) < o.r + 4.5)
+      for (let q = 0; ok && q < 16; q++) ok = Math.abs(h(x + Math.cos(q * 0.785) * (q < 8 ? 2.4 : 4.6), z + Math.sin(q * 0.785) * (q < 8 ? 2.4 : 4.6)) - y) < 0.6
+      if (!ok || !this.nav.findPath(op.x, op.z + outpostR(op) + 1, x, z, false)) continue
+      best = { x, z }
+      bd = d
+    }
+  return best
 }
 
 /** loadStage：セーブの とおりに 敵の 城の 場所を 入れる（平和なら 敵の 町は 無い） */
