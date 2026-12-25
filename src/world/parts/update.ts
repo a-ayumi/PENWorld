@@ -618,8 +618,17 @@ export function updateCreature(this: World, c: Creature, dt: number) {
         break
       }
       if (site) {
-        const off = STRUCTS[site.kind].r + 0.75
-        if (this.moveTo(c, site.x + (c.x < site.x ? -1 : 1) * 0.6, site.z + off, sp.speed * 0.9, dt) < 0.5) {
+        const line = site.kind === 'bridge' || site.kind === 'wall'
+        const spot = line ? { x: site.x + (c.x < site.x ? -1 : 1) * 0.6, z: site.z + STRUCTS[site.kind].r + 0.75 } : (c.siteAt ??= this.siteSpot(site, c))
+        if (!spot) {
+          this.siteStuck(site)
+          this.dropCarry(c, true)
+          this.setState(c, 'idle', 0.5)
+          break
+        }
+        if (this.moveTo(c, spot.x, spot.z, sp.speed * 0.9, dt) < 0.5) {
+          c.siteAt = null
+          site.fail = 0
           this.turnTo(c, site.x - c.x, site.z - c.z)
           c.finish = () => {
             this.dropCarry(c, false)

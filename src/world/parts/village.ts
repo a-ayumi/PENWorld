@@ -710,6 +710,40 @@ export function openSite(this: World, c: Creature | null): Struct | null {
   return best
 }
 
+/**
+ * 現場で 資材を つむ 所：正面（+z）から はじめて、まわりの 歩いて 行ける 所。
+ * 正面が 城や かべで ふさがって いると だれも つめず、町の 計画が 止まって いた（2026-12-25）
+ */
+export function siteSpot(this: World, b: Struct, c: Creature): { x: number; z: number } | null {
+  const r = STRUCTS[b.kind].r + 0.75
+  const swim = c.sp.float || false
+  this.obstacles() // 升目を いまの ならびに
+  let tries = 4
+  for (const rr of [r, r + 0.8]) for (let k = 0; k < 12; k++) {
+    const a = Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6)
+    const x = b.x + Math.cos(a) * rr
+    const z = b.z + Math.sin(a) * rr
+    if (!this.nav.standable(x, z, swim)) continue
+    if (tries-- <= 0) return null
+    if (Math.hypot(c.x - x, c.z - z) < 1 || this.nav.findPath(c.x, c.z, x, z, swim)) return { x, z }
+  }
+  return null
+}
+
+/** だれも つみに 行けない 現場：3 回 つづいたら、行ける 空いた 所へ うつす */
+export function siteStuck(this: World, b: Struct) {
+  b.fail = (b.fail ?? 0) + 1
+  if (b.fail < 3) return
+  b.fail = 0
+  const foot = STRUCTS[b.kind].foot ?? STRUCTS[b.kind].r
+  const lot = this.townLot(foot + 1.2)
+  if (!lot) return
+  b.x = lot.x
+  b.z = lot.z
+  this.wallVer++ // 当たりの 組みなおし
+  this.refreshStruct(b)
+}
+
 /** 道へ むけない 建物（まるい・道や かべに そう 物） */
 const NO_FACE = new Set<StructKind>(['wall', 'bridge', 'crate', 'fountain', 'farm', 'lighthouse'])
 
