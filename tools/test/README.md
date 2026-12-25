@@ -18,6 +18,7 @@ VITE_NO_SW=1 npx vite build --outDir /tmp/pulsar-dist
 | `alleys.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/alleys.js` | 城壁の 内がわの 路地：行けない 所が ないか・どれだけ 遠まわりか・上から 見た 図 |
 | `lights.js` + `lights2.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/lights.js tools/test/lights2.js` | いのちの あかり：ひかり → ランタン → だい → つぎの 子、読みなおし、こわれた セーブ |
 | `roads.js` + `roads2.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/roads.js tools/test/roads2.js` | ほかの 地方の 城と 街道：道すじ・育つ・つながる・旅・ひとっとび・読みなおし・こわれた セーブ |
+| `packs.js` + `packs2.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/packs.js tools/test/packs2.js` | せかいパックの 着せかえ：えらぶ・もどす・持って いない 時・読みなおし（`PACKS_DIR` なしの ビルドでは「何も 変わらない」事を 見る） |
 | `look.js` + `look2.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/look.js tools/test/look2.js` | 町の すがた：分かれる・だんかい・入れかわり・読みなおし・こわれた セーブ |
 | `alleys_heal.js` | `node tools/test/run2.cjs /tmp/pulsar-dist tools/test/alleys_heal.js` | 城壁が くずれた 時に 道を きめて、なおった 時に とじこめないか（`res` が ぜんぶ 0） |
 | `capture.cjs` | `node tools/test/capture.cjs /tmp/pulsar-dist ./out 名前 "?look=ps1" 1 0 20 sun` | 乱数を固定した同じ村を作り、液晶の絵（960×960）を PNG に。引数は ズーム・夜(0/1)・早送り秒・天気・ステージ番号・撮る直前に走らせる JS（`P` と `w` が使える。えんしゅつを 起こして撮る時に）|

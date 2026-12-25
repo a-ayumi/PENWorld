@@ -12,7 +12,7 @@ import { STRUCTS, STRUCT_SCALED, buildScaffold, buildStructModel, styleOf, type 
 import { ITEM_INFO, ITEM_SPEC, buildItem, disposeItem, tickItem, type ItemKind } from '../items'
 import type { World } from '../World'
 import { SHOP, type ShopItem } from '../shop'
-import { LOOKS, glowMat, keepDress, lookKey, roofMix } from '../character'
+import { glowMat, keepDress } from '../character'
 import { bakeColors, BUILD_SCALE, WALL_H, WINDOW_LIT, ERA_NAME, ERA_STYLE, eraGate, eraHouse, eraKeep, eraOf, eraStep, eraTower, eraWall, mergeByColor, mergeStatic, type Era, type EraCtx, type Wear } from '../eras'
 import { familyOf } from '../monsters'
 import { type TownRing, Creature, House, Struct, Festival, Peddler, FoodKind, Food, Item, STRUCT_DONE, FOODS, HOUSE_STEPS, MAX_STRUCTS, FORT_RANGE, MAX_HOUSES, MAX_RES, houseLevel, houseMaxHp, BOSSES } from '../World'
@@ -481,9 +481,9 @@ function disposeMat(m: THREE.Material | THREE.Material[] | undefined) {
 
 /** 時代の 形（eras.ts）に わたす 材質：ランバートは 色ごとに 使い回す・光る 物は その つど */
 export function eraCtx(this: World, foe = false): EraCtx {
-  const k = this.life.look
-  // 味方の 町だけ：町の すがた（character.ts）の 屋根と 旗の 色
-  const tint = foe || k.k < 0 || !k.lv ? undefined : { roof: LOOKS[k.k].roof, flag: LOOKS[k.k].flag, t: roofMix(k.lv) }
+  // 味方の 町だけ：町の すがた（character.ts）か せかいパックの 屋根と 旗の 色
+  const paint = foe ? undefined : this.townPaint()
+  const tint = paint?.lv ? paint : undefined
   return { lam: (c: string) => this.sharedLam(c), basic: (c: string) => psx(new THREE.MeshBasicMaterial({ color: c }), { soft: true }), tint }
 }
 
@@ -820,7 +820,7 @@ export function mountStruct(this: World, b: Struct) {
     const wear: Wear = p >= 1 && hp < 0.25 ? 2 : p >= 1 && hp < 0.55 ? 1 : 0
     model = eraTower(this.townEra(), this.eraCtx(), wear, Math.round(Math.abs(b.x * 11 + b.z * 5)))
     model.scale.setScalar(0.85)
-    model.userData.look = lookKey(this.life.look) * 1000 + this.townEra() * 10 + wear
+    model.userData.look = this.lookId() * 1000 + this.townEra() * 10 + wear
   } else if (b.kind === 'castle' || b.kind === 'fort') {
     // おしろ = 町の 時代の 城（中心の 建物と 同じ 組み方）/ とりで = 太い 時代の 塔
     const hp = b.hp / Math.max(1, this.structMaxHp(b))
@@ -828,11 +828,11 @@ export function mountStruct(this: World, b: Struct) {
     const ectx = this.eraCtx()
     model = b.kind === 'castle' ? eraKeep(Math.max(3, this.townEra()) as Era, ectx, wear) : eraTower(Math.max(4, this.townEra()) as Era, ectx, wear, Math.round(Math.abs(b.x * 7 + b.z * 3)))
     model.scale.setScalar(b.kind === 'castle' ? 0.75 : 1.15)
-    model.userData.look = lookKey(this.life.look) * 1000 + this.townEra() * 10 + wear
+    model.userData.look = this.lookId() * 1000 + this.townEra() * 10 + wear
   } else {
     const era = this.townEra()
     model = buildStructModel(b.kind, ctx, b.len || 3, era)
-    model.userData.look = lookKey(this.life.look) * 1000 + era * 10
+    model.userData.look = this.lookId() * 1000 + era * 10
   }
   b.q = p >= 1 ? 4 : Math.floor(p * 4)
   // できあがった 建物は 材質ごとに まとめて 描く 回数を へらす（動く 部品は のこす）
@@ -1028,7 +1028,7 @@ export function updateStructs(this: World, dt: number) {
     if (STRUCT_SCALED(b.kind) && b.kind !== 'crate' && this.structDone(b) && Math.random() < dt * 0.2) {
       const hp = b.hp / Math.max(1, this.structMaxHp(b))
       const eraModel = b.kind === 'tower' || b.kind === 'castle' || b.kind === 'fort'
-      const look = lookKey(this.life.look) * 1000 + this.townEra() * 10 + (eraModel ? (hp < 0.25 ? 2 : hp < 0.55 ? 1 : 0) : 0)
+      const look = this.lookId() * 1000 + this.townEra() * 10 + (eraModel ? (hp < 0.25 ? 2 : hp < 0.55 ? 1 : 0) : 0)
       const prev = b.mesh.children[0]?.children[0]?.userData.look as number | undefined
       if (prev !== look) {
         // 時代が 上がった 時は 足場つきで 4.5 秒 建てかえ（古びだけの 変化は すぐ 反映）
@@ -1355,7 +1355,7 @@ export function updateTownEra(this: World, dt: number) {
   this.eraT = 20
   const here = this.stageIndex
   const era = this.townEra()
-  const lk = lookKey(this.life.look)
+  const lk = this.lookId()
   if (this.stage.start && this.keepMesh && this.keepMesh.userData.era === era && this.keepMesh.userData.look !== lk) {
     // すがたが かわった：城と 路地を 作りなおす（ほかの 建物は updateStructs が 1 つずつ 建てかえる）
     this.mountWalls()
@@ -1570,7 +1570,9 @@ export function mountKeepAt(this: World, st: { x: number; z: number }, era: Era,
   }
   // 町の すがたの 大きな しるし（味方の 町の まんなかだけ）
   const own = st === this.stage.start && rooms > 0
-  if (own) raw.add(keepDress(this.life.look, keepRadius(era, rooms) / BUILD_SCALE, ctx))
+  const pack = this.townPack()
+  const dressR = keepRadius(era, rooms) / BUILD_SCALE
+  if (own) raw.add(pack ? pack.town.dress(dressR, ctx.lam) : keepDress(this.life.look, dressR, ctx))
   raw.scale.setScalar(BUILD_SCALE)
   const g = mergeStatic(raw)
   // 正面は 大通りの 広場（+z）・道の 無い 町は 門（マップの まんなか）へ むける：まとめた後に まわす
@@ -1579,7 +1581,7 @@ export function mountKeepAt(this: World, st: { x: number; z: number }, era: Era,
   wrap.position.set(st.x, this.stage.heightAt(st.x, st.z) - 0.05, st.z)
   wrap.rotation.y = this.stage.street && st === this.stage.start ? 0 : Math.atan2(-st.x, -st.z)
   wrap.userData.era = era
-  wrap.userData.look = own || !rooms ? lookKey(this.life.look) : 0
+  wrap.userData.look = own || !rooms ? this.lookId() : 0
   this.scene.add(wrap)
   this.wallObs.push({ x: st.x, z: st.z, r: keepRadius(era, rooms), water: false })
   this.wallVer++
@@ -1599,7 +1601,7 @@ function alleyGrowth(w: World) {
 export function alleySig(this: World) {
   const g = alleyGrowth(this)
   if (!g) return ''
-  return `#${lookKey(this.life.look)}:${Math.floor(g * 12)}:${this.townEra()}:${this.castleRooms()}:` + this.structs.filter((b) => b.stage === this.stageIndex && b.kind !== 'wall').map((b) => `${b.x.toFixed(1)},${b.z.toFixed(1)}`).join(';')
+  return `#${this.lookId()}:${Math.floor(g * 12)}:${this.townEra()}:${this.castleRooms()}:` + this.structs.filter((b) => b.stage === this.stageIndex && b.kind !== 'wall').map((b) => `${b.x.toFixed(1)},${b.z.toFixed(1)}`).join(';')
 }
 
 /** 城壁の 内がわの 路地（alleys.ts）を 建てる：しきり壁・ながや・アーチ。当たりは wallObs に 足す */
@@ -1695,11 +1697,11 @@ function alleyArch(w: World, era: Era, p: AlleyPiece, y: number) {
   const s = p.len / 2
   for (const k of [-1, 1]) box(0.28, 1.5, 0.4, c, k * s, 0.75)
   box(p.len + 0.4, 0.26, 0.44, c, 0, 1.6)
-  const look = w.life.look
-  box(p.len * 0.7, 0.12, 0.34, w.sharedLam(look.k < 0 ? '#8a4a3a' : LOOKS[look.k].roof), 0, 1.79)
+  const look = w.townPaint()
+  box(p.len * 0.7, 0.12, 0.34, w.sharedLam(look?.roof ?? '#8a4a3a'), 0, 1.79)
   // すがたの 色の 小旗を つりさげる
-  if (look.k >= 0) for (let i = 0; i < 5; i++) {
-    const f = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 3), w.sharedLam(i % 2 ? '#f4e8c8' : LOOKS[look.k].flag))
+  if (look) for (let i = 0; i < 5; i++) {
+    const f = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 3), w.sharedLam(i % 2 ? '#f4e8c8' : look.flag))
     f.rotation.x = Math.PI
     f.position.set((i / 4 - 0.5) * p.len * 0.7, 1.36, 0.24)
     g.add(f)
@@ -2036,7 +2038,7 @@ export function villageLevel(this: World) {
 }
 
 export function villageName(this: World) {
-  const look = this.vLv > 0 && this.life.look.k >= 0 ? `${LOOKS[this.life.look.k].name}の ` : ''
+  const look = this.vLv > 0 && this.townPaint() ? `${this.townPaint()!.name}の ` : ''
   const base = look + (['ミドリ', 'スナハマ', 'サンゴ', 'ワタユキ', 'コオリ', 'ホムラ', 'イシブミ'][this.stageIndex] ?? 'ホシ')
   return base + ['', 'むら', 'まち', 'じょうかまち'][this.vLv]
 }
@@ -2624,7 +2626,7 @@ export function updateDecor(this: World, dt: number) {
   const road = this.stage.street
   this.paths.street = road
   this.paths.road = (x, z) => this.onRoad(x, z)
-  const rk = road ? this.stageIndex + '|' + this.townEra() + '|' + lookKey(this.life.look) : ''
+  const rk = road ? this.stageIndex + '|' + this.townEra() + '|' + this.lookId() : ''
   if (rk !== this.streetKey) {
     this.streetKey = rk
     if (this.streetMesh) {
@@ -2634,7 +2636,8 @@ export function updateDecor(this: World, dt: number) {
     }
     if (road) {
       const water = this.stage.obstacles.filter((o) => o.water)
-      this.streetMesh = buildStreet(road, this.townEra(), this.stage.heightAt, (x, z) => water.some((o) => Math.hypot(o.x - x, o.z - z) < o.r), this.life.look.k < 0 ? undefined : { c: LOOKS[this.life.look.k].roof, t: 0.18 + this.life.look.lv * 0.12 })
+      const paint = this.townPaint()
+      this.streetMesh = buildStreet(road, this.townEra(), this.stage.heightAt, (x, z) => water.some((o) => Math.hypot(o.x - x, o.z - z) < o.r), paint && { c: paint.roof, t: 0.18 + paint.lv * 0.12 })
       this.scene.add(this.streetMesh)
     }
   }
@@ -2646,7 +2649,7 @@ export function updateDecor(this: World, dt: number) {
     ...(this.stage.start && this.keepMesh ? [{ x: this.stage.start.x, z: this.stage.start.z, r: keepRadius(this.townEra(), this.castleRooms()), house: true }] : []),
   ]
   const families = [...new Set(this.creatures.filter((c) => this.ally(c) && c.state !== 'dead').map((c) => familyOf(c.sp.id)))].sort()
-  const key = here + '|' + (this.high ? 1 : 0) + '|' + SIZE + '|' + families.join(',') + '|' + nodes.map((n) => n.x.toFixed(1) + ',' + n.z.toFixed(1) + ',' + n.r.toFixed(1)).join(';') + '|' + this.alleys.length + '|' + lookKey(this.life.look)
+  const key = here + '|' + (this.high ? 1 : 0) + '|' + SIZE + '|' + families.join(',') + '|' + nodes.map((n) => n.x.toFixed(1) + ',' + n.z.toFixed(1) + ',' + n.r.toFixed(1)).join(';') + '|' + this.alleys.length + '|' + this.lookId()
   if (key === this.decorKey) return
   this.decorKey = key
   if (this.decor) {
@@ -2656,7 +2659,7 @@ export function updateDecor(this: World, dt: number) {
   }
   if (!nodes.length && !this.stage.street) return
   this.obstacles()
-  this.decor = buildDecor({ heightAt: this.stage.heightAt, nav: this.nav, nodes, high: this.high, families, street: this.stage.street, look: this.life.look, lam: (c) => this.sharedLam(c), center: this.stage.start })
+  this.decor = buildDecor({ heightAt: this.stage.heightAt, nav: this.nav, nodes, high: this.high, families, street: this.stage.street, look: this.townPack() ? { k: 0, lv: 3 } : this.life.look, prop: this.townPack()?.town.prop, lam: (c) => this.sharedLam(c), center: this.stage.start })
   this.scene.add(this.decor)
 }
 

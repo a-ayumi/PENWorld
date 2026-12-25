@@ -25,6 +25,8 @@ export interface DecorInput {
   street?: Street
   /** 町の すがた（character.ts）と 町の まんなか：路地や 大通りに その 小物を ならべる */
   look?: TownLook
+  /** せかいパックの 小物（あれば lookProp の かわり） */
+  prop?: (v: number, lam: (c: string) => THREE.Material) => THREE.Group
   lam?: (c: string) => THREE.Material
   center?: { x: number; z: number }
 }
@@ -381,7 +383,7 @@ export function buildDecor(inp: DecorInput): THREE.Group {
       if (wall === undefined && (inp.street?.sd(x, z) ?? 9) > 0.9) continue
       if (Math.abs(heightAt(x + 0.3, z) - heightAt(x - 0.3, z)) + Math.abs(heightAt(x, z + 0.3) - heightAt(x, z - 0.3)) > 0.3) continue
       if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < 0.8) || near.some((p) => Math.hypot(p.x - x, p.z - z) < 1.7)) continue
-      const p = lookProp(look.k, near.length, inp.lam)
+      const p = inp.prop ? inp.prop(near.length, inp.lam) : lookProp(look.k, near.length, inp.lam)
       p.position.set(x, heightAt(x, z), z)
       // せなかを かべに
       p.rotation.y = wall === undefined ? 0 : -(wall * Math.PI) / 2 - Math.PI / 2

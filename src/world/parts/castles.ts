@@ -54,7 +54,7 @@ export function castleList(this: World) {
     const total = c.reduce((n, o) => n + o.upto, 0)
     const done = c.reduce((n, o) => n + Math.min(o.upto, built(this, o.r)), 0)
     const foe = this.stage.foeStart && this.tileAt(this.stage.foeStart.x, this.stage.foeStart.z) === s.tile
-    return { tile: s.tile, place: this.stage.tiles![s.tile].name, name: free ? 'もと てきの しろ' : CASTLES[s.tile]?.name ?? 'しろ', lv, linked: this.linked(s.tile), road: total ? done / total : 0, left: Math.ceil(total - done), owner: free ? 'ally' : (op?.owner ?? (foe ? 'foe' : 'none')) }
+    return { tile: s.tile, place: this.stage.tiles![s.tile].name, name: free ? 'もと てきの しろ' : this.castleSpec(s.tile)?.name ?? 'しろ', lv, linked: this.linked(s.tile), road: total ? done / total : 0, left: Math.ceil(total - done), owner: free ? 'ally' : (op?.owner ?? (foe ? 'foe' : 'none')) }
   })
 }
 
@@ -91,7 +91,7 @@ export function updateCastles(this: World) {
     this.mountOutpost(op)
     this.burst(op.x, this.stage.heightAt(op.x, op.z) + 2, op.z, 'spark', 14, 3)
     this.mark(op.x, op.z, 3)
-    const c = CASTLES[op.tile]
+    const c = this.castleSpec(op.tile)
     this.say(lv === 0 ? `${op.name}に「${c.name}」が たちはじめた！` : op.rooms >= CASTLE_ROOMS ? `「${c.name}」が かんせいした！` : `「${c.name}」が おおきく なった！`)
     this.onSfx('built')
   }

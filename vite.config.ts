@@ -17,8 +17,13 @@ const CSP = [
   "form-action 'none'",
 ].join('; ')
 
+// せかいパック（有料の 絵）は 公開リポジトリに 入れない。PACKS_DIR=../penworld-packs の 時だけ まぜる（src/packs.ts）
+declare const process: { env: Record<string, string | undefined>; cwd(): string }
+const PACKS = process.env.PACKS_DIR
+
 export default defineConfig({
   base: './',
+  resolve: { alias: { '@pulsar': decodeURI(new URL('./src', import.meta.url).pathname) }, dedupe: ['three'] },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1200,
@@ -33,6 +38,11 @@ export default defineConfig({
     },
   },
   plugins: [
+    {
+      name: 'pulsar-packs',
+      resolveId: (id) => (id === 'virtual:packs' ? (PACKS ? decodeURI(new URL(`${PACKS}/index.ts`, `file://${process.cwd()}/`).pathname) : '\0packs') : undefined),
+      load: (id) => (id === '\0packs' ? 'export default []' : undefined),
+    },
     {
       name: 'pulsar-security-meta',
       apply: 'build',

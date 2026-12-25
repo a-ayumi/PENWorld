@@ -67,7 +67,7 @@ const OLD_SPECIES: Record<OldId, Species> = {
 type EyeMode = 'open' | 'closed' | 'happy' | 'angry' | 'hurt' | 'sleepy' | 'worry' | 'hungry'
 /** 表情のしるし：おなか（よだれ）/ ねむい（z）/ おこり（#）/ こまった（あせ）/ うれしい（ハート） */
 type Mark = '' | 'drool' | 'z' | 'vein' | 'sweat' | 'heart'
-interface Pose {
+export interface Pose {
   bob: number; sq: number; step: number; eye: EyeMode; mouth: number; lean: number; flap: number; mark: Mark
 }
 /** mouth: 0 = とじる / 1 = あける / 2 = にっこり / 3 = こまり / 4 = よだれ / 5 = くいしばり */
@@ -107,22 +107,22 @@ const ANIMS = {
 export type Face = 'hungry' | 'sleepy' | 'glad' | 'angry' | 'worry'
 
 // ---------- 描画ヘルパー ----------
-type G = CanvasRenderingContext2D
+export type G = CanvasRenderingContext2D
 /** 描いた子の「からだ」「あたま」「くち」の位置（34×32 の座標）と からだの色。もよう・表情のしるしを置くのに使う */
-interface Geom { bx: number; by: number; rx: number; ry: number; hx: number; hy: number; hr: number; mx: number; my: number; cols: string[] }
+export interface Geom { bx: number; by: number; rx: number; ry: number; hx: number; hy: number; hr: number; mx: number; my: number; cols: string[] }
 const fill = (g: G, c: string) => (g.fillStyle = c)
-const rect = (g: G, c: string, x: number, y: number, w: number, h: number) => {
+export const rect = (g: G, c: string, x: number, y: number, w: number, h: number) => {
   fill(g, c)
   // 2 倍の解像度で描くので 0.5 刻みまで使える
   g.fillRect(Math.round(x * 2) / 2, Math.round(y * 2) / 2, w, h)
 }
-const ell = (g: G, c: string, x: number, y: number, rx: number, ry: number) => {
+export const ell = (g: G, c: string, x: number, y: number, rx: number, ry: number) => {
   fill(g, c)
   g.beginPath()
   g.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, Math.PI * 2)
   g.fill()
 }
-const poly = (g: G, c: string, pts: number[]) => {
+export const poly = (g: G, c: string, pts: number[]) => {
   fill(g, c)
   g.beginPath()
   for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1])
@@ -1224,7 +1224,7 @@ function chick(g: G, p: Pose, f: number, L: Look): Geom {
   return { bx: hx, by: hy, rx: r, ry: r * 0.9, hx, hy, hr: r, mx, my, cols: [B, S, H] }
 }
 /** なめらかな形：曲線で かこんで ぬる（丸や三角を かさねない） */
-const shape = (g: G, c: string, d: (g: G) => void) => {
+export const shape = (g: G, c: string, d: (g: G) => void) => {
   fill(g, c)
   g.beginPath()
   d(g)
@@ -1232,7 +1232,7 @@ const shape = (g: G, c: string, d: (g: G) => void) => {
   g.fill()
 }
 /** はね 1 まい（木の葉の形）：(x0,y0) から (x1,y1) へ、はば w */
-const leaf = (g: G, c: string, x0: number, y0: number, x1: number, y1: number, w: number) => {
+export const leaf = (g: G, c: string, x0: number, y0: number, x1: number, y1: number, w: number) => {
   const mx = (x0 + x1) / 2
   const my = (y0 + y1) / 2
   const d = Math.hypot(x1 - x0, y1 - y0) || 1
@@ -3287,6 +3287,12 @@ function legacyPose(id: string, p: Pose): Pose {
   return { ...p, mouth, eye }
 }
 
+/** せかいパックの てきの 絵（packs.ts が 入れる）。この 番号から 上の 見た目 = FOE_VK + パックの 順 */
+export type FoeArt = (id: string, g: G, p: Pose, f: number) => Geom | null
+export const FOE_VK = 200
+let foeArt: FoeArt[] = []
+export const setFoeArt = (a: FoeArt[]) => void (foeArt = a)
+
 function drawBody(g: G, id: SpeciesId, p: Pose, f: number): Geom {
   const old = DRAW_OLD[id as OldId]
   if (old) {
@@ -3487,10 +3493,10 @@ function drawStar(g: G, o: Geom, f: number) {
 
 function paintFrame(g: G, id: SpeciesId, p: Pose, i: number, vk: number) {
   g.scale(2, 2)
-  const geo = drawBody(g, id, p, i)
-  decorate(g, geo, vk, id)
+  const geo = (vk >= FOE_VK && foeArt[vk - FOE_VK]?.(id, g, p, i)) || drawBody(g, id, p, i)
+  if (vk < FOE_VK) decorate(g, geo, vk, id)
   if (p.mark) drawMark(g, p.mark, geo, i)
-  if (vk >= 8) drawStar(g, geo, i)
+  if (vk >= 8 && vk < FOE_VK) drawStar(g, geo, i)
 }
 
 /** この 番号から 上は ウィジェットで 育った 子の 絵（MOVER_VK + `MOVER_LOOKS` の 順） */
@@ -3501,7 +3507,7 @@ const cache = new Map<string, Sheet>()
 export function sheetFor(id: SpeciesId, vk = 0): Sheet {
   const key = `${id}:${vk}`
   let s = cache.get(key)
-  if (!s && vk >= MOVER_VK) {
+  if (!s && vk >= MOVER_VK && vk < FOE_VK) {
     const art = moverArt(MOVER_LOOKS[vk - MOVER_VK])
     if (!art) return sheetFor(id)
     s = buildSheet(POSES.map((_, i) => moverFrame(art, i)), ANIMS)

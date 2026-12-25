@@ -1,0 +1,96 @@
+/**
+ * せかいパック（見た目だけの 着せかえ）の 差し込み口。
+ * 中身（絵・形）は この 公開リポジトリには 入れない。ビルドの 時に 環境変数 `PACKS_DIR` が あれば `<PACKS_DIR>/index.ts` を 読む
+ * （`vite.config.ts` の `virtual:packs`。無ければ からっぽ = Web 版）。
+ * つよさ・育つ 速さ・めぐみは かえない。もって いる かどうかは アプリが 知らせる（`World.setPacks()`）
+ */
+import type * as THREE from 'three'
+import list from 'virtual:packs'
+import type { World } from './world/World'
+import { LOOKS, lookKey, roofMix } from './world/character'
+import { CASTLES } from './world/regioncastle'
+import { setFoeArt, type FoeArt } from './world/monsters'
+
+export type Lam = (c: string) => THREE.Material
+export interface Pack {
+  id: string
+  name: string
+  desc: string
+  /** 町：屋根と 旗の 色・路地の 小物（v = 0〜）・城の まわりの しるし（原点 = 城・+z = 正面・R = 城の 半径） */
+  town: { name: string; desc: string; roof: string; flag: string; prop: (v: number, lam: Lam) => THREE.Group; dress: (R: number, lam: Lam) => THREE.Group }
+  /** ほかの 地方の 城：大きさは `castleR(lv)` に おさめる */
+  castle: { name: string; desc: string; build: (lv: number, flag: string, lam: Lam) => THREE.Group }
+  /** てき：もとの 種族ごとの 絵。無い 種族は null */
+  foe: FoeArt
+}
+/** えらんで いる 着せかえ（セーブする）。'' = もとの まま */
+export interface Theme { town: string; foe: string; castles: Record<number, string> }
+export const noTheme = (): Theme => ({ town: '', foe: '', castles: {} })
+
+export const PACKS: Pack[] = list
+setFoeArt(PACKS.map((p) => p.foe))
+
+const isPack = (v: unknown): v is string => typeof v === 'string' && PACKS.some((p) => p.id === v)
+/** セーブは 信用しない：知らない パックは もとの まま に もどす */
+export function themeOf(raw: unknown): Theme {
+  const t = noTheme()
+  if (!raw || typeof raw !== 'object') return t
+  const r = raw as Record<string, unknown>
+  if (isPack(r.town)) t.town = r.town
+  if (isPack(r.foe)) t.foe = r.foe
+  if (r.castles && typeof r.castles === 'object') for (const [k, v] of Object.entries(r.castles)) if (/^[0-8]$/.test(k) && isPack(v)) t.castles[+k] = v
+  return t
+}
+
+/** いま つかえる パック（もって いて、中身も 入って いる） */
+const usable = (w: World, id: string | undefined) => (id && w.ownPacks.includes(id) ? PACKS.find((p) => p.id === id) : undefined)
+
+export function townPack(this: World) {
+  return usable(this, this.theme.town)
+}
+export function castlePack(this: World, tile: number) {
+  return usable(this, this.theme.castles[tile])
+}
+/** てきの 絵の 番号（-1 = もとの まま） */
+export function foePack(this: World) {
+  const p = usable(this, this.theme.foe)
+  return p ? PACKS.indexOf(p) : -1
+}
+
+/** 町の 見た目：パック → 無ければ 町の すがた（character.ts） */
+export function townPaint(this: World): { name: string; desc: string; roof: string; flag: string; lv: number; t: number } | undefined {
+  const p = this.townPack()
+  if (p) return { ...p.town, lv: 3, t: roofMix(3) }
+  const { k, lv } = this.life.look
+  return k < 0 ? undefined : { ...LOOKS[k], lv, t: roofMix(lv) }
+}
+/** 見た目が かわった 目じるし（作りなおしの 判定） */
+export function lookId(this: World) {
+  const p = this.townPack()
+  return p ? 100 + PACKS.indexOf(p) : lookKey(this.life.look)
+}
+/** その 地方の 城の 名前と 説明 */
+export function castleSpec(this: World, tile: number) {
+  return this.castlePack(tile)?.castle ?? CASTLES[tile]
+}
+
+/** アプリから：もって いる パック */
+export function setPacks(this: World, ids: unknown) {
+  this.ownPacks = Array.isArray(ids) ? ids.filter(isPack) : []
+  this.applyTheme()
+}
+export function setTheme(this: World, patch: Partial<Theme>) {
+  this.theme = themeOf({ ...this.theme, ...patch })
+  this.applyTheme()
+  this.save()
+}
+/** 着せかえを 箱庭に あてる：城は すぐ・町は updateTownEra と updateStructs が 順に 建てかえる */
+export function applyTheme(this: World) {
+  for (const o of this.outposts) if (o.rooms > 0) this.mountOutpost(o)
+  this.eraT = 0
+  this.decorT = 0
+  const now = this.foePack()
+  if (now === this.foeSkin) return
+  this.foeSkin = now
+  for (const c of this.creatures) if (c.team === 'wild' && c.sp.temper === 'wild') c.anim.setSpecies(c.sp.id, this.size(c), this.variant(c))
+}

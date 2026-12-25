@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { BUILD_SCALE } from '../eras'
 import { SpriteAnim, iconSheet } from '../sprites'
 import { ALWAYS_3D, MonsterModel, hasModel } from '../models'
-import { BABY, FAMILY_NAME, SPECIES, STAGE_EGGS, SpriteMonster, XP_NEED, familyOf, newSeed, nextForm, variantOf, MOVER_VK, type Care, type EggKind, type MonsterView, type Species, type SpeciesId } from '../monsters'
+import { BABY, FAMILY_NAME, SPECIES, STAGE_EGGS, SpriteMonster, XP_NEED, familyOf, newSeed, nextForm, variantOf, MOVER_VK, FOE_VK, type Care, type EggKind, type MonsterView, type Species, type SpeciesId } from '../monsters'
 import { MOVER_LOOKS, loadMoverArt, moverArt, moverBase, moverBias, moverSpecies, type Mover, type MoverLook } from '../movers'
 import { HALF } from '../stages'
 import { isSecretId } from '../secrets'
@@ -20,7 +20,7 @@ export function spawn(this: World, id: SpeciesId, team: Team, x: number, z: numb
   // 個体差：もようと色のゆらぎのシード。なかまになれる種族は約 3% で色ちがい（ボスは いつもの姿）
   const seed = sp.boss ? 0 : look?.seed ?? newSeed()
   const rare = sp.tier > 0 && (look ? look.rare : Math.random() < RARE_RATE)
-  const anim = this.makeView(id, sp.height * CREATURE_SCALE, variantOf(seed, rare))
+  const anim = this.makeView(id, sp.height * CREATURE_SCALE, team === 'wild' && sp.temper === 'wild' && this.foeSkin >= 0 ? FOE_VK + this.foeSkin : variantOf(seed, rare))
   const shadow = new THREE.Mesh(this.shadowGeo, this.shadowMat)
   this.scene.add(anim.sprite, shadow)
   const c: Creature = {
@@ -47,6 +47,7 @@ export function makeView(this: World, id: SpeciesId, h: number, variant = 0): Mo
 /** スプライトの種類（もよう 0〜7 + 色ちがい 8） */
 export function variant(this: World, c: Creature) {
   if (c.mover && moverArt(c.mover)) return MOVER_VK + MOVER_LOOKS.indexOf(c.mover)
+  if (c.team === 'wild' && c.sp.temper === 'wild' && this.foeSkin >= 0) return FOE_VK + this.foeSkin
   return variantOf(c.seed, c.rare)
 }
 

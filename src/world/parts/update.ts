@@ -1,5 +1,6 @@
 /** World.ts から分けた「update」のメソッド。this は World（World.ts のクラスのつなぎの行から呼ばれる） */
 /** 中身：毎コマの 更新：update() → 生き物ごとの updateCreature()（moveTo で 歩く・食べる・建てる）・エフェクト */
+import { lightGlows } from '../character'
 import * as THREE from 'three'
 import { BUILD_SCALE } from '../eras'
 import { RES } from '../psx'
@@ -1603,6 +1604,7 @@ export function updateLightPools(this: World, dt: number) {
   const want = Math.max(this.night, this.weather === 'rain' ? 0.45 : 0, this.weather === 'ember' ? 0.35 : 0)
   if ((this.poolT -= dt) <= 0) {
     this.poolT = 1
+    lightGlows(want)
     const src: { x: number; y: number; z: number; k: number }[] = []
     const st = this.stage.start
     if (st && this.keepMesh) {
@@ -1615,7 +1617,8 @@ export function updateLightPools(this: World, dt: number) {
       }
     }
     for (const g of [this.decor, this.roadProps]) for (const p of (g?.userData.lamps as { x: number; y: number; z: number }[] | undefined) ?? []) src.push({ ...p, k: 0.8 })
-    for (const o of this.outposts) if (o.rooms > 0) src.push({ x: o.x + Math.sin(o.rot) * 3.4, y: this.stage.heightAt(o.x, o.z) + 1.4, z: o.z + Math.cos(o.rot) * 3.4, k: 1 })
+    // ほかの 地方の 城：正面の 左右から てらす
+    for (const o of this.outposts) if (o.rooms > 0) for (const q of [-0.6, 0.6]) src.push({ x: o.x + Math.sin(o.rot + q) * 4, y: this.stage.heightAt(o.x, o.z) + 2.2, z: o.z + Math.cos(o.rot + q) * 4, k: 1.7 })
     for (const l of this.life.lamps) if (l.recs.length) src.push({ x: l.x, y: this.stage.heightAt(l.x, l.z) + 1.5, z: l.z, k: 0.7 + Math.min(0.5, l.recs.length * 0.08) })
     for (const b of this.structs) {
       if (b.stage !== this.stageIndex || !this.structDone(b)) continue
