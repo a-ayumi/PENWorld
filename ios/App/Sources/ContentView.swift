@@ -1,10 +1,12 @@
 import PENWorldCore
+import StoreKit
 import SwiftUI
 import UserNotifications
 import WidgetKit
 
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
     @State private var adManager = AdManager()
     @State private var toastMessage: String?
     @State private var showControls = false
@@ -142,6 +144,8 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
                 refreshPet()
+                let isGoodTime = ReviewStore.update { $0.opened(with: pet) }
+                if isGoodTime { askForReview() }
                 Task {
                     await VPetSync.settleAttic()
                     refreshPet()
@@ -168,6 +172,18 @@ struct ContentView: View {
         guard let owned = packs.owned else { return }
         if store.load().packs != owned { changePet { $0.setPacks(owned) } }
         bridge.sendPacks()
+    }
+
+    /// App Store の 評価の おねがい。画面が おちついて いて、まえの おねがいから 日が たって いる 時だけ。
+    /// ほんとうに 出すかは iOS が きめる（1 年に 3 回まで）
+    private func askForReview() {
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            let isBusy = isShopOpen || isAlbumOpen || isGlassOpen || isAskingMove || showControls
+            guard !isBusy, UIApplication.shared.applicationState == .active,
+                  ReviewStore.update({ $0.takeTurn() }) else { return }
+            requestReview()
+        }
     }
 
     /// 前の シートが とじきってから つぎを ひらく
@@ -221,6 +237,7 @@ struct ContentView: View {
         }
         bridge.sendMoves()
         showToast("箱庭へ むかいました")
+        askForReview()
         VPetSync.scheduleAlerts(for: pet)
     }
 
