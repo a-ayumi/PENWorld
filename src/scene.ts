@@ -13,7 +13,7 @@ export const MOODS: Record<'morning' | 'day' | 'evening' | 'night', Mood> = {
     bokeh: ['#ffffff', '#f1f6ff', '#fff4dc'], exposure: 0.95, lamp: 0, env: 0.4 },
   evening: { sun: '#ff9b5a', sunI: 2.0, fill: '#7d6bd6', fillI: 0.5, wallTop: '#9a5a4a', wallBottom: '#4a2c2c',
     bokeh: ['#ffb36b', '#ff7a59', '#ffd27a'], exposure: 0.95, lamp: 0.6, env: 0.25 },
-  night: { sun: '#9db7ff', sunI: 0.35, fill: '#3a4a8a', fillI: 0.25, wallTop: '#1f2440', wallBottom: '#0d0f1c',
+  night: { sun: '#9db7ff', sunI: 0.6, fill: '#3a4a8a', fillI: 0.42, wallTop: '#1f2440', wallBottom: '#0d0f1c',
     bokeh: ['#ffc56b', '#7aa2ff', '#ff8fb1'], exposure: 0.9, lamp: 1.6, env: 0.08 },
 }
 
