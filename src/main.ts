@@ -16,7 +16,6 @@ import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
-import { BokehPass } from 'three/addons/postprocessing/BokehPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
@@ -155,11 +154,9 @@ measure()
 scene.add(device.group)
 const beeper = new Beeper()
 
-// ---------------- ポストエフェクト（モバイルは起動高速化のため Bokeh / Bloom を生成しない） ----------------
+// ---------------- ポストエフェクト（モバイルは起動高速化のため Bloom を生成しない） ----------------
 const composer = new EffectComposer(renderer)
 composer.addPass(new RenderPass(scene, camera))
-const bokeh: BokehPass | null = coarsePointer ? null : new BokehPass(scene, camera, { focus: 9, aperture: 0.0025, maxblur: 0.006 })
-if (bokeh) composer.addPass(bokeh)
 const bloom: UnrealBloomPass | null = coarsePointer ? null : new UnrealBloomPass(new THREE.Vector2(256, 256), 0.1, 0.3, 2.4)
 if (bloom) composer.addPass(bloom)
 const finish = new ShaderPass(FinishShader)
@@ -185,7 +182,6 @@ function applyQuality() {
   const dpr = Math.max(0.5, Math.min(window.devicePixelRatio, quality === 'high' ? 2 : 1.5) * (qualityPref === 'auto' ? autoScale : 1))
   renderer.setPixelRatio(dpr)
   composer.setPixelRatio(dpr)
-  if (bokeh) bokeh.enabled = quality === 'high' && !coarsePointer
   if (bloom) bloom.enabled = quality === 'high' && !coarsePointer
   world.setQuality(quality)
   const q = quality === 'high' ? '高' : '低'
@@ -1395,8 +1391,6 @@ function resize() {
   camera.lookAt(lookAt)
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
-  // ピントは本体の位置に合わせる
-  if (bokeh) (bokeh.uniforms as Record<string, THREE.IUniform>).focus.value = dist
   place?.fit(camera, body.floor, body.size)
   baseCam.copy(camera.position)
   // 全画面モード：4:3 を画面に収める（ドットは整数倍に近いサイズで）
@@ -1525,7 +1519,6 @@ renderer.setAnimationLoop((t) => {
     const e = ease(mode === 'entering' ? k : 1 - k)
     camera.position.lerpVectors(baseCam, near, e)
     camera.lookAt(lookAt.clone().lerp(screenPos, e))
-    if (bokeh) (bokeh.uniforms as Record<string, THREE.IUniform>).focus.value = camera.position.distanceTo(screenPos)
     if (k >= 1) {
       if (mode === 'entering') setMode('inside')
       else {
@@ -1535,7 +1528,7 @@ renderer.setAnimationLoop((t) => {
     }
   }
   if (mode === 'inside') renderer.render(diveScene, diveCam)
-  // 低画質ではボケ/ブルームが無効になり、色調整とビネットだけ残る
+  // 低画質ではブルームが無効になり、色調整とビネットだけ残る
   else if (coarsePointer || quality === 'low') renderer.render(scene, camera)
   else composer.render()
 
@@ -1545,6 +1538,9 @@ renderer.setAnimationLoop((t) => {
     if (!tipsSeen('device')) setTimeout(() => mode === 'device' && !document.hidden && tips.show('device'), 1500)
   }
 })
+
+// 前の 画質の 背景の キャッシュを かたづける
+if ('caches' in window) void caches.delete('pulsar-places-v1').catch(() => {})
 
 setupIOSBridge(world, () => journalUI.busy || document.hidden)
 
