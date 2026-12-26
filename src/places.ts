@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 /**
  * 本体を 置いて いる「人間側」の場所：おくの 景色は 実写（Poly Haven・CC0。`tools/art/places.py` が 360° の 写真から 切りだす）、
- * 手前は 実写の 木目の 机。本体は 机の 上に 立って、足もとに 影が おちる。
+ * 手前は 実写の 木目の 机。どちらも プレステの 画質（たて 176 ドット・15bit 色・網点）に 落として ある。本体は 机の 上に 立って、足もとに 影が おちる。
  */
 export type PlaceId = 'desk' | 'train' | 'street' | 'school' | 'burger' | 'park'
 export type MoodKey = 'morning' | 'day' | 'evening' | 'night'
@@ -77,6 +77,9 @@ function photo(name: string, mat: THREE.MeshBasicMaterial | THREE.MeshStandardMa
     // とどく 前に 場所を かえた
     if (mat.userData.gone) return t.dispose()
     t.colorSpace = THREE.SRGBColorSpace
+    // プレステの 画質：なめらかに のばさず、四角い ドットの まま 見せる
+    t.magFilter = THREE.NearestFilter
+    t.minFilter = THREE.NearestMipmapLinearFilter
     then(t)
     mat.map = t
     mat.needsUpdate = true
@@ -130,7 +133,6 @@ export function buildPlace(id: PlaceId, mood: MoodKey, shadows: boolean): PlaceI
   photo(spec.wood, table.material, (t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping
     t.repeat.set(26 / spec.grain, 14 / spec.grain)
-    t.anisotropy = 8
     table.material.color.set(spec.table[mood] ?? '#ffffff').multiplyScalar(1.5)
   })
   table.rotation.x = -Math.PI / 2

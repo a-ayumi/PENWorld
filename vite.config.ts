@@ -84,7 +84,7 @@ export default defineConfig({
             // 本体の うしろの 実写：見た 場所だけ キャッシュ（はじめの 読みこみを 重く しない）
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/places\/[a-z0-9_]+\.webp$/.test(url.pathname),
             handler: 'CacheFirst',
-            options: { cacheName: 'pulsar-places-v1', cacheableResponse: { statuses: [200] } },
+            options: { cacheName: 'pulsar-places-v2', cacheableResponse: { statuses: [200] } },
           },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\//,

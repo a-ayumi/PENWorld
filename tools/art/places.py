@@ -20,7 +20,16 @@ SHOTS = {
     'park_day': ('nagoya_wall_path', .58), 'park_evening': ('sunny_vondelpark', .57), 'park_night': ('preller_drive', .55),
 }
 WOODS = ['wood_table_001', 'wood_table_worn', 'weathered_brown_planks']
-W, H, FOV, PITCH, BLUR = 1440, 960, 62, -13, 3.2
+W, H, FOV, PITCH, BLUR = 1440, 960, 62, -13, 1.2
+
+LOW, WOOD = (264, 176), 192  # プレステの ゲームの 1 まい絵くらいの 粗さ（たて長の スマホで 1 ドット = 5 ピクセルほど）
+BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16 - .47
+
+def ps1(im, size):
+    """プレステの 画質：小さく して、色を 1 色 32 段（15bit）に へらし、4×4 の 網点で つなぐ"""
+    a = np.asarray(im.resize(size, Image.BOX), np.float32) / 255 * 31
+    a = a + np.tile(BAYER, (size[1] // 4, size[0] // 4))[..., None]
+    return Image.fromarray((a.round().clip(0, 31) / 31 * 255).round().astype(np.uint8))
 
 def get(name, url):
     p = os.path.join(src, name + '.jpg')
@@ -43,6 +52,6 @@ def shot(im, yaw):
     return Image.fromarray(r.round().astype(np.uint8)).filter(ImageFilter.GaussianBlur(BLUR))
 
 for name, (asset, yaw) in SHOTS.items():
-    shot(get(asset, f'{HOST}HDRIs/extra/Tonemapped%20JPG/{asset}.jpg'), yaw).save(os.path.join(out, name + '.webp'), quality=72, method=6)
+    ps1(shot(get(asset, f'{HOST}HDRIs/extra/Tonemapped%20JPG/{asset}.jpg'), yaw), LOW).save(os.path.join(out, name + '.webp'), lossless=True, method=6)
 for t in WOODS:
-    get(t, f'{HOST}Textures/jpg/1k/{t}/{t}_diff_1k.jpg').resize((768, 768), Image.LANCZOS).save(os.path.join(out, t + '.webp'), quality=70, method=6)
+    ps1(get(t, f'{HOST}Textures/jpg/1k/{t}/{t}_diff_1k.jpg'), (WOOD, WOOD)).save(os.path.join(out, t + '.webp'), lossless=True, method=6)
