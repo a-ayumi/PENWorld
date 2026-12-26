@@ -33,3 +33,4 @@ VITE_NO_SW=1 npx vite build --outDir /tmp/pulsar-dist
 
 - `QUERY="?world=1" node tools/test/run2.cjs <dist> a.js` — URL に つける 文字を かえて 走らせる（ひとつづきの世界の 見本 など）
 - `maze.js` + `maze2.js`（`run2.cjs` で）— まよいの みや：30 日ぶんの どの 道でも まんなかへ 行ける・遠まわりの 倍率・ごほうび・ジャンプで こえられる 壁 / こえられない 壁・走る 速さ・セーブ
+- `suits.js`（パック 入りの ビルドだけ）— 旅人の ふく：もって いない 時は きられない・ためす（きがえて もどる・セーブしない）・買うと きる・返金で もとに もどる

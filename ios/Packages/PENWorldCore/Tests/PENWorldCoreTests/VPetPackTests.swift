@@ -23,6 +23,13 @@ struct VPetPackTests {
         #expect(try read([one("a", [["konomi", "x"]] + line.dropFirst())]).isEmpty)
         #expect(try read([one("a", Array(line.dropLast()))]).isEmpty)
         #expect(VPetPack.parse(Data("こわれた".utf8)).isEmpty)
+        // 旅人の ふく だけの パック：系統は 無くて よい。ウィジェットの パックや すみかには できない
+        func suits(widget: Bool? = nil, homes: [VPetPack.Scene]? = nil) -> VPetPack {
+            VPetPack(id: "z", product: "p", name: "n", lead: "l", items: [], family: nil, widget: widget, homes: homes)
+        }
+        #expect(try read([suits(), one("a", line)]) == ["z", "a"] && suits().suitsOnly)
+        #expect(try read([suits(widget: true)]).isEmpty)
+        #expect(try read([suits(homes: [.init(id: "q", title: "t")])]).isEmpty)
         // コインの 物と かさなる 番号・すみかも 見る
         #expect(try read([one("snow", line), one("hoshioka", line)]).isEmpty)
         let scenes = VPetPack(

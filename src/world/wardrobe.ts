@@ -53,8 +53,8 @@ export function dressSheet(img: HTMLImageElement, suit: Suit, back: boolean) {
       const [r, gr, b] = [p[i], p[i + 1], p[i + 2]]
       const hi = Math.max(r, gr, b)
       const lo = Math.min(r, gr, b)
-      // 青みどり（緑と 青が 赤より 強い）だけ
-      if (!p[i + 3] || hi - lo < 12 || r > gr || r > b || gr < b * 0.8) continue
+      // 青みどり（緑と 青が 赤より 強い）だけ。うしろ姿は マントの かげの こい 青も（ズボンは もっと 灰色）
+      if (!p[i + 3] || hi - lo < 12 || r > gr || r > b || (gr < b * 0.8 && !(back && b - r > 32))) continue
       const l = Math.min(0.92, ((hi + lo) / 510) * light)
       const a = sat * Math.min(l, 1 - l)
       const f = (n: number) => {

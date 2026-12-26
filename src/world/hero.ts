@@ -7,7 +7,6 @@ import { LAMPS, type LifeOpen } from './parts/lights'
 import { STRUCTS } from './structures'
 import { CASTLES } from './regioncastle'
 import { outpostR } from './parts/castles'
-import { PACKS } from '../packs'
 import { dressSheet, suitOf } from './wardrobe'
 import { mazeDone } from './parts/mazes'
 
@@ -189,7 +188,7 @@ export class TravelerHero {
 
   /** ふくが かわって いたら 絵を つくりなおす（もとの 絵が 読めてから） */
   private dress(world: World) {
-    const suit = suitOf((world.fit && PACKS.find((p) => p.id === world.fit!.id)?.suits?.[0]?.id) || world.suit, mazeDone(world), world.ownSuits, world.fit?.id)
+    const suit = suitOf(world.fitSuit() || world.suit, mazeDone(world), world.ownSuits, world.fit?.id)
     if (suit.id === this.worn || !this.plain.every((t) => (t.image as HTMLImageElement | undefined)?.naturalWidth)) return
     this.worn = suit.id
     for (const t of [this.front, this.backTex]) if (!this.plain.includes(t)) t.dispose()

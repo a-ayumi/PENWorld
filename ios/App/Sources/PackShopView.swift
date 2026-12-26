@@ -47,8 +47,8 @@ struct PackShopView: View {
     func section(_ pack: VPetPack) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(pack.name).font(.title2.bold()).foregroundStyle(.white)
-            if pack.widgetOnly {
-                Text("ウィジェットだけの パック")
+            if pack.widgetOnly || pack.suitsOnly {
+                Text(pack.suitsOnly ? "旅人の ふくの パック" : "ウィジェットだけの パック")
                     .font(.caption.bold())
                     .foregroundStyle(Self.gold)
                     .padding(.horizontal, 8)
@@ -73,12 +73,10 @@ struct PackShopView: View {
             VStack(alignment: .leading, spacing: 4) {
                 note("1回 買うと ずっと つかえます（月ごとの 料金は ありません）")
                 note("かわるのは 見た目だけです。つよさや 育つ はやさは おなじです")
-                note(
-                    pack.widgetOnly
-                        ? "箱庭の 町や 敵は かわりません。すみかは「なかまと すみか」で いつでも えらべます"
-                        : "町・敵・城は べつべつに 着せかえられて、いつでも もとに もどせます"
-                )
-                note("ウィジェットの 子は、つぎに たねを えらぶ 時から 育てられます" + (hasPet ? "（いまの 子は そのまま です）" : ""))
+                note(Self.scope(pack))
+                if !pack.suitsOnly {
+                    note("ウィジェットの 子は、つぎに たねを えらぶ 時から 育てられます" + (hasPet ? "（いまの 子は そのまま です）" : ""))
+                }
             }
             if store.owned != nil, !store.has(pack), !pack.widgetOnly {
                 outlined("箱庭で ためす（3分・無料）", id: "shop.try.\(pack.id)") {
@@ -120,7 +118,7 @@ struct PackShopView: View {
                     openAlbum()
                 }
             } else {
-                wide("いま 箱庭を 着せかえる", id: "shop.wear.\(pack.id)") {
+                wide(pack.suitsOnly ? "いま 旅人が きがえる" : "いま 箱庭を 着せかえる", id: "shop.wear.\(pack.id)") {
                     wear(pack)
                     dismiss()
                 }
@@ -158,6 +156,13 @@ struct PackShopView: View {
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.65))
         }
+    }
+
+    private static func scope(_ pack: VPetPack) -> String {
+        if pack.suitsOnly { return "ふくは「きせかえ」で いつでも えらべます。町や 敵は かわりません" }
+        return pack.widgetOnly
+            ? "箱庭の 町や 敵は かわりません。すみかは「なかまと すみか」で いつでも えらべます"
+            : "町・敵・城は べつべつに 着せかえられて、いつでも もとに もどせます"
     }
 
     private func note(_ text: String) -> some View {

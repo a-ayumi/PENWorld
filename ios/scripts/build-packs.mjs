@@ -15,8 +15,11 @@ if (root) {
   for (const d of readdirSync(root, { withFileTypes: true })) {
     const file = join(root, d.name, 'pack.json')
     if (!d.isDirectory() || !existsSync(file)) continue
-    packs.push(JSON.parse(readFileSync(file, 'utf8')))
+    const pack = JSON.parse(readFileSync(file, 'utf8'))
+    packs.push(pack)
     for (const [from, to] of [['widget/out/Art', 'Art'], ['widget/out/Fonts', 'Fonts'], ['shop', 'Shop']]) {
+      // 旅人の ふく だけの パックには ウィジェットの 絵が 無い
+      if (!pack.family && from !== 'shop') continue
       cpSync(join(root, d.name, from), join(out, to), { recursive: true })
     }
   }
