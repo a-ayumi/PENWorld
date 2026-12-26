@@ -655,6 +655,7 @@ export class World {
   regionMap = Ca.regionMap
   fastTravel = Ca.fastTravel
   townPack = Pk.townPack
+  fitSuit = Pk.fitSuit
   castlePack = Pk.castlePack
   foePack = Pk.foePack
   townPaint = Pk.townPaint

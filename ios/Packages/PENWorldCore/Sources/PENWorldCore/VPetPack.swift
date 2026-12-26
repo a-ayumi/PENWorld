@@ -35,16 +35,18 @@ public struct VPetPack: Codable, Sendable, Equatable, Identifiable {
     public let name: String
     public let lead: String
     public let items: [Item]
-    public let family: Family
+    /// 無い 時は 旅人の ふく だけの パック
+    public let family: Family?
     /// ウィジェットだけの パック（箱庭の 着せかえが 無い）
     public let widget: Bool?
     public let homes: [Scene]?
 
     public var widgetOnly: Bool { widget == true }
+    public var suitsOnly: Bool { family == nil }
     public var scenes: [Scene] { homes ?? [] }
 
     public init(
-        id: String, product: String, set: String? = nil, name: String, lead: String, items: [Item], family: Family,
+        id: String, product: String, set: String? = nil, name: String, lead: String, items: [Item], family: Family?,
         widget: Bool? = nil, homes: [Scene]? = nil
     ) {
         self.id = id
@@ -73,8 +75,10 @@ public struct VPetPack: Codable, Sendable, Equatable, Identifiable {
     static func parse(_ data: Data) -> [VPetPack] {
         var used = Set((VPetFamily.builtin + VPetFamily.coin).flatMap { [$0.id] + $0.line.map(\.id) } + VPetHome.coined.map(\.id))
         return ((try? JSONDecoder().decode([VPetPack].self, from: data)) ?? []).filter { pack in
-            let ids = [pack.id] + pack.family.line.compactMap(\.first) + pack.scenes.map(\.id)
-            guard pack.family.line.count == 6, pack.family.line.allSatisfy({ $0.count == 2 }), !pack.family.icon.isEmpty,
+            let line = pack.family?.line ?? []
+            let ids = [pack.id] + line.compactMap(\.first) + pack.scenes.map(\.id)
+            let whole = pack.family.map { $0.line.count == 6 && !$0.icon.isEmpty } ?? (!pack.widgetOnly && pack.scenes.isEmpty)
+            guard whole, line.allSatisfy({ $0.count == 2 }),
                   Set(ids).count == ids.count, used.isDisjoint(with: ids) else { return false }
             used.formUnion(ids)
             return true

@@ -77,7 +77,10 @@ struct GlassSetupView: View {
     private func step(_ number: Int, _ title: String, _ note: String, @ViewBuilder _ action: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(number). \(title)").font(.headline).foregroundStyle(.white)
-            Text(note).font(.footnote).foregroundStyle(.white.opacity(0.75))
+            Text(note)
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.75))
+                .fixedSize(horizontal: false, vertical: true)
             action()
         }
         .padding(12)

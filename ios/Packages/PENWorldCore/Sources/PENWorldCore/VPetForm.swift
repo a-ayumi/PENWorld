@@ -37,7 +37,7 @@ public struct VPetFamily: RawRepresentable, Codable, Sendable, Hashable, CaseIte
     /// 箱庭の お店で コインと こうかんする 系統（もって いるかは `VPet.goods`）
     public static let coined = coin.map { VPetFamily(known: $0.id) }
     /// この ビルドに 入って いる パックの 系統（もって いるかは `VPet.packs`）
-    public static let packed = VPetPack.all.map { VPetFamily(known: $0.id) }
+    public static let packed = VPetPack.all.filter { !$0.suitsOnly }.map { VPetFamily(known: $0.id) }
     /// この ビルドに 絵が ある ぜんぶ
     public static let known = allCases + coined + packed
 
@@ -85,8 +85,8 @@ public struct VPetFamily: RawRepresentable, Codable, Sendable, Hashable, CaseIte
     ]
 
     private static let table: [String: Kind] = {
-        let more = VPetPack.all.map { pack in
-            Kind(id: pack.id, title: pack.family.title, line: pack.family.line.map { (id: $0[0], name: $0[1]) })
+        let more = VPetPack.all.compactMap { pack in
+            pack.family.map { kin in Kind(id: pack.id, title: kin.title, line: kin.line.map { (id: $0[0], name: $0[1]) }) }
         }
         return Dictionary((builtin + coin + more).map { ($0.id, $0) }) { first, _ in first }
     }()

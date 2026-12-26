@@ -1,5 +1,6 @@
 import { mazeGate, planMaze } from './world/mazes'
-import { allSuits, suitOf } from './world/wardrobe'
+import { SUIT_PACKS } from './packs'
+import { allSuits, dressSheet, suitOf } from './world/wardrobe'
 import { mazeDone, today } from './world/parts/mazes'
 /**
  * PULSAR の 入り口（しくみの 図は public/learn.html）。
@@ -523,6 +524,12 @@ function renderSuits() {
       return b
     }),
   )
+  // もって いない ふくの パックが あれば お店へ（アプリだけ）
+  if (world.onShop && SUIT_PACKS.some((p) => p.suits?.length && !world.ownSuits.includes(p.id))) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'chip', textContent: 'ほかの ふくを みる' })
+    b.addEventListener('click', () => world.onShop?.())
+    document.getElementById('suit-list')!.append(b)
+  }
 }
 dressBtn.addEventListener('click', () => {
   dressPanel.hidden = !dressPanel.hidden
@@ -1534,6 +1541,8 @@ setupIOSBridge(world, () => journalUI.busy || document.hidden)
   press,
   /** 確認用：まよいの みや */
   mazeTools: { planMaze, mazeGate, today },
+  /** 確認用：旅人の ふく（パックの 物も） */
+  suitTools: { all: () => allSuits(SUIT_PACKS.map((p) => p.id)), dressSheet },
   /** 確認用：種族のドット絵（1 コマ目） */
   portrait: portraitFor,
   /** 確認用：全コマの ならんだ絵 */

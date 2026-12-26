@@ -51,7 +51,7 @@ enum PixelIconKind {
         case .monster: self = .ghost
         case .snow: self = .flake
         case .desert: self = .cactus
-        default: self = family.pack.map { .pack($0.family.icon) } ?? .seed
+        default: self = family.pack?.family.map { .pack($0.icon) } ?? .seed
         }
     }
 

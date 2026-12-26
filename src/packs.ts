@@ -39,7 +39,8 @@ export const noTheme = (): Theme => ({ town: '', foe: '', castles: {} })
 
 export const PACKS: Pack[] = list.filter((p): p is Pack => 'town' in p)
 /** ふくの 入って いる パック（ウィジェットだけの パックも） */
-export const SUIT_PACKS: { id: string; suits?: Suit[] }[] = list
+export const SUIT_PACKS: { id: string; name: string; suits?: Suit[] }[] = list
+const suitsOf = (id: unknown) => SUIT_PACKS.find((p) => p.id === id)?.suits ?? []
 setFoeArt(PACKS.map((p) => p.foe))
 for (const p of list) if ('movers' in p) addMovers(p.movers)
 
@@ -62,6 +63,12 @@ const usable = (w: World, id: string | undefined) => (id && w.ownPacks.includes(
 export const FIT_TIME = 180
 /** ためして いる パック。町・城・てきの ぜんぶに きく */
 const fitting = (w: World) => (w.fit ? PACKS.find((p) => p.id === w.fit!.id) : undefined)
+
+/** ためして いる ふく（いくつも ある パックは 30 秒ごとに つぎの ふく） */
+export function fitSuit(this: World) {
+  const all = this.fit ? suitsOf(this.fit.id) : []
+  return all.length ? all[Math.floor((FIT_TIME - this.fit!.t) / 30) % all.length].id : ''
+}
 
 export function townPack(this: World) {
   return fitting(this) ?? usable(this, this.theme.town)
@@ -109,6 +116,8 @@ export function castleSpec(this: World, tile: number) {
 export function setPacks(this: World, ids: unknown) {
   this.ownSuits = Array.isArray(ids) ? SUIT_PACKS.map((p) => p.id).filter((id) => ids.includes(id)) : []
   const next = Array.isArray(ids) ? PACKS.map((p) => p.id).filter((id) => ids.includes(id)) : []
+  // ふく だけの パックを ためして いる 間に 買った
+  if (this.fit && !isPack(this.fit.id) && this.ownSuits.includes(this.fit.id)) this.wearPack(this.fit.id)
   if (next.join() === this.ownPacks.join()) return
   this.ownPacks = next
   const id = this.fit?.id
@@ -124,8 +133,13 @@ export function setPacks(this: World, ids: unknown) {
  * （とちゅうで 閉じても、つぎは もとの 見た目で はじまる）
  */
 export function tryPack(this: World, id: unknown) {
-  if (!isPack(id) || this.ownPacks.includes(id)) return
+  if (typeof id !== 'string' || this.ownSuits.includes(id) || (!isPack(id) && !suitsOf(id).length)) return
   this.fit = { id, t: FIT_TIME }
+  if (!isPack(id)) {
+    // ふく だけの パック：旅人を うつす
+    this.heroFollow = this.follow = true
+    return
+  }
   this.applyTheme()
   this.viewTown()
 }
@@ -140,9 +154,14 @@ export function tickFit(this: World, dt: number) {
 }
 /** 町・てき・ぜんぶの 城を ひとつの パックに する（もって いる 時だけ） */
 export function wearPack(this: World, id: unknown) {
-  if (!isPack(id) || !this.ownPacks.includes(id)) return
-  const suit = PACKS.find((p) => p.id === id)?.suits?.[0]
+  if (typeof id !== 'string' || !this.ownSuits.includes(id)) return
+  const suit = suitsOf(id)[0]
   if (suit) this.suit = suit.id
+  if (!isPack(id)) {
+    this.fit = null
+    this.save()
+    return
+  }
   this.setTheme({ town: id, foe: id, castles: Object.fromEntries(this.outposts.map((o) => [o.tile, id])) })
 }
 export function setTheme(this: World, patch: Partial<Theme>) {

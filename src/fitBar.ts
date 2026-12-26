@@ -4,7 +4,7 @@
  */
 import './fitbar.css'
 import type { World } from './world/World'
-import { PACKS } from './packs'
+import { SUIT_PACKS } from './packs'
 
 export function initFitBar(world: World) {
   const bar = document.createElement('div')
@@ -41,7 +41,7 @@ export function initFitBar(world: World) {
   })
   close.addEventListener('click', hide)
 
-  const name = () => PACKS.find((p) => p.id === id)?.name ?? ''
+  const name = () => SUIT_PACKS.find((p) => p.id === id)?.name ?? ''
   return {
     tick() {
       const f = world.fit
@@ -58,7 +58,7 @@ export function initFitBar(world: World) {
         // 読み上げは はじめと おわりだけ（1 秒ごとに 読まない）
         bar.setAttribute('aria-live', 'off')
       } else if (id) {
-        const bought = world.ownPacks.includes(id)
+        const bought = world.ownSuits.includes(id)
         if (bought || stopped || !world.onShop) hide()
         else {
           bar.setAttribute('aria-live', 'polite')
