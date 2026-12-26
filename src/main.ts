@@ -58,12 +58,13 @@ const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60)
 const LOOK = new THREE.Vector3(0, 0.08, 0)
 /**
  * 本体ビューの 液晶の 大きさ（せってい の「がめん」）。h / w = 画面に 入れる 本体の 高さ・はば、y = 見る 高さ。
- * ひろめ = 本体の ロゴまで 入る 昔の 見え方 / ふつう = 液晶と ボタンが 入る / おおきめ = 液晶を 大きく（ボタンの 下は はみ出す）
+ * ひろめ = まわりの 景色を 広く / ふつう = 本体が まるごと 入り、机と 景色が 見える / おおきめ = 液晶と ボタンだけを 大きく。
+ * fill = 画面の よこ（たて）の どれだけを 本体が しめるか
  */
 const SCREEN_SIZES = {
-  wide: { name: 'ひろめ', h: 3.6, w: 2.25, y: 0 },
-  normal: { name: 'ふつう', h: 2.75, w: 1.85, y: 0.08 },
-  large: { name: 'おおきめ', h: 2.3, w: 1.62, y: 0.2 },
+  wide: { name: 'ひろめ', fill: 0.6 },
+  normal: { name: 'ふつう', fill: 0.84 },
+  large: { name: 'おおきめ', fill: 0 },
 }
 type ScreenSize = keyof typeof SCREEN_SIZES
 /** 1 秒に 描く 回数：なめらか 60 / せつでん 30（タッチの 端末は せつでん が 最初） */
@@ -90,17 +91,8 @@ if (!coarsePointer) {
 }
 
 // ---------------- 背景（壁・机） ----------------
-// 背景の「場所」（机・電車・通学路…）は places.ts。ここでは差し替え口だけ持つ
+// 背景の「場所」（机・駅・通学路…）は places.ts。ここでは差し替え口だけ持つ
 let place: PlaceInst | null = null
-
-const desk = new THREE.Mesh(
-  new THREE.PlaneGeometry(40, 24),
-  new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0 }),
-)
-desk.rotation.x = -Math.PI / 2
-desk.position.y = -2.05
-desk.receiveShadow = !coarsePointer
-scene.add(desk)
 
 // ---------------- ライト ----------------
 const sun = new THREE.DirectionalLight('#fff', 3)
@@ -127,6 +119,11 @@ const lamp = new THREE.PointLight('#ffb86b', 0, 12, 1.6)
 lamp.position.set(3.5, 2.5, 2.5)
 scene.add(lamp)
 
+// 夜は 液晶の あかりが 机に おちる
+const glow = new THREE.PointLight('#e6e8c0', 0, 7, 1.6)
+glow.position.set(0, -1.1, 2.6)
+scene.add(glow)
+
 const dust = dustParticles(coarsePointer ? 40 : 140)
 scene.add(dust)
 
@@ -145,6 +142,16 @@ let shapeId: ShapeId = (() => {
   }
 })()
 let device = buildDevice(world.texture, shapeId)
+/** 本体の 大きさと 底の 高さ（机は ここに おく）。かたちごとに ちがう */
+const body = { size: new THREE.Vector3(), floor: 0 }
+function measure() {
+  device.group.position.set(0, 0, 0)
+  device.group.rotation.set(0, 0, 0)
+  const box = new THREE.Box3().setFromObject(device.group)
+  box.getSize(body.size)
+  body.floor = box.min.y
+}
+measure()
 scene.add(device.group)
 const beeper = new Beeper()
 
@@ -293,19 +300,22 @@ const save = (k: string, v: string) => {
 }
 let placeId: PlaceId = load('pulsar-place', 'desk', PLACES)
 let skinId: SkinId = load('pulsar-skin', 'midnight', SKINS)
+const white = new THREE.Color('#ffffff')
 function rebuildPlace() {
   if (!currentMood) return
   if (place) {
     scene.remove(place.group)
     place.dispose()
   }
-  place = buildPlace(placeId, currentMood as keyof typeof MOODS)
+  place = buildPlace(placeId, currentMood as keyof typeof MOODS, !coarsePointer)
   scene.add(place.group)
-  // 手に持って（すわって）遊ぶ場所：机や床の面は置かず、ひざ・つくえ・足もとの景色だけを見せる。机の上だけは立てかけ
-  desk.visible = !place.held
-  const dm = desk.material as THREE.MeshStandardMaterial
-  dm.map = place.surface
-  dm.needsUpdate = true
+  // 本体にも 写真の 場所の 光が あたる
+  place.onLight = (up, down) => {
+    // 本体の がらの 色が かわりすぎない ように、白と 半分ずつ
+    fill.color.copy(up).lerp(white, 0.5)
+    fill.groundColor.copy(down).lerp(white, 0.4).multiplyScalar(0.6)
+  }
+  place.fit(camera, body.floor, body.size)
   ;(dust.material as THREE.ShaderMaterial).uniforms.color.value.set(place.dust)
 }
 function applyMood(name: keyof typeof MOODS) {
@@ -316,7 +326,8 @@ function applyMood(name: keyof typeof MOODS) {
   sun.color.set(m.sun)
   sun.intensity = m.sunI
   fill.color.set(m.fill)
-  fill.intensity = m.fillI
+  fill.intensity = m.fillI * 3.2
+  glow.intensity = m.lamp > 1 ? 5 : m.lamp > 0 ? 2.5 : 0
   lamp.intensity = m.lamp * 5
   scene.environmentIntensity = m.env
   rim.intensity = m.lamp > 1 ? 0.6 : 1.4
@@ -364,7 +375,9 @@ function setShape(id: ShapeId) {
   })
   device = buildDevice(world.texture, id)
   device.setSkin(skinId)
+  measure()
   scene.add(device.group)
+  resize()
   buttonList = Object.values(device.buttons)
 }
 const SHAPE_CHIPS = Object.fromEntries(Object.entries(SHAPES).map(([k, v]) => [k, { name: `${v.name}（${v.kind}）` }]))
@@ -1362,20 +1375,29 @@ function resize() {
   renderer.setSize(w, h, false)
   composer.setSize(w, h)
   camera.aspect = w / h
-  // 液晶（幅 1.48）+ ボタンが画面いっぱいに収まる距離に。本体の縁や背景ははみ出してよい
-  const halfV = THREE.MathUtils.degToRad(camera.fov / 2)
-  // 液晶が大きく見えるよう、本体の縁は少しはみ出してよい（液晶とボタンは入る）
-  const sz = SCREEN_SIZES[screenSize]
-  const needH = sz.h / 2 / Math.tan(halfV)
-  const needW = sz.w / 2 / (Math.tan(halfV) * camera.aspect)
-  const iosMargin = isNativeIOSApp() && camera.aspect < 0.7 ? 1.18 : 1
-  const dist = Math.max(needH, needW) * iosMargin
-  camera.position.set(0, LOOK.y + sz.y + 0.12 + dist * 0.03, dist + 0.5)
-  lookAt.set(LOOK.x, LOOK.y + sz.y, LOOK.z)
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+  const { fill } = SCREEN_SIZES[screenSize]
+  let dist: number
+  if (fill) {
+    // 本体が まるごと 入る 距離。下の ボタンの 列の ぶん、すこし 上に 見せる
+    dist = Math.max(body.size.y / (fill * 0.88) / (2 * t), body.size.x / fill / (2 * t * camera.aspect))
+    const mid = body.floor + body.size.y / 2 - dist * t * 0.1
+    // 机の 面が 見える ように、すこし 上から 見おろす
+    camera.position.set(0, mid + dist * 0.17, dist)
+    lookAt.set(0, mid, 0)
+  } else {
+    // 液晶と ボタンが 画面いっぱい（本体の ふちは はみ出す）
+    const iosMargin = isNativeIOSApp() && camera.aspect < 0.7 ? 1.18 : 1
+    dist = Math.max(2.75 / (2 * t), 1.85 / (2 * t * camera.aspect)) * iosMargin
+    camera.position.set(0, LOOK.y + 0.2 + dist * 0.03, dist + 0.5)
+    lookAt.set(LOOK.x, LOOK.y + 0.08, LOOK.z)
+  }
   camera.lookAt(lookAt)
   camera.updateProjectionMatrix()
-  // ピントは本体の位置に合わせる（カメラ距離 = dist + 0.5）
-  if (bokeh) (bokeh.uniforms as Record<string, THREE.IUniform>).focus.value = dist + 0.5
+  camera.updateMatrixWorld()
+  // ピントは本体の位置に合わせる
+  if (bokeh) (bokeh.uniforms as Record<string, THREE.IUniform>).focus.value = dist
+  place?.fit(camera, body.floor, body.size)
   baseCam.copy(camera.position)
   // 全画面モード：4:3 を画面に収める（ドットは整数倍に近いサイズで）
   const a = w / h
@@ -1455,19 +1477,9 @@ renderer.setAnimationLoop((t) => {
   tilt.y += tilt.vy * dt
   tilt.x = THREE.MathUtils.clamp(tilt.x, -0.6, 0.6)
   tilt.y = THREE.MathUtils.clamp(tilt.y, -0.8, 0.8)
-  // 場所ごとの揺れ（電車・歩き）+ ふわふわ
-  place?.update(elapsed, dt)
-  const sw0 = place ? place.sway(elapsed) : { y: 0, rx: 0, rz: 0 }
-  // 「動きをへらす」では、電車や歩きの揺れ・ふわふわを弱める
-  const sw = { y: sw0.y * motionK, rx: sw0.rx * motionK, rz: sw0.rz * motionK }
-  // 手に持っている時は、少し手前に傾けて、手のふるえのような小さな揺れを足す
-  const heldNow = !!place?.held
-  device.group.position.y = Math.sin(elapsed * 1.1) * 0.05 * motionK + sw.y + (heldNow ? 0.22 + Math.sin(elapsed * 2.3) * 0.012 : 0)
-  device.group.rotation.set(
-    (heldNow ? -0.2 : -0.08) + tilt.x + Math.sin(elapsed * 0.7) * 0.015 * motionK + sw.rx,
-    tilt.y + Math.sin(elapsed * 0.5) * 0.06,
-    Math.sin(elapsed * 0.6) * 0.01 + sw.rz,
-  )
+  // 机の 上に 立って いる：底を 軸に かたむく（うかばない）
+  device.group.rotation.set(tilt.x, tilt.y + Math.sin(elapsed * 0.5) * 0.03 * motionK, 0)
+  device.group.position.set(0, body.floor * (1 - Math.cos(tilt.x)), body.floor * -Math.sin(tilt.x))
 
   // ボタンの押し込み
   for (const b of buttonList) {

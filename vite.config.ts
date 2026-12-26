@@ -81,6 +81,12 @@ export default defineConfig({
         // （読めない時は World.ts の FONT / style.css の代替フォントになる）
         runtimeCaching: [
           {
+            // 本体の うしろの 実写：見た 場所だけ キャッシュ（はじめの 読みこみを 重く しない）
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/places\/[a-z0-9_]+\.webp$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'pulsar-places-v1', cacheableResponse: { statuses: [200] } },
+          },
+          {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\//,
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'pulsar-font-css', cacheableResponse: { statuses: [0, 200] } },
